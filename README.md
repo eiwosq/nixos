@@ -4,6 +4,28 @@ Personal terminal-first, keyboard-first NixOS environment for `ilumjin`, initial
 
 Target: NixOS 26.11 stable, x86-64, i3/X11, Home Manager as a NixOS module, Atom One Dark.
 
-The configuration is being implemented incrementally. See [requirements](docs/requirements.md) and [project instructions](AGENTS.md) once added. Do not apply an incomplete configuration to an existing system.
+- [Approved requirements](docs/requirements.md)
+- [Project instructions](AGENTS.md)
 
-No credentials, private keys, authentication tokens or personal files belong in this repository.
+## Status
+
+Base system and flake skeleton only; desktop and application modules are not implemented yet. Do not switch an installed system to this incomplete configuration.
+
+## Bootstrap (after NixOS installation)
+
+Install NixOS 26.11 with the user `ilumjin`. Keep the installer-generated configuration and a working login. Clone this repository with your own SSH credentials (never commit them). If Git is absent, use `nix-shell -p git openssh` temporarily.
+
+Copy the installer-generated `/etc/nixos/hardware-configuration.nix` into `hosts/vm/hardware-configuration.nix`. Create `hosts/vm/boot.nix` as a NixOS module containing the boot loader settings from the generated `configuration.nix` (and any host-specific settings needed to boot). Review both files before tracking them. Do not invent device identifiers or replace the installed system's boot configuration blindly.
+
+From the repository root:
+
+```sh
+git add hosts/vm/hardware-configuration.nix hosts/vm/boot.nix
+nix --extra-experimental-features 'nix-command flakes' flake lock
+git add flake.lock
+sudo nixos-rebuild build --flake .#vm
+```
+
+Once the desktop is implemented and the build succeeds, test with `sudo nixos-rebuild test --flake .#vm`, then use `sudo nixos-rebuild switch --flake .#vm`. Retain a working previous generation and the installer configuration. Roll back with `sudo nixos-rebuild switch --rollback` if necessary.
+
+Do not change stateVersion when updating Nixpkgs or Home Manager. Keep the lock file in Git. No credentials, private keys, authentication tokens, or personal files belong here.

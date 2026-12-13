@@ -1,0 +1,7 @@
+/result
+/result-*
+*.swp
+.env
+.env.*
+*.pem
+*.key
