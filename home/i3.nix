@@ -96,7 +96,7 @@ in
     exec --no-startup-id xss-lock --transfer-sleep-lock -- i3lock -n -c ${lib.removePrefix "#" theme.background}
     exec_always --no-startup-id xsetroot -solid '${theme.background}'
 
-    # Polybar and its startup hook will be added in the next module.
+    exec_always --no-startup-id sh -c 'systemctl --user import-environment DISPLAY; if test -n "$XAUTHORITY"; then systemctl --user import-environment XAUTHORITY; fi; systemctl --user restart workstation-polybar.service'
     # App assignments, Super+E, path copy and ShareX-style keys are deferred.
   '';
 }

@@ -1,0 +1,315 @@
+#!/usr/bin/env python3
+"""Polybar status and actions; mutable state stays outside the Nix store."""
+import contextlib
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+ROOT = Path(os.environ["XDG_RUNTIME_DIR"]) / "workstation-panel"
+ROOT.mkdir(mode=0o700, exist_ok=True)
+KEYS = ("1", "2", "3", "F1", "F2", "F3", "4", "5", "6")
+
+
+def run(*args, timeout=3):
+    try:
+        result = subprocess.run(args, text=True, capture_output=True, timeout=timeout)
+        return result.stdout.strip() if result.returncode == 0 else ""
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def launch(*args):
+    try:
+        subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+    except OSError:
+        pass
+
+
+@contextlib.contextmanager
+def state(name, default):
+    path = ROOT / (name + ".json")
+    with (ROOT / (name + ".lock")).open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            data = json.loads(path.read_text())
+        except (OSError, ValueError):
+            data = default.copy()
+        yield data
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data))
+        tmp.replace(path)
+
+
+def fmt(seconds, hours=False):
+    s = max(0, int(seconds))
+    h, s = divmod(s, 3600)
+    m, s = divmod(s, 60)
+    return f"{h:02}:{m:02}:{s:02}" if hours or h else f"{m:02}:{s:02}"
+
+
+def clock(kind, action="show"):
+    timer = kind == "timer"
+    default = {"value": 2100 if timer else 0, "preset": 2100, "started": None}
+    notify = False
+    copy = None
+    if timer and action == "set":
+        # The dialog must not hold the lock while waiting for input.
+        answer = run("yad", "--entry", "--title=Timer", "--text=Minutes (1–1440)",
+                     timeout=3600)
+        if not answer.isdigit() or not 1 <= int(answer) <= 1440:
+            return
+        action = "set:" + answer
+    with state(kind, default) as data:
+        now = time.monotonic()
+        start = data["started"]
+        elapsed = max(0, now - start) if start is not None else 0
+        value = data["value"] + (-elapsed if timer else elapsed)
+        if timer and value <= 0 and start is not None:
+            value = 0
+            data.update(value=0, started=None)
+            notify = True
+        if action == "toggle":
+            if data["started"] is None:
+                if timer and value <= 0:
+                    value = data["preset"]
+                data.update(value=value, started=now)
+            else:
+                data.update(value=value, started=None)
+        elif action == "reset":
+            data.update(value=data["preset"] if timer else 0, started=None)
+        elif action in ("up", "down"):
+            delta = (60 if timer else 1) * (1 if action == "up" else -1)
+            value = max(0, min(86400 if timer else 359999, value + delta))
+            running = data["started"] is not None
+            data.update(value=value, started=now if running else None)
+            if timer and not running and value > 0:
+                data["preset"] = value
+        elif action.startswith("set:") and timer:
+            value = int(action.split(":")[1]) * 60
+            data.update(value=value, preset=value, started=None)
+        elif action == "copy" and not timer:
+            copy = fmt(value, True)
+        if action == "show":
+            marker = "▶" if data["started"] is not None else "Ⅱ"
+            # Round countdown up, stopwatch down.
+            display = int(value + 0.999999) if timer else int(value)
+            print(("T " if timer else "S ") + fmt(display, not timer) + " " + marker)
+    if notify:
+        launch("notify-send", "-u", "critical", "Timer", "Time is up")
+    if copy is not None:
+        subprocess.run(["xclip", "-selection", "clipboard"], input=copy,
+                       text=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def json_run(*args):
+    try:
+        return json.loads(run(*args))
+    except ValueError:
+        return []
+
+
+def workspace(action="show"):
+    if action == "menu":
+        result = run("yad", "--list", "--title=Workspace", "--column=Workspace",
+                     "--separator=", "--no-headers", *KEYS, timeout=3600)
+        if result in KEYS:
+            run("i3-msg", f'workspace "{KEYS.index(result)+1}:{result}"')
+    else:
+        workspaces = json_run("i3-msg", "-t", "get_workspaces")
+        for ws in workspaces:
+            if ws.get("focused"):
+                print(ws["name"].split(":", 1)[-1])
+                return
+        print("")
+
+
+def read(path, default=""):
+    try:
+        return Path(path).read_text().strip()
+    except OSError:
+        return default
+
+
+def gpu():
+    for path in sorted(Path("/sys/class/drm").glob("card*/device/gpu_busy_percent")):
+        value = read(path)
+        if value.isdigit():
+            return "GPU " + value + "%"
+    value = run("nvidia-smi", "--query-gpu=utilization.gpu",
+                "--format=csv,noheader,nounits").splitlines()
+    if value and value[0].strip().isdigit():
+        return "GPU " + value[0].strip() + "%"
+    return ""
+
+
+def network():
+    routes = json_run("ip", "-j", "route", "show", "default")
+    routes = routes if isinstance(routes, list) else []
+    routes = sorted((r for r in routes if r.get("dev")),
+                    key=lambda r: r.get("metric", 0))
+    if not routes:
+        return "", 0, 0
+    iface = routes[0]["dev"]
+    base = Path("/sys/class/net") / iface / "statistics"
+    try:
+        rx, tx = (int(read(base / name)) for name in ("rx_bytes", "tx_bytes"))
+    except ValueError:
+        return iface, 0, 0
+    with state("network", {}) as data:
+        now = time.monotonic()
+        dt = now - data.get("at", now)
+        if data.get("iface") == iface and dt > 0:
+            down = max(0, rx - data["rx"]) / dt
+            up = max(0, tx - data["tx"]) / dt
+        else:
+            down = up = 0
+        data.update(iface=iface, at=now, rx=rx, tx=tx)
+    return iface, down, up
+
+
+def speed(value):
+    for unit in ("B/s", "K/s", "M/s", "G/s"):
+        if value < 1000 or unit == "G/s":
+            return f"{value:.0f}{unit}" if unit == "B/s" else f"{value:.1f}{unit}"
+        value /= 1000
+
+
+def battery():
+    items = []
+    for p in sorted(Path("/sys/class/power_supply").glob("*")):
+        if read(p / "type") == "Battery":
+            cap = read(p / "capacity")
+            if cap.isdigit():
+                items.append((int(cap), read(p / "status")))
+    if not items:
+        return ""
+    percent = round(sum(c for c, _ in items) / len(items))
+    charging = any(s == "Charging" for _, s in items)
+    return f"BAT {percent}%" + ("+" if charging else "")
+
+
+def power_menu():
+    choices = [m.group(1) for line in run("powerprofilesctl", "list").splitlines()
+               if (m := re.match(r"^\s*\*?\s*(performance|balanced|power-saver):", line))]
+    if not choices:
+        launch("notify-send", "Power profiles", "No power profile available")
+        return
+    current = run("powerprofilesctl", "get")
+    chosen = run("yad", "--list", "--title=Power profile (" + current + ")",
+                 "--column=Profile", "--separator=", "--no-headers", *choices, timeout=3600)
+    if chosen in choices:
+        result = subprocess.run(["powerprofilesctl", "set", chosen],
+                                capture_output=True, text=True)
+        if result.returncode:
+            launch("notify-send", "Power profile", result.stderr.strip())
+
+
+def brightness(action="show"):
+    # Prefer actual backlight. DDC is optional and may be inaccessible in VMs.
+    device = next(iter(sorted(Path("/sys/class/backlight").glob("*"))), None)
+    if device is not None:
+        cmd = ("brightnessctl", "--device", device.name)
+        if action != "show":
+            run(*cmd, "set", "+5%" if action == "up" else "5%-")
+            return ""
+        current, maximum = run(*cmd, "get"), run(*cmd, "max")
+        if current.isdigit() and maximum.isdigit() and int(maximum):
+            return f"BRI {round(int(current)*100/int(maximum))}%"
+        return ""
+    # Do not probe DDC in a VM or on systems with no I2C device.
+    if not list(Path("/dev").glob("i2c-*")):
+        return ""
+    result = run("ddcutil", "--display", "1", "getvcp", "10", "--brief", timeout=4)
+    match = re.search(r"VCP\s+10\s+C\s+(\d+)\s+(\d+)", result)
+    if not match:
+        return ""
+    current, maximum = map(int, match.groups())
+    if not maximum:
+        return ""
+    if action != "show":
+        target = min(maximum, max(0, current + (1 if action == "up" else -1)
+                                  * max(1, round(maximum * .05))))
+        run("ddcutil", "--display", "1", "setvcp", "10", str(target), timeout=4)
+        return ""
+    return f"BRI {round(current*100/maximum)}%"
+
+
+def audio(target, action="show"):
+    dev = "@DEFAULT_AUDIO_SINK@" if target == "volume" else "@DEFAULT_AUDIO_SOURCE@"
+    if action == "toggle":
+        run("wpctl", "set-mute", dev, "toggle")
+        return ""
+    if action in ("up", "down"):
+        run("wpctl", "set-volume", "-l", "1.0", dev,
+            "5%+" if action == "up" else "5%-")
+        return ""
+    value = run("wpctl", "get-volume", dev)
+    m = re.search(r"Volume:\s+([0-9.]+)", value)
+    if not m:
+        return ""
+    muted = "MUTED" in value
+    if target == "mic":
+        return "MIC off" if muted else "MIC on"
+    return "VOL mute" if muted else f"VOL {round(float(m.group(1))*100)}%"
+
+
+def music(action="show"):
+    if action != "show":
+        run("playerctl", action)
+        return ""
+    status = run("playerctl", "status")
+    if not status:
+        return ""
+    title = run("playerctl", "metadata", "title")
+    # Prevent media metadata from injecting Polybar action/format tags.
+    title = " ".join(title.replace("%", "％").split())[:24]
+    return ("▶ " if status == "Playing" else "Ⅱ ") + (title or "Music")
+
+
+def main():
+    module = sys.argv[1]
+    action = sys.argv[2] if len(sys.argv) > 2 else "show"
+    if module in ("timer", "stopwatch"):
+        clock(module, action)
+    elif module == "workspace":
+        workspace(action)
+    elif module == "gpu":
+        print(gpu())
+    elif module == "speed":
+        iface, down, up = network()
+        print(f"↓{speed(down)} ↑{speed(up)}" if iface else "")
+    elif module == "network":
+        routes = json_run("ip", "-j", "route", "show", "default")
+        print("NET on" if routes else "NET off")
+    elif module == "battery":
+        if action == "menu":
+            power_menu()
+        else:
+            print(battery())
+    elif module == "brightness":
+        print(brightness(action))
+    elif module in ("volume", "mic"):
+        print(audio(module, action))
+    elif module == "music":
+        print(music(action))
+    elif module == "layout":
+        print(run("xkb-switch").split("(")[0].upper())
+    elif module == "calendar":
+        launch("yad", "--calendar", "--title=Calendar", "--close-on-unfocus",
+               "--button=gtk-close:0")
+    elif module == "monitor":
+        launch("wezterm", "start", "--", "btop")
+    elif module == "connections":
+        launch("wezterm", "start", "--", "nmtui")
+    elif module == "audio-settings":
+        launch("pavucontrol")
+
+
+if __name__ == "__main__":
+    main()

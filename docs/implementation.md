@@ -5,7 +5,7 @@
 Implemented: Xorg/i3 session, Ly, US/RU layouts, keyd right-Alt remap, baseline i3 bindings and window rules, palette, dark GTK fallback, fonts and cursor, Dunst, Vicinae startup/shortcuts, PolicyKit agent, i3lock, screenshot-to-clipboard command and initial WezTerm configuration.
 
 Pending:
-- Polybar (no bar yet), full shared GTK/Qt and Vicinae/Ly themes, file manager and app assignments.
+- Full shared GTK/Qt and Vicinae/Ly themes, file manager and app assignments.
 - Super+E, Super+Alt+C and additional ShareX-style capture bindings.
 - Alt+U/P currently resize width; verify vertical and floating resizing before finalising.
 - Physical X11 grave key (49) switches layout; Super+grave toggles fullscreen. Verify keyboard mapping and both languages; bare grave is reserved for layout switching.
@@ -19,3 +19,12 @@ References:
 - https://docs.vicinae.com/os-support
 - https://wezterm.org/config/lua/keyassignment/ClearSelection.html
 - https://wezterm.org/config/lua/config/front_end.html
+
+## Polybar
+
+Implemented initial bottom 25px single-line bar, current workspace label/menu, music controls (MPRIS), timer/stopwatch, CPU/RAM, optional GPU and battery/backlight/DDC, network status and default-route interface throughput, sound and microphone, layout, tray, calendar, monitoring and power-profile actions. Timer/stopwatch state in XDG_RUNTIME_DIR is protected by flock and atomic replacement; persists across panel restarts within a login, not reboot. Timer alarm is evaluated by panel polling, so notification can be delayed if panel is stopped. Stopwatch wheel adjusts by one second. MPD MPRIS integration will be added with media. GPU supports AMD sysfs and NVIDIA when nvidia-smi is available; Intel GPU reporting deferred. DDC requires an accessible I2C device and compatible display; no broad device permissions are granted automatically. Network rates are bytes/sec, default route only, not total of all interfaces. Battery percentage is average if multiple batteries exist. Test actual module actions, labels, fonts, one-line fit, GPU, power profiles, audio and DDC on target. No Nix evaluation or runtime tests yet.
+
+References:
+- https://polybar.readthedocs.io/en/latest/user/actions.html
+- https://polybar.readthedocs.io/en/stable/user/modules/tray.html
+- https://github.com/polybar/polybar/wiki/Module%3A-script
