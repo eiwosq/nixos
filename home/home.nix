@@ -5,6 +5,8 @@
     ./i3.nix
     ./polybar.nix
     ./wezterm.nix
+    ./zsh.nix
+    ./yazi.nix
   ];
   home.username = "ilumjin";
   home.homeDirectory = "/home/ilumjin";

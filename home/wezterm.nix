@@ -39,6 +39,59 @@ in
       config.cursor_blink_rate = 0
       config.scrollback_lines = 100000
 
+      -- Let Yazi own file-operation shortcuts instead of closing terminal tabs
+      -- or pasting clipboard text into its file manager.
+      local function is_yazi(pane)
+        local name = pane:get_foreground_process_name() or ''
+        return name:match('/yazi
+        { key = 'n', mods = 'CTRL', action = yazi_or('n', act.SpawnTab 'CurrentPaneDomain') },
+        { key = 'w', mods = 'CTRL', action = yazi_or('w', act.CloseCurrentTab { confirm = true }) },
+        { key = 'Tab', mods = 'CTRL', action = act.ActivateTabRelative(1) },
+        { key = 'Tab', mods = 'CTRL|SHIFT', action = act.ActivateTabRelative(-1) },
+        { key = 'c', mods = 'CTRL', action = wezterm.action_callback(function(window, pane)
+            if is_yazi(pane) then
+              window:perform_action(act.SendKey { key = 'c', mods = 'CTRL' }, pane)
+            elseif window:get_selection_text_for_pane(pane) ~= '' then
+              window:perform_action(act.CopyTo 'Clipboard', pane)
+              window:perform_action(act.ClearSelection, pane)
+            else
+              window:perform_action(act.SendKey { key = 'c', mods = 'CTRL' }, pane)
+            end
+          end) },
+        { key = 'v', mods = 'CTRL', action = yazi_or('v', act.PasteFrom 'Clipboard') },
+        { key = 'f', mods = 'CTRL', action = yazi_or('f', act.Search { CaseInSensitiveString = '' }) },
+        { key = '=', mods = 'CTRL', action = act.IncreaseFontSize },
+        { key = '-', mods = 'CTRL', action = act.DecreaseFontSize },
+        { key = '0', mods = 'CTRL', action = act.ResetFontSize },
+        { key = 'c', mods = 'SUPER|ALT', action = wezterm.action_callback(function(window, pane)
+            if is_yazi(pane) then
+              window:perform_action(act.SendKey { key = 'c', mods = 'ALT' }, pane)
+            end
+          end) },
+      }
+
+      -- Alternate keys to send the original control sequences to terminal apps.
+      for _, key in ipairs({ 'n', 'w', 'v', 'f' }) do
+        table.insert(config.keys, {
+          key = key, mods = 'CTRL|SHIFT',
+          action = act.SendKey { key = key, mods = 'CTRL' },
+        })
+      end
+
+      return config
+    '';
+  };
+}
+) ~= nil or name == 'yazi'
+      end
+
+      local function yazi_or(key, fallback)
+        return wezterm.action_callback(function(window, pane)
+          local action = is_yazi(pane) and act.SendKey { key = key, mods = 'CTRL' } or fallback
+          window:perform_action(action, pane)
+        end)
+      end
+
       config.keys = {
         { key = 'n', mods = 'CTRL', action = act.SpawnTab 'CurrentPaneDomain' },
         { key = 'w', mods = 'CTRL', action = act.CloseCurrentTab { confirm = true } },

@@ -5,8 +5,8 @@
 Implemented: Xorg/i3 session, Ly, US/RU layouts, keyd right-Alt remap, baseline i3 bindings and window rules, palette, dark GTK fallback, fonts and cursor, Dunst, Vicinae startup/shortcuts, PolicyKit agent, i3lock, screenshot-to-clipboard command and initial WezTerm configuration.
 
 Pending:
-- Full shared GTK/Qt and Vicinae/Ly themes, file manager and app assignments.
-- Super+E, Super+Alt+C and additional ShareX-style capture bindings.
+- Full shared GTK/Qt and Vicinae/Ly themes and app assignments.
+- Super+Alt+C outside Yazi and additional ShareX-style capture bindings.
 - Alt+U/P currently resize width; verify vertical and floating resizing before finalising.
 - Physical X11 grave key (49) switches layout; Super+grave toggles fullscreen. Verify keyboard mapping and both languages; bare grave is reserved for layout switching.
 - WezTerm uses software rendering initially for the VM; evaluate OpenGL and video performance later. Ctrl+Shift+N/W/V/F pass original Ctrl sequences to apps; review these overrides with Yazi/Fresh.
@@ -28,3 +28,17 @@ References:
 - https://polybar.readthedocs.io/en/latest/user/actions.html
 - https://polybar.readthedocs.io/en/stable/user/modules/tray.html
 - https://github.com/polybar/polybar/wiki/Module%3A-script
+
+## Shell and file managers
+
+Added Home Manager Zsh with completion, autosuggestions, syntax highlighting, shared history, prefix-based arrow search, fzf/zoxide, eza/bat/delta and provisional two-line Oh My Posh prompt. Basic Git aliases and provisional Linux-native opn/reveal/cc helpers; cf/pf, backup/backup_size, git key and exact alias/prompt migration deferred until original files are supplied. No credentials or invented Git identities.
+
+Added Yazi (primary) with hidden files, size linemode, previews dependencies, shared palette, Zsh wrapper y, Windows-like file operation keys and Thunar (fallback) with GVfs/tumbler/udisks2. Super+E opens Yazi. WezTerm passes Ctrl+C/V/N/W/F to a foreground local Yazi process; Super+Alt+C forwards Alt+C to copy path in Yazi. In other processes normal WezTerm bindings remain. Clipboard file transfer between Yazi and graphical apps is not implemented (internal yank/paste is not system clipboard). Yazi uses the default opener until Fresh/mpv and document-viewer associations are implemented. Git status plugin, exact file extension/icon display and full theme, Thunar preferences, select-file reveal and cross-app path copy remain pending. fd, ripgrep, Poppler, FFmpeg, ImageMagick, 7-Zip and jq installed as preview/search dependencies; confirm 7-Zip package name at locked revision and consolidate with media/storage modules. No actual Nix evaluation or interactive key tests performed.
+
+References:
+- https://yazi-rs.github.io/docs/configuration/keymap/
+- https://yazi-rs.github.io/docs/configuration/yazi/
+- https://nix-community.github.io/home-manager/options/home-manager/programs/zsh.html
+- https://nix-community.github.io/home-manager/options/home-manager/programs/yazi.html
+- https://wezterm.org/config/lua/pane/get_foreground_process_name.html
+- https://wiki.nixos.org/wiki/Thunar

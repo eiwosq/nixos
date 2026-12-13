@@ -97,6 +97,8 @@ in
     exec_always --no-startup-id xsetroot -solid '${theme.background}'
 
     exec_always --no-startup-id sh -c 'systemctl --user import-environment DISPLAY; if test -n "$XAUTHORITY"; then systemctl --user import-environment XAUTHORITY; fi; systemctl --user restart workstation-polybar.service'
-    # App assignments, Super+E, path copy and ShareX-style keys are deferred.
+    bindsym --to-code Mod4+e exec --no-startup-id wezterm start --always-new-process -- yazi
+    # App assignments and ShareX-style keys are deferred.
+    # Super+Alt+C is handled in WezTerm when Yazi is foreground.
   '';
 }
