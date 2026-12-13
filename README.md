@@ -5,11 +5,12 @@ Personal terminal-first, keyboard-first NixOS environment for `ilumjin`, initial
 Target: NixOS 26.11 stable, x86-64, i3/X11, Home Manager as a NixOS module, Atom One Dark.
 
 - [Approved requirements](docs/requirements.md)
+- [Implementation status](docs/implementation.md)
 - [Project instructions](AGENTS.md)
 
 ## Status
 
-Base system and flake skeleton only; desktop and application modules are not implemented yet. Do not switch an installed system to this incomplete configuration.
+Base system, flake skeleton and initial i3/Ly desktop and WezTerm configuration implemented, not evaluated or tested. Polybar and the remaining application modules are pending. Do not switch an installed system to this incomplete configuration.
 
 ## Bootstrap (after NixOS installation)
 
