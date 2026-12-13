@@ -42,3 +42,17 @@ References:
 - https://nix-community.github.io/home-manager/options/home-manager/programs/yazi.html
 - https://wezterm.org/config/lua/pane/get_foreground_process_name.html
 - https://wiki.nixos.org/wiki/Thunar
+
+## Editors and development
+
+Added Fresh as experimental primary editor, a managed partial Atom One Dark theme, auto-save every 30 seconds, nixd configuration, VS Code fallback with initial theme/font/completion settings, IntelliJ IDEA and Codex CLI. Fresh uses its native nonmodal defaults and default C/C++ and Java language-server definitions (clangd and jdtls on PATH). Automatic completion is off by upstream default; confirm with installed version. Full theme, project tree defaults, exact VS Code settings/keybindings/extensions and Fresh LSP behaviour still need verification. Fresh's managed config is read-only; edit Nix source and rebuild rather than relying on settings GUI to persist it. No global TypeScript, Pyright, Ruff or Go.
+
+Added GCC/GDB/Clang/clangd/CMake/Ninja/Make/GoogleTest, JDK 25, Maven/Gradle/JDTLS, Python/uv, Node.js 26, Docker Compose/Lazydocker, Posting, nixfmt/nixd. Rootless Docker selected for safer access, with DOCKER_HOST set; privileged containers, some network operations and low ports may need different setup. Test Docker and Compose after login. Project-specific libraries (including GTest) should be explicitly supplied in a Nix devShell; installing a library in the user profile does not guarantee automatic header/library lookup.
+
+Repaired malformed WezTerm configuration from the prior commit and added Fresh foreground handling alongside Yazi. Ctrl+N/W/C/V/F are passed to either TUI; Ctrl+Shift+N/W operate WezTerm tabs in those apps. Yazi text editor opener now runs Fresh. Verify process names, default keybindings, clipboard and editor opening with real apps. No Nix evaluation, build or actual GUI tests yet; validate package names on locked 26.11 revision.
+
+References:
+- https://getfresh.dev/docs/features/lsp
+- https://getfresh.dev/docs/features/editing
+- https://getfresh.dev/docs/features/themes
+- https://wiki.nixos.org/wiki/Docker

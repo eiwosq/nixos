@@ -8,6 +8,7 @@
     ../../modules/services.nix
     ../../modules/desktop.nix
     ../../modules/files.nix
+    ../../modules/development.nix
   ];
 
   networking.hostName = "nixos";

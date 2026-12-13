@@ -12,6 +12,11 @@ in
     enableZshIntegration = true;
     shellWrapperName = "y";
     settings = {
+      opener.edit = [{
+        run = "fresh \"$@\"" ;
+        block = true;
+        desc = "Fresh";
+      }];
       mgr = {
         show_hidden = true;
         linemode = "size";

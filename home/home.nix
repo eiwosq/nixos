@@ -7,6 +7,8 @@
     ./wezterm.nix
     ./zsh.nix
     ./yazi.nix
+    ./editor.nix
+    ./development.nix
   ];
   home.username = "ilumjin";
   home.homeDirectory = "/home/ilumjin";
