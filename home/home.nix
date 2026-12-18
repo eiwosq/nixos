@@ -14,6 +14,7 @@
     ./connect.nix
     ./recording.nix
     ./documents.nix
+    ./storage.nix
   ];
   home.username = "ilumjin";
   home.homeDirectory = "/home/ilumjin";

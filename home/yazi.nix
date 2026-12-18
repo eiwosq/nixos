@@ -22,6 +22,11 @@ in
         orphan = true;
         desc = "mpv";
       }];
+      opener.archive = [{
+        run = "xarchiver \"$1\"";
+        orphan = true;
+        desc = "Open archive";
+      }];
       opener.document = [{
         run = "document-viewer \"$@\"";
         orphan = true;
@@ -30,7 +35,10 @@ in
       open.prepend_rules = map (extension: {
         url = "*." + extension;
         use = "document";
-      }) [ "pdf" "docx" "xlsx" "pptx" "PDF" "DOCX" "XLSX" "PPTX" ];
+      }) [ "pdf" "docx" "xlsx" "pptx" "PDF" "DOCX" "XLSX" "PPTX" ] ++ map (extension: {
+        url = "*." + extension;
+        use = "archive";
+      }) [ "zip" "7z" "rar" "tar" "tar.gz" "tar.xz" "tgz" ];
       mgr = {
         show_hidden = true;
         linemode = "size";

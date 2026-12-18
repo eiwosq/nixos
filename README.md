@@ -10,7 +10,7 @@ Target: NixOS 26.11 stable, x86-64, i3/X11, Home Manager as a NixOS module, Atom
 
 ## Status
 
-Base system, flake skeleton and initial i3/Ly desktop, WezTerm, Polybar, Zsh, file manager, editor, development, internet and media configuration implemented, not evaluated or tested. Remaining application modules are pending. Do not switch an installed system to this incomplete configuration.
+Base system, flake skeleton and initial i3/Ly desktop, WezTerm, Polybar, Zsh, file manager, editor, development, internet and media configuration implemented, not evaluated or tested. All twelve initial application stages are authored, including documents and storage. Additional Polybar integration and compatibility audit remain pending. Do not switch an installed system before evaluation and testing.
 
 ## Bootstrap (after NixOS installation)
 
