@@ -9,6 +9,7 @@
     ./yazi.nix
     ./editor.nix
     ./development.nix
+    ./internet.nix
   ];
   home.username = "ilumjin";
   home.homeDirectory = "/home/ilumjin";
