@@ -30,3 +30,15 @@ sudo nixos-rebuild build --flake .#vm
 Once the desktop is implemented and the build succeeds, test with `sudo nixos-rebuild test --flake .#vm`, then use `sudo nixos-rebuild switch --flake .#vm`. Retain a working previous generation and the installer configuration. Roll back with `sudo nixos-rebuild switch --rollback` if necessary.
 
 Do not change stateVersion when updating Nixpkgs or Home Manager. Keep the lock file in Git. No credentials, private keys, authentication tokens, or personal files belong here.
+
+## Pre-install audit
+
+The `audit` configuration is evaluation-only and has a deliberately invalid root device. Never boot or activate it. It shares the application configuration but does not import real hardware or boot settings.
+
+```sh
+nix --extra-experimental-features 'nix-command flakes' flake lock
+nix --extra-experimental-features 'nix-command flakes' eval .#nixosConfigurations.audit.config.system.build.toplevel.drvPath
+python3 -m compileall -q scripts
+```
+
+Only use `.#vm` for installation after adding real hardware and boot modules. See [audit checklist](docs/audit.md).

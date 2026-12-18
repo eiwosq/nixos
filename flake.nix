@@ -14,6 +14,24 @@
       system = "x86_64-linux";
       modules = [
         ./hosts/vm/configuration.nix
+        ./hosts/vm/hardware-configuration.nix
+        ./hosts/vm/boot.nix
+        home-manager.nixosModules.home-manager
+        {
+          home-manager.useGlobalPkgs = true;
+          home-manager.useUserPackages = true;
+          home-manager.users.ilumjin = import ./home/home.nix;
+        }
+      ];
+    };
+    nixosConfigurations.audit = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        ./hosts/vm/configuration.nix
+        ({ ... }: {
+          boot.loader.grub.enable = false;
+          fileSystems."/" = { device = "/dev/audit-placeholder"; fsType = "ext4"; };
+        })
         home-manager.nixosModules.home-manager
         {
           home-manager.useGlobalPkgs = true;

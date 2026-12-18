@@ -16,7 +16,7 @@ in
 {
   home.packages = with pkgs; [
     fresh-editor
-    intellij-idea
+    (if pkgs ? intellij-idea then pkgs.intellij-idea else pkgs.jetbrains.idea)
   ];
   home.sessionVariables = {
     EDITOR = "fresh";

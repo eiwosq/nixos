@@ -4,7 +4,7 @@
     gcc gdb clang clang-tools cmake ninja gnumake gtest
     jdk25 maven gradle jdt-language-server
     python3 uv
-    nodejs_26
+    (if pkgs ? nodejs_24 then pkgs.nodejs_24 else pkgs.nodejs)
     docker-compose lazydocker
     posting
     nixfmt nixd

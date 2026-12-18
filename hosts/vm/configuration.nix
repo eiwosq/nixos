@@ -1,8 +1,6 @@
 { ... }:
 {
   imports = [
-    ./hardware-configuration.nix
-    ./boot.nix
     ../../modules/system.nix
     ../../modules/networking.nix
     ../../modules/services.nix
