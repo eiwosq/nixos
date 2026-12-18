@@ -40,6 +40,8 @@ This document records design decisions, not implementation status.
 - Exclude Go/gopls/Delve, Valgrind, Ruff, Pyright, DBeaver, Harlequin, GitHub CLI, Lazygit, HTTPie, curl as explicit packages.
 
 ## Internet and media
+- KDE Connect for phone clipboard sync and device integration; pair manually.
+- slop + FFmpeg for region recording, Win+Shift+X toggle, Polybar recording timer.
 - Chrome primary, Firefox secondary, Telegram Desktop, AmneziaVPN, Bitwarden browser extensions only (manual installation in Chrome and Firefox), Crow Translate; no Discord, Happ, terminal Telegram, browser keyboard extension or Translate Shell for now.
 - MPD + rmpc, mpv, Parabolic + yt-dlp, HandBrake + FFmpeg, Flameshot + maim, OBS Studio, Shotcut, GIMP, nsxiv. No dedicated YouTube client, DaVinci Resolve, LosslessCut, Syncplay.
 - Test actual mpv terminal graphics support and performance; GUI playback remains available.

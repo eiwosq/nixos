@@ -40,10 +40,17 @@ in
     padding-left = 1
     padding-right = 1
     module-margin = 1
-    modules-left = workspace music timer stopwatch
+    modules-left = workspace music timer stopwatch recording
     modules-right = cpu ram gpu speed network volume brightness battery mic layout tray date
     enable-ipc = true
     wm-restack = i3
+
+    [module/recording]
+    type = custom/script
+    exec = region-record status
+    interval = 1
+    format-foreground = ${theme.red}
+    click-left = region-record toggle
 
     [module/cpu]
     type = internal/cpu

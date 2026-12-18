@@ -101,7 +101,7 @@ in
     bindsym Print exec --no-startup-id capture-file screen
     bindsym Mod1+Print exec --no-startup-id capture-file window
     bindsym --to-code Mod4+Shift+e exec --no-startup-id flameshot gui
-    bindsym --to-code Mod4+Shift+x exec --no-startup-id obs
+    bindsym --to-code Mod4+Shift+x exec --no-startup-id region-record toggle
     exec --no-startup-id systemctl --user start workstation-mpd-mpris.service
     # App assignments are deferred. Bare Shift+E/X must remain normal typing.
     # Super+Alt+C is handled in WezTerm when Yazi is foreground.
