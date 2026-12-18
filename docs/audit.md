@@ -21,3 +21,6 @@ Alt+F4 closes the focused window; Alt+Q is free. Explicit i3 bindings reviewed f
 
 ## Automated checks
 GitHub Actions workflow runs Python compilation, Nix parsing and evaluation of the audit configuration. It does not activate or build the VM. Local execution unavailable without Nix; inspect actual workflow results before claiming success. The generated CI lock is not committed automatically.
+
+## CI run 1
+Python compilation, flake input resolution and Nix parsing passed. Evaluation failed at undefined vscode extension publisher `akamud`. Temporarily use built-in Dark Modern with shared palette overrides; exact Atom One Dark extension remains pending. Other evaluation errors may appear after this fix.

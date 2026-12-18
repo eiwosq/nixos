@@ -50,13 +50,19 @@ in
     enable = true;
     profiles.default = {
       extensions = with pkgs.vscode-extensions; [
-        akamud.vscode-theme-onedark
         llvm-vs-code-extensions.vscode-clangd
         ms-vscode.cmake-tools
         redhat.java
       ];
       userSettings = {
-        "workbench.colorTheme" = "Atom One Dark";
+        "workbench.colorTheme" = "Default Dark Modern";
+        "workbench.colorCustomizations" = {
+          "editor.background" = theme.background;
+          "editor.foreground" = theme.foreground;
+          "sideBar.background" = theme.panel;
+          "activityBar.background" = theme.panel;
+          "statusBar.background" = theme.panel;
+        };
         "editor.fontFamily" = "'FiraCode Nerd Font Mono', monospace";
         "editor.fontLigatures" = false;
         "editor.minimap.enabled" = false;
