@@ -7,7 +7,7 @@ def outputs(run):
     current = None
     for line in run("xrandr", "--verbose").splitlines():
         if not line.startswith((" ", "\t")):
-            m = re.match(r"(\S+) connected (primary )?\d+x\d+\+", line)
+            m = re.match(r"(\S+) connected (primary )?\d+x\d+[+-]", line)
             current = m.group(1) if m else None
             if current:
                 result[current] = {"primary": bool(m.group(2)), "factor": 1.0}

@@ -179,7 +179,7 @@ def network():
 
 
 def speed(value):
-    return f"{value / 1000000:6.1f}"
+    return f"{min(value / 1000000, 9999.9):6.1f}"
 
 
 def battery():
@@ -317,7 +317,7 @@ def music(action="show"):
         run("playerctl", action)
         return ""
     status = run("playerctl", "status")
-    if not status:
+    if not status or status == "Stopped":
         return ""
     title = run("playerctl", "metadata", "title")
     # Prevent media metadata from injecting Polybar action/format tags.

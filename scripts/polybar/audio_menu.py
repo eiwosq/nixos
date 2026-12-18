@@ -37,13 +37,16 @@ def menu(run, json_run, target, launch):
     while True:
         inspected = run("wpctl", "inspect", dev)
         match = re.search(r"^id\s+(\d+),", inspected)
+        if not match or not any(str(x[0]) == match.group(1) for x in choices):
+            launch("pavucontrol")
+            return
         if match:
             choices.sort(key=lambda x: str(x[0]) != match.group(1))
         current = run("wpctl", "get-volume", dev)
         m = re.search(r"Volume:\s+([0-9.]+)", current)
         percent = min(100, round(float(m.group(1))*100)) if m else 0
         result = subprocess.run(["yad", "--form", "--title=" + ("Output" if target == "volume" else "Input"),
-            "--field=Volume or gain:NUM", f"{percent}!0..100!1",
+            "--field=Volume or gain:SCL", f"{percent}!0!100!1",
             "--field=Device:CB", "!".join(str(n) + ": " + name.replace("!", " ") for n,name in choices),
             "--button=Mute / unmute:10", "--button=Apply:0", "--button=Close:1"],
             capture_output=True, text=True)
@@ -60,10 +63,10 @@ def menu(run, json_run, target, launch):
         old = next((x for x in choices if str(x[0]) == ident), None)
         if old is None or old not in devices(json_run, target):
             return
-        run("wpctl", "set-default", ident)
         try:
             value = max(0, min(100, int(float(fields[0]))))
         except ValueError:
             return
+        run("wpctl", "set-default", ident)
         run("wpctl", "set-volume", ident, str(value) + "%")
         return
