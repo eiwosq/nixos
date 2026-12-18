@@ -64,7 +64,7 @@ in
     bindsym Mod1+Shift+Up move up
     bindsym Mod1+Shift+Down move down
 
-    bindsym --to-code Mod1+q kill
+    bindsym Mod1+F4 kill
     # Width first; preferred automatic resizing direction is to be tested.
     bindsym --to-code Mod1+u resize shrink width 5 px or 5 ppt
     bindsym --to-code Mod1+p resize grow width 5 px or 5 ppt

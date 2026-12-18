@@ -16,7 +16,7 @@ This document records design decisions, not implementation status.
 
 ## Global keys
 - Alt + 1/2/3/F1/F2/F3/4/5/6 selects matching workspace; add Shift to move window.
-- Alt+arrows focus, Alt+Shift+arrows move; Alt+S next active workspace; Alt+Q close; Alt+U/P shrink/grow (initial step 5 percentage points, direction needs testing); Alt+T toggle floating; Alt+Tab focus between floating/tiling; Alt+H/V split; Alt+W tabbed. No Alt+A or Alt+R resize mode. No stacking shortcut. Super+grave fullscreen (resolve layout conflicts).
+- Alt+arrows focus, Alt+Shift+arrows move; Alt+S next active workspace; Alt+F4 close; Alt+U/P shrink/grow (initial step 5 percentage points, direction needs testing); Alt+T toggle floating; Alt+Tab focus between floating/tiling; Alt+H/V split; Alt+W tabbed. No Alt+A or Alt+R resize mode. No stacking shortcut. Super+grave fullscreen (resolve layout conflicts).
 - Ctrl+Alt+T WezTerm, Super+Space Vicinae, Super+V clipboard history, Super+L lock, Super+Shift+S select screenshot region to clipboard, Super+Alt+C copy path where applicable, Super+E Yazi; Alt+Shift+R restart i3, Alt+Ctrl+R reload.
 - ShareX equivalents: region annotation, screenshot file (full screen/active window), screen recording. Prior keys Shift+E, Print, Alt+Print, Shift+X discussed; review conflicts with ordinary typing before enabling.
 
@@ -62,3 +62,5 @@ Music left opens compact graphical MPD interface with Now Playing, Library and P
 
 ### Music scope correction
 User approved compact popup only: full title and artist, previous/next, play/pause, stop, repeat mode and playback order toggle (assumed shuffle, not destructive sorting). Keep rmpc for library and playlists. No custom library/playlist GUI. Initial grouping uses static separators pending dynamic empty-group handling; fixed widths are incremental, not yet complete.
+
+Window close shortcut: Alt+F4 replaces Alt+Q; Alt+Q is unbound by i3.
