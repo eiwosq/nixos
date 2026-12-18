@@ -370,6 +370,8 @@ def main():
             print(integrations.phone(run))
     elif module == "camera":
         print(integrations.camera(run, json_run, action, launch))
+    elif module == "tray":
+        run("polybar-msg", "action", "#tray.module_toggle")
     elif module == "calendar":
         launch("yad", "--calendar", "--title=Calendar", "--close-on-unfocus",
                "--button=gtk-close:0")

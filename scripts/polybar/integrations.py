@@ -116,6 +116,10 @@ def phone(run):
             charging = run("busctl", "--user", "get-property", "org.kde.kdeconnect",
                            f"/modules/kdeconnect/devices/{ident}/battery",
                            "org.kde.kdeconnect.device.battery", "isCharging")
+            if not charging:
+                charging = run("busctl", "--user", "get-property", "org.kde.kdeconnect",
+                               f"/modules/kdeconnect/devices/{ident}/battery",
+                               "org.kde.kdeconnect.device.battery", "charging")
             values.append(parts[1] + "%" + ("󰂄" if charging == "b true" else ""))
     return "󰄜" + ("/".join(values) if values else "?")
 
@@ -155,12 +159,12 @@ def camera(run, json_run, action, launch):
                and n.get("info", {}).get("props", {}).get("media.class") == "Video/Source"] if isinstance(nodes, list) else []
     if not devices and not cameras:
         return ""
-    users = run("fuser", *map(str, devices)) if devices else ""
+    users = " ".join(run("fuser", str(device)) for device in devices).strip() if devices else ""
     active = any(n.get("info", {}).get("state") == "running" for n in cameras)
     # Open V4L2 descriptors indicate access, not necessarily frame capture.
     if action == "details":
         launch("yad", "--info", "--title=Camera", "--text=" +
-               ("V4L2 process IDs: " + users if users else "No visible V4L2 process IDs") +
+               ("V4L2 process IDs: " + users if users else "No visible V4L2 process IDs (not proof of inactivity)") +
                ("; PipeWire source running" if active else ""), "--button=gtk-close:0")
         return ""
     color = "#E06C75" if active else "#E5C07B" if users else "#ABB2BF"
