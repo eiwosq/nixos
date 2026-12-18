@@ -6,10 +6,10 @@ let
     runtimeInputs = with pkgs; [
       python3 i3 xkb-switch iproute2 wireplumber brightnessctl ddcutil
       playerctl power-profiles-daemon yad libnotify xclip wezterm
-      btop networkmanager pavucontrol
+      btop networkmanager pavucontrol pipewire docker lazydocker systemd kdePackages.kdeconnect-kde xdg-utils
     ];
     text = ''
-      exec python3 ${../scripts/polybar/panel.py} "$@"
+      exec python3 ${../scripts/polybar}/panel.py "$@"
     '';
   };
   command = "${panel}/bin/workstation-panel";
@@ -40,7 +40,7 @@ in
     padding-left = 1
     padding-right = 1
     module-margin = 1
-    modules-left = workspace music timer stopwatch recording
+    modules-left = workspace music timer stopwatch recording docker syncthing phone
     modules-right = cpu ram gpu speed network volume brightness battery mic layout tray date
     enable-ipc = true
     wm-restack = i3
@@ -121,7 +121,13 @@ in
       scroll-down = ${command} brightness down
     ''}
     ${scriptModule "battery" 10 "click-left = ${command} battery menu"}
-    ${scriptModule "mic" 2 "click-left = ${command} mic toggle"}
+    ${scriptModule "mic" 2 ''
+      click-left = ${command} mic toggle
+      click-right = ${command} audio-settings
+    ''}
+    ${scriptModule "docker" 3 "click-left = ${command} docker open"}
+    ${scriptModule "syncthing" 5 "click-left = ${command} syncthing open"}
+    ${scriptModule "phone" 5 "click-left = ${command} phone open"}
     ${scriptModule "layout" 1 ""}
   '';
 

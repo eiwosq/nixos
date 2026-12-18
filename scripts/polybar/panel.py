@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import time
+import integrations
 
 ROOT = Path(os.environ["XDG_RUNTIME_DIR"]) / "workstation-panel"
 ROOT.mkdir(mode=0o700, exist_ok=True)
@@ -255,7 +256,7 @@ def audio(target, action="show"):
         return ""
     muted = "MUTED" in value
     if target == "mic":
-        return "MIC off" if muted else "MIC on"
+        return integrations.microphone(run, json_run, muted)
     return "VOL mute" if muted else f"VOL {round(float(m.group(1))*100)}%"
 
 
@@ -300,6 +301,21 @@ def main():
         print(music(action))
     elif module == "layout":
         print(run("xkb-switch").split("(")[0].upper())
+    elif module == "docker":
+        if action == "open":
+            launch("wezterm", "start", "--", "lazydocker")
+        else:
+            print(integrations.docker(run))
+    elif module == "syncthing":
+        if action == "open":
+            launch("xdg-open", "http://127.0.0.1:8384")
+        else:
+            print(integrations.syncthing(state))
+    elif module == "phone":
+        if action == "open":
+            launch("kdeconnect-app")
+        else:
+            print(integrations.phone(run))
     elif module == "calendar":
         launch("yad", "--calendar", "--title=Calendar", "--close-on-unfocus",
                "--button=gtk-close:0")
