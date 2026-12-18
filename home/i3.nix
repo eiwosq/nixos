@@ -85,6 +85,7 @@ in
     bindsym --to-code Mod4+l exec --no-startup-id loginctl lock-session
     bindsym --to-code Mod4+Shift+s exec --no-startup-id screenshot-clipboard
 
+    for_window [class="(?i)^yad$"] floating enable
     for_window [window_type="dialog"] floating enable
     for_window [window_type="utility"] floating enable
     for_window [title="(?i)^picture.in.picture$"] floating enable

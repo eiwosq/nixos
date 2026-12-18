@@ -86,6 +86,8 @@ in
         { key = "c", mods = "SUPER|ALT", action = wezterm.action_callback(function(window, pane)
             if is_yazi(pane) then
               window:perform_action(act.SendKey { key = "c", mods = "ALT" }, pane)
+            elseif window:get_selection_text_for_pane(pane) ~= "" then
+              window:perform_action(act.CopyTo "Clipboard", pane)
             end
           end) },
         -- Explicit terminal actions remain available inside Fresh/Yazi.

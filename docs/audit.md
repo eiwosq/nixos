@@ -15,3 +15,6 @@ No Nix evaluation or VM test has been performed. The audit target is evaluation-
 
 ## Second static pass
 Audio menu now uses a scale, falls back to pavucontrol if the current default cannot be identified, and validates numeric input before switching devices. XRandR parsing accepts negative display offsets. Network speed display caps at 9999.9 MB/s to preserve width. Stopped music hides its widget; rmpc remains independently launchable. Delta integration added using Home Manager options, pending evaluation. WezTerm, Yazi and MPD configurations inspected but not runtime validated.
+
+## Keyboard and launcher review
+Alt+F4 closes the focused window; Alt+Q is free. Explicit i3 bindings reviewed for duplicate combinations; generated workspace keys use Alt+1/2/3/F1/F2/F3/4/5/6 and Shift variants. Yad dialogs explicitly float. WezTerm Super+Alt+C forwards path copy to Yazi and copies selected terminal text elsewhere. Physical grave key, Cyrillic layout, process-name detection and keyd remap require runtime tests. No global bare Shift+E/X interception. Codex adjacent launcher still pending.
