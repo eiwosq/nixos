@@ -5,7 +5,6 @@
     firefox
     telegram-desktop
     amnezia-vpn
-    bitwarden-desktop
     crow-translate
   ];
 
@@ -21,5 +20,6 @@
 
   # Keep browser profiles, VPN credentials, vaults and translation settings
   # mutable and outside the repository. Do not start VPN automatically.
-  # Browser extensions and Crow Translate shortcuts are configured after testing.
+  # Bitwarden is installed manually as an extension in Chrome and Firefox.
+  # Crow Translate shortcuts are configured after testing.
 }
