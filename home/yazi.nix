@@ -17,6 +17,11 @@ in
         block = true;
         desc = "Fresh";
       }];
+      opener.play = [{
+        run = "mpv -- \"$@\"";
+        orphan = true;
+        desc = "mpv";
+      }];
       mgr = {
         show_hidden = true;
         linemode = "size";

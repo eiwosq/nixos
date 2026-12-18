@@ -98,7 +98,12 @@ in
 
     exec_always --no-startup-id sh -c 'systemctl --user import-environment DISPLAY; if test -n "$XAUTHORITY"; then systemctl --user import-environment XAUTHORITY; fi; systemctl --user restart workstation-polybar.service'
     bindsym --to-code Mod4+e exec --no-startup-id wezterm start --always-new-process -- yazi
-    # App assignments and ShareX-style keys are deferred.
+    bindsym Print exec --no-startup-id capture-file screen
+    bindsym Mod1+Print exec --no-startup-id capture-file window
+    bindsym --to-code Mod4+Shift+e exec --no-startup-id flameshot gui
+    bindsym --to-code Mod4+Shift+x exec --no-startup-id obs
+    exec --no-startup-id systemctl --user start workstation-mpd-mpris.service
+    # App assignments are deferred. Bare Shift+E/X must remain normal typing.
     # Super+Alt+C is handled in WezTerm when Yazi is foreground.
   '';
 }

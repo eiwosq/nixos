@@ -9,7 +9,7 @@ let
       btop networkmanager pavucontrol
     ];
     text = ''
-      exec python3 ${../../scripts/polybar/panel.py} "$@"
+      exec python3 ${../scripts/polybar/panel.py} "$@"
     '';
   };
   command = "${panel}/bin/workstation-panel";

@@ -10,6 +10,7 @@
     ./editor.nix
     ./development.nix
     ./internet.nix
+    ./media.nix
   ];
   home.username = "ilumjin";
   home.homeDirectory = "/home/ilumjin";
