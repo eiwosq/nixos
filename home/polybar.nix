@@ -6,7 +6,7 @@ let
     runtimeInputs = with pkgs; [
       python3 i3 xkb-switch iproute2 wireplumber brightnessctl ddcutil
       playerctl power-profiles-daemon yad libnotify xclip wezterm
-      btop networkmanager pavucontrol pipewire docker lazydocker systemd kdePackages.kdeconnect-kde xdg-utils psmisc
+      btop networkmanager pavucontrol pipewire docker lazydocker systemd kdePackages.kdeconnect-kde xdg-utils psmisc wirelesstools
     ];
     text = ''
       exec python3 ${../scripts/polybar}/panel.py "$@"
@@ -62,7 +62,7 @@ in
     [module/cpu]
     type = internal/cpu
     interval = 2
-    label = C%percentage%%
+    label = C%percentage:3%%
     format = <label>
     format-prefix =
     
@@ -70,7 +70,7 @@ in
     [module/ram]
     type = internal/memory
     interval = 2
-    label = R%percentage_used%%
+    label = R%percentage_used:3%%
     format = <label>
     
 
@@ -118,19 +118,20 @@ in
     ${scriptModule "speed" 2 ""}
     ${scriptModule "network" 3 "click-left = ${command} connections"}
     ${scriptModule "volume" 1 ''
-      click-left = ${command} volume toggle
+      click-left = ${command} volume menu
       click-right = ${command} audio-settings
       scroll-up = ${command} volume up
       scroll-down = ${command} volume down
     ''}
     ${scriptModule "brightness" 5 ''
+      click-left = ${command} brightness menu
       scroll-up = ${command} brightness up
       scroll-down = ${command} brightness down
     ''}
     ${scriptModule "battery" 10 "click-left = ${command} battery menu"}
     ${scriptModule "mic" 2 ''
       click-left = ${command} mic toggle
-      click-right = ${command} audio-settings
+      click-right = ${command} mic menu
     ''}
     ${scriptModule "docker" 3 "click-left = ${command} docker open"}
     ${scriptModule "syncthing" 5 "click-left = ${command} syncthing open"}

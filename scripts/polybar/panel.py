@@ -12,6 +12,7 @@ import time
 import integrations
 import unicodedata
 import html
+import audio_menu
 
 ROOT = Path(os.environ["XDG_RUNTIME_DIR"]) / "workstation-panel"
 ROOT.mkdir(mode=0o700, exist_ok=True)
@@ -143,11 +144,11 @@ def gpu():
     for path in sorted(Path("/sys/class/drm").glob("card*/device/gpu_busy_percent")):
         value = read(path)
         if value.isdigit():
-            return "G" + value + "%"
+            return f"G{int(value):3d}%"
     value = run("nvidia-smi", "--query-gpu=utilization.gpu",
                 "--format=csv,noheader,nounits").splitlines()
     if value and value[0].strip().isdigit():
-        return "G" + value[0].strip() + "%"
+        return f"G{int(value[0]):3d}%"
     return ""
 
 
@@ -191,7 +192,7 @@ def battery():
         return ""
     percent = round(sum(c for c, _ in items) / len(items))
     charging = any(s == "Charging" for _, s in items)
-    return ("󰂄" if charging else ["󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"][min(9, percent // 10)]) + f"{percent}%"
+    return ("󰂄" if charging else ["󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"][min(9, percent // 10)]) + f"{percent:3d}%"
 
 
 def power_menu():
@@ -211,6 +212,9 @@ def power_menu():
 
 
 def brightness(action="show"):
+    if action == "menu":
+        launch("yad", "--info", "--title=Brightness", "--text=Use the panel wheel to adjust the detected display. Multi-monitor controls are pending.")
+        return ""
     # Prefer actual backlight. DDC is optional and may be inaccessible in VMs.
     device = next(iter(sorted(Path("/sys/class/backlight").glob("*"))), None)
     if device is not None:
@@ -242,6 +246,9 @@ def brightness(action="show"):
 
 def audio(target, action="show"):
     dev = "@DEFAULT_AUDIO_SINK@" if target == "volume" else "@DEFAULT_AUDIO_SOURCE@"
+    if action == "menu":
+        audio_menu.menu(run, json_run, target, launch)
+        return ""
     if action == "toggle":
         run("wpctl", "set-mute", dev, "toggle")
         return ""
@@ -256,7 +263,7 @@ def audio(target, action="show"):
     muted = "MUTED" in value
     if target == "mic":
         return integrations.microphone(run, json_run, muted)
-    return integrations.volume_label(round(float(m.group(1))*100), muted)
+    return audio_menu.label(run, round(float(m.group(1))*100), muted)
 
 
 def fixed_name(value, width):
@@ -329,7 +336,7 @@ def main():
         print(f"↓{speed(down)} ↑{speed(up)}" if iface else "")
     elif module == "network":
         routes = json_run("ip", "-j", "route", "show", "default")
-        print(integrations.network_label(run, routes))
+        print(integrations.network_label(run, routes, fixed_name))
     elif module == "battery":
         if action == "menu":
             power_menu()

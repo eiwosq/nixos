@@ -120,21 +120,25 @@ def phone(run):
     return "󰄜" + ("/".join(values) if values else "?")
 
 def brightness_label(percent):
-    return ("󰃞" if percent < 34 else "󰃟" if percent < 67 else "󰃠") + f"{percent}%"
+    return ("󰃞" if percent < 34 else "󰃟" if percent < 67 else "󰃠") + f"{percent:3d}%"
 
 def volume_label(percent, muted):
     if muted:
         return "󰝟"
     return ("󰕿" if percent < 34 else "󰖀" if percent < 67 else "󰕾") + f"{percent}%"
 
-def network_label(run, routes):
+def network_label(run, routes, fixed_name):
     connectivity = run("nmcli", "-t", "-f", "CONNECTIVITY", "general")
     if not routes:
         return "%{F#5C6370}󰖪%{F-}"
     iface = min((r for r in routes if r.get("dev")), key=lambda r: r.get("metric", 0), default={}).get("dev", "")
     kind = run("nmcli", "-g", "GENERAL.TYPE", "device", "show", iface)
     icon = "󰈀"
+    name = ""
     if kind == "wifi":
+        name = run("nmcli", "-g", "GENERAL.CONNECTION", "device", "show", iface)
+        ssid = run("iwgetid", iface, "--raw")
+        name = fixed_name(ssid or name, 5)
         rows = run("nmcli", "-t", "-f", "IN-USE,SIGNAL", "device", "wifi", "list", "ifname", iface, "--rescan", "no")
         signal = next((int(row.split(":")[-1]) for row in rows.splitlines()
                        if row.startswith("*:") and row.split(":")[-1].isdigit()), None)
@@ -142,7 +146,7 @@ def network_label(run, routes):
     elif kind not in ("ethernet", "wifi"):
         icon = "󰛳"
     color = "#98C379" if connectivity == "full" else "#E5C07B" if connectivity in ("limited", "portal", "none") else "#5C6370"
-    return "%{F" + color + "}" + icon + "%{F-}"
+    return "%{F" + color + "}" + icon + "%{F-}" + (" " + name if name else "")
 
 def camera(run, json_run, action, launch):
     devices = sorted(Path("/dev").glob("video[0-9]*"))

@@ -86,3 +86,6 @@ Added running Docker container count (hidden at zero; click Lazydocker), Syncthi
 ## Compact panel
 
 Reordered optional modules toward center; left workspace/timer/stopwatch/phone/sync/music/docker/recording, right camera/battery/brightness/GPU/CPU/RAM/speed/network/mic/volume/layout/tray/date. Nerd Font glyphs provisional, 2px margin each side, music 12 characters, decimal MB/s without units, DD/MM HH:MM. NetworkManager connectivity color and cached Wi-Fi signal; connectivity check availability depends on NetworkManager configuration. Camera detects running PipeWire video sources and visible V4L2 open descriptors (amber for access, not proof of capture); no unsafe global camera toggle. Right click shows visible process IDs. KDE Connect charging property provisional; clipboard and transfer events still pending. Variable width labels and tray can still move adjacent modules; no fixed-width guarantees. No build/runtime tests.
+
+### Audio and network iteration
+Added provisional WirePlumber output icon and input/output selection dialogs, fixed-width SSID (iwgetid, connection name fallback), numeric padding. Audio dialog applies changes on confirmation, not live; gain meter, proper brightness menu, dynamic separators, and split tray pending. No runtime verification.
