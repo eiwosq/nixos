@@ -13,6 +13,7 @@ import integrations
 import unicodedata
 import html
 import audio_menu
+import display_menu
 
 ROOT = Path(os.environ["XDG_RUNTIME_DIR"]) / "workstation-panel"
 ROOT.mkdir(mode=0o700, exist_ok=True)
@@ -213,7 +214,7 @@ def power_menu():
 
 def brightness(action="show"):
     if action == "menu":
-        launch("yad", "--info", "--title=Brightness", "--text=Use the panel wheel to adjust the detected display. Multi-monitor controls are pending.")
+        display_menu.menu(run, launch)
         return ""
     # Prefer actual backlight. DDC is optional and may be inaccessible in VMs.
     device = next(iter(sorted(Path("/sys/class/backlight").glob("*"))), None)
@@ -228,11 +229,13 @@ def brightness(action="show"):
         return ""
     # Do not probe DDC in a VM or on systems with no I2C device.
     if not list(Path("/dev").glob("i2c-*")):
-        return ""
+        percent = display_menu.fallback(run, action)
+        return integrations.brightness_label(percent) if percent is not None else ""
     result = run("ddcutil", "--display", "1", "getvcp", "10", "--brief", timeout=4)
     match = re.search(r"VCP\s+10\s+C\s+(\d+)\s+(\d+)", result)
     if not match:
-        return ""
+        percent = display_menu.fallback(run, action)
+        return integrations.brightness_label(percent) if percent is not None else ""
     current, maximum = map(int, match.groups())
     if not maximum:
         return ""

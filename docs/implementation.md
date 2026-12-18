@@ -89,3 +89,6 @@ Reordered optional modules toward center; left workspace/timer/stopwatch/phone/s
 
 ### Audio and network iteration
 Added provisional WirePlumber output icon and input/output selection dialogs, fixed-width SSID (iwgetid, connection name fallback), numeric padding. Audio dialog applies changes on confirmation, not live; gain meter, proper brightness menu, dynamic separators, and split tray pending. No runtime verification.
+
+### Recording and display iteration
+Recorder now captures independent H264 MKV segments, pauses by finalizing a segment, resumes with a new segment, and joins using concat stream copy on explicit stop. Failed joins retain segments. Idle/paused/recording indicators; right click stops, Win+Ctrl+Shift+X stops (new provisional shortcut). Display popup exposes independent XRandR software dimming (10–100%, confirmation applies); hardware wheel path retained, software fallback when hardware unavailable. Combined hardware/software scale and output-to-DDC mapping still pending; popup and wheel may represent different quantities. No runtime tests.

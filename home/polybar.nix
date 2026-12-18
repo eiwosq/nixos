@@ -6,7 +6,7 @@ let
     runtimeInputs = with pkgs; [
       python3 i3 xkb-switch iproute2 wireplumber brightnessctl ddcutil
       playerctl power-profiles-daemon yad libnotify xclip wezterm
-      btop networkmanager pavucontrol pipewire docker lazydocker systemd kdePackages.kdeconnect-kde xdg-utils psmisc wirelesstools
+      btop networkmanager pavucontrol pipewire docker lazydocker systemd kdePackages.kdeconnect-kde xdg-utils psmisc wirelesstools xrandr
     ];
     text = ''
       exec python3 ${../scripts/polybar}/panel.py "$@"
@@ -56,8 +56,8 @@ in
     type = custom/script
     exec = region-record status
     interval = 1
-    format-foreground = ${theme.red}
     click-left = region-record toggle
+    click-right = region-record stop
 
     [module/cpu]
     type = internal/cpu
