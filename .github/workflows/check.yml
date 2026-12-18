@@ -1,0 +1,24 @@
+name: Configuration checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m compileall -q scripts
+  nix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Resolve inputs
+        run: nix flake lock
+      - name: Parse Nix files
+        run: find . -name '*.nix' -not -path './.git/*' -print0 | xargs -0 -n1 nix-instantiate --parse >/dev/null
+      - name: Evaluate audit configuration
+        run: nix eval --show-trace .#nixosConfigurations.audit.config.system.build.toplevel.drvPath

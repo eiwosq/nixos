@@ -18,3 +18,6 @@ Audio menu now uses a scale, falls back to pavucontrol if the current default ca
 
 ## Keyboard and launcher review
 Alt+F4 closes the focused window; Alt+Q is free. Explicit i3 bindings reviewed for duplicate combinations; generated workspace keys use Alt+1/2/3/F1/F2/F3/4/5/6 and Shift variants. Yad dialogs explicitly float. WezTerm Super+Alt+C forwards path copy to Yazi and copies selected terminal text elsewhere. Physical grave key, Cyrillic layout, process-name detection and keyd remap require runtime tests. No global bare Shift+E/X interception. Codex adjacent launcher still pending.
+
+## Automated checks
+GitHub Actions workflow runs Python compilation, Nix parsing and evaluation of the audit configuration. It does not activate or build the VM. Local execution unavailable without Nix; inspect actual workflow results before claiming success. The generated CI lock is not committed automatically.
