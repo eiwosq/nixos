@@ -22,6 +22,15 @@ in
         orphan = true;
         desc = "mpv";
       }];
+      opener.document = [{
+        run = "document-viewer \"$@\"";
+        orphan = true;
+        desc = "View document";
+      }];
+      open.prepend_rules = map (extension: {
+        url = "*." + extension;
+        use = "document";
+      }) [ "pdf" "docx" "xlsx" "pptx" "PDF" "DOCX" "XLSX" "PPTX" ];
       mgr = {
         show_hidden = true;
         linemode = "size";
