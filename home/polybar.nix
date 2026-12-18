@@ -40,10 +40,17 @@ in
     padding-left = 1
     padding-right = 1
     module-margin = 2px
-    modules-left = workspace timer stopwatch phone syncthing music docker recording
-    modules-right = camera battery brightness gpu cpu ram speed network mic volume layout tray date
+    modules-left = workspace sep1 syncthing phone sep2 cpu ram gpu docker sep3 timer stopwatch sep4 music sep5 tray
+    modules-right = recording mic camera sep6 network speed sep7 volume brightness layout sep8 date sep9 battery
     enable-ipc = true
     wm-restack = i3
+
+    ${builtins.concatStringsSep "\n" (builtins.genList (i: ''
+      [module/sep${toString (i + 1)}]
+      type = custom/text
+      content = │
+      content-foreground = ${theme.muted}
+    '') 9)}
 
     [module/recording]
     type = custom/script
@@ -58,19 +65,19 @@ in
     label = C%percentage%%
     format = <label>
     format-prefix =
-    click-left = ${command} monitor
+    
 
     [module/ram]
     type = internal/memory
     interval = 2
     label = R%percentage_used%%
     format = <label>
-    click-left = ${command} monitor
+    
 
     [module/date]
     type = internal/date
     interval = 1
-    date = %d/%m
+    date = %a %d/%m
     time = %H:%M
     label = %date% %time%
     format = <label>
@@ -83,13 +90,13 @@ in
 
     ${scriptModule "workspace" 1 ''
       format-foreground = ${theme.blue}
-      click-left = ${command} workspace menu
+      
     ''}
     ${scriptModule "music" 2 ''
-      click-left = ${command} music play-pause
-      click-right = ${command} music next
-      scroll-up = ${command} music previous
-      scroll-down = ${command} music next
+      click-left = ${command} music menu
+      click-right = ${command} music open
+      scroll-up = ${command} music volume-up
+      scroll-down = ${command} music volume-down
     ''}
     ${scriptModule "timer" 1 ''
       format-foreground = ${theme.yellow}
@@ -107,8 +114,8 @@ in
       scroll-up = ${command} stopwatch up
       scroll-down = ${command} stopwatch down
     ''}
-    ${scriptModule "gpu" 3 "click-left = ${command} monitor"}
-    ${scriptModule "speed" 2 "click-left = ${command} monitor"}
+    ${scriptModule "gpu" 3 ""}
+    ${scriptModule "speed" 2 ""}
     ${scriptModule "network" 3 "click-left = ${command} connections"}
     ${scriptModule "volume" 1 ''
       click-left = ${command} volume toggle
@@ -129,7 +136,7 @@ in
     ${scriptModule "syncthing" 5 "click-left = ${command} syncthing open"}
     ${scriptModule "phone" 5 "click-left = ${command} phone open"}
     ${scriptModule "camera" 1 "click-right = ${command} camera details"}
-    ${scriptModule "layout" 1 ""}
+    ${scriptModule "layout" 1 "click-left = xkb-switch -n"}
   '';
 
   systemd.user.services.workstation-polybar = {

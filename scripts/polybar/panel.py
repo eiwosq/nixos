@@ -10,6 +10,8 @@ import subprocess
 import sys
 import time
 import integrations
+import unicodedata
+import html
 
 ROOT = Path(os.environ["XDG_RUNTIME_DIR"]) / "workstation-panel"
 ROOT.mkdir(mode=0o700, exist_ok=True)
@@ -175,7 +177,7 @@ def network():
 
 
 def speed(value):
-    return f"{value / 1000000:.2f}".rstrip("0").rstrip(".")
+    return f"{value / 1000000:6.1f}"
 
 
 def battery():
@@ -257,7 +259,50 @@ def audio(target, action="show"):
     return integrations.volume_label(round(float(m.group(1))*100), muted)
 
 
+def fixed_name(value, width):
+    value = " ".join(value.replace("%", "％").split())
+    def cells(c):
+        if unicodedata.combining(c) or unicodedata.category(c) in ("Cf", "Mn", "Me"):
+            return 0
+        return 2 if unicodedata.east_asian_width(c) in ("W", "F") else 1
+    total = sum(map(cells, value))
+    if total <= width:
+        return value + " " * (width - total)
+    out = ""
+    used = 0
+    for c in value:
+        n = cells(c)
+        if used + n > width - 1:
+            break
+        out += c
+        used += n
+    return out + "…" + " " * (width - used - 1)
+
+
 def music(action="show"):
+    if action == "open":
+        launch("wezterm", "start", "--", "rmpc")
+        return ""
+    if action == "menu":
+        title = html.escape(run("playerctl", "metadata", "title") or "No track")
+        artist = html.escape(run("playerctl", "metadata", "artist"))
+        loop = html.escape(run("playerctl", "loop") or "?")
+        shuffle = html.escape(run("playerctl", "shuffle") or "?")
+        choice = subprocess.run(["yad", "--title=Music", "--text=" + title + "\\n" + artist +
+                                 "\\nRepeat: " + loop + " | Shuffle: " + shuffle,
+                                 "--button=Previous:10", "--button=Play/Pause:11",
+                                 "--button=Stop:12", "--button=Next:13",
+                                 "--button=Repeat:14", "--button=Shuffle:15",
+                                 "--button=Close:0"], check=False).returncode
+        commands = {10: ("previous",), 11: ("play-pause",), 12: ("stop",), 13: ("next",),
+                    14: ("loop", {"None": "Playlist", "Playlist": "Track", "Track": "None"}.get(loop, "None")),
+                    15: ("shuffle", "Toggle")}
+        if choice in commands:
+            run("playerctl", *commands[choice])
+        return ""
+    if action in ("volume-up", "volume-down"):
+        run("playerctl", "volume", "0.05+" if action == "volume-up" else "0.05-")
+        return ""
     if action != "show":
         run("playerctl", action)
         return ""
@@ -266,7 +311,7 @@ def music(action="show"):
         return ""
     title = run("playerctl", "metadata", "title")
     # Prevent media metadata from injecting Polybar action/format tags.
-    title = " ".join(title.replace("%", "％").split())[:12]
+    title = fixed_name(title or "Music", 12)
     return ("▶ " if status == "Playing" else "Ⅱ ") + (title or "Music")
 
 
