@@ -84,7 +84,7 @@ if __name__ == "__main__":
         if stamp.exists():
             try:
                 elapsed = max(0, int(time.monotonic() - float(stamp.read_text())))
-                print(f"REC {elapsed // 60:02}:{elapsed % 60:02}")
+                print(f"󰑋 {elapsed // 60:02}:{elapsed % 60:02}")
             except (OSError, ValueError):
                 pass
     elif action == "toggle":

@@ -8,14 +8,14 @@ import xml.etree.ElementTree as ET
 
 def docker(run):
     rows = run("docker", "ps", "--quiet").splitlines()
-    return f"CTR {len(rows)}" if rows else ""
+    return f"󰡨 {len(rows)}" if rows else ""
 
 def microphone(run, json_run, muted):
     if muted:
-        return "%{F#5C6370}MIC off%{F-}"
+        return "%{F#5C6370}󰍭%{F-}"
     nodes = json_run("pw-dump")
     if not isinstance(nodes, list) or not nodes:
-        return "MIC ?"
+        return "󰍬?"
     sources = {n["id"] for n in nodes if n.get("type") == "PipeWire:Interface:Node"
                and n.get("info", {}).get("props", {}).get("media.class") == "Audio/Source"}
     recording = {n["id"] for n in nodes if n.get("type") == "PipeWire:Interface:Node"
@@ -27,8 +27,8 @@ def microphone(run, json_run, muted):
         info = link.get("info", {})
         if (info.get("output-node-id") in sources and info.get("input-node-id") in recording
                 and info.get("state") == "active"):
-            return "%{F#E06C75}MIC rec%{F-}"
-    return "MIC on"
+            return "%{F#E06C75}󰍬%{F-}"
+    return "󰍬"
 
 def syncthing(state):
     home = Path.home()
@@ -41,7 +41,7 @@ def syncthing(state):
         gui = ET.parse(config).getroot().find("gui")
         key = gui.findtext("apikey")
         if not key:
-            return "SYNC ?"
+            return "󰓦 ?"
         def api(endpoint, **params):
             url = "http://127.0.0.1:8384/rest/" + endpoint + "?" + urllib.parse.urlencode(params)
             request = urllib.request.Request(url, headers={"X-API-Key": key})
@@ -61,7 +61,7 @@ def syncthing(state):
                 continue
             status = api("db/status", folder=folder["id"])
             if status.get("error") or status.get("errors", 0):
-                return "%{F#E06C75}SYNC ERR%{F-}"
+                return "%{F#E06C75}󰓦 ERR%{F-}"
             syncing |= status.get("state") == "syncing"
             for device in folder.get("devices", []):
                 ident = device["deviceID"]
@@ -79,9 +79,9 @@ def syncthing(state):
             missing += status.get("needBytes", 0)
             pending_items |= bool(status.get("needTotalItems", 0))
         if not pairs:
-            return "SYNC —"
+            return "󰓦 —"
         if unknown:
-            return "%{F#5C6370}SYNC ?%{F-}"
+            return "%{F#5C6370}󰓦 ?%{F-}"
         percent = max(0, min(100, int(100 * (total - missing) / total))) if total else 100
         if pending_items or missing:
             percent = min(percent, 99)
@@ -93,17 +93,17 @@ def syncthing(state):
             delta = traffic - previous.get("bytes", traffic)
             previous["bytes"] = traffic
         if percent == 100:
-            return "%{F#98C379}SYNC 100%%{F-}"
+            return "%{F#98C379}󰓦 100%%{F-}"
         if syncing or delta > 16384:
-            return f"%{{F#61AFEF}}SYNC ↻ {percent}%%{{F-}}"
-        return f"%{{F#E5C07B}}SYNC Ⅱ {percent}%%{{F-}}"
+            return f"%{{F#61AFEF}}󰓦 ↻ {percent}%%{{F-}}"
+        return f"%{{F#E5C07B}}󰓦 Ⅱ {percent}%%{{F-}}"
     except (OSError, ValueError, KeyError, TypeError, AttributeError, StopIteration, ET.ParseError):
-        return "SYNC ?"
+        return "󰓦 ?"
 
 def phone(run):
     ids = run("kdeconnect-cli", "--list-available", "--id-only").splitlines()
     if not ids:
-        return "%{F#5C6370}PHONE off%{F-}"
+        return "%{F#5C6370}󰄜%{F-}"
     values = []
     for ident in ids:
         if not ident.isalnum() and not all(c.isalnum() or c in "-_" for c in ident):
@@ -113,5 +113,51 @@ def phone(run):
                      "org.kde.kdeconnect.device.battery", "charge")
         parts = result.split()
         if len(parts) == 2 and parts[1].isdigit() and 0 <= int(parts[1]) <= 100:
-            values.append(parts[1] + "%")
-    return "PHONE " + ("/".join(values) if values else "on")
+            charging = run("busctl", "--user", "get-property", "org.kde.kdeconnect",
+                           f"/modules/kdeconnect/devices/{ident}/battery",
+                           "org.kde.kdeconnect.device.battery", "isCharging")
+            values.append(parts[1] + "%" + ("󰂄" if charging == "b true" else ""))
+    return "󰄜" + ("/".join(values) if values else "?")
+
+def brightness_label(percent):
+    return ("󰃞" if percent < 34 else "󰃟" if percent < 67 else "󰃠") + f"{percent}%"
+
+def volume_label(percent, muted):
+    if muted:
+        return "󰝟"
+    return ("󰕿" if percent < 34 else "󰖀" if percent < 67 else "󰕾") + f"{percent}%"
+
+def network_label(run, routes):
+    connectivity = run("nmcli", "-t", "-f", "CONNECTIVITY", "general")
+    if not routes:
+        return "%{F#5C6370}󰖪%{F-}"
+    iface = min((r for r in routes if r.get("dev")), key=lambda r: r.get("metric", 0), default={}).get("dev", "")
+    kind = run("nmcli", "-g", "GENERAL.TYPE", "device", "show", iface)
+    icon = "󰈀"
+    if kind == "wifi":
+        rows = run("nmcli", "-t", "-f", "IN-USE,SIGNAL", "device", "wifi", "list", "ifname", iface, "--rescan", "no")
+        signal = next((int(row.split(":")[-1]) for row in rows.splitlines()
+                       if row.startswith("*:") and row.split(":")[-1].isdigit()), None)
+        icon = "󰖩" if signal is None else ["󰤟", "󰤢", "󰤥", "󰤨"][min(3, signal // 25)]
+    elif kind not in ("ethernet", "wifi"):
+        icon = "󰛳"
+    color = "#98C379" if connectivity == "full" else "#E5C07B" if connectivity in ("limited", "portal", "none") else "#5C6370"
+    return "%{F" + color + "}" + icon + "%{F-}"
+
+def camera(run, json_run, action, launch):
+    devices = sorted(Path("/dev").glob("video[0-9]*"))
+    nodes = json_run("pw-dump")
+    cameras = [n for n in nodes if n.get("type") == "PipeWire:Interface:Node"
+               and n.get("info", {}).get("props", {}).get("media.class") == "Video/Source"] if isinstance(nodes, list) else []
+    if not devices and not cameras:
+        return ""
+    users = run("fuser", *map(str, devices)) if devices else ""
+    active = any(n.get("info", {}).get("state") == "running" for n in cameras)
+    # Open V4L2 descriptors indicate access, not necessarily frame capture.
+    if action == "details":
+        launch("yad", "--info", "--title=Camera", "--text=" +
+               ("V4L2 process IDs: " + users if users else "No visible V4L2 process IDs") +
+               ("; PipeWire source running" if active else ""), "--button=gtk-close:0")
+        return ""
+    color = "#E06C75" if active else "#E5C07B" if users else "#ABB2BF"
+    return "%{F" + color + "}󰄀%{F-}"

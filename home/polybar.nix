@@ -6,7 +6,7 @@ let
     runtimeInputs = with pkgs; [
       python3 i3 xkb-switch iproute2 wireplumber brightnessctl ddcutil
       playerctl power-profiles-daemon yad libnotify xclip wezterm
-      btop networkmanager pavucontrol pipewire docker lazydocker systemd kdePackages.kdeconnect-kde xdg-utils
+      btop networkmanager pavucontrol pipewire docker lazydocker systemd kdePackages.kdeconnect-kde xdg-utils psmisc
     ];
     text = ''
       exec python3 ${../scripts/polybar}/panel.py "$@"
@@ -39,9 +39,9 @@ in
     font-0 = FiraCode Nerd Font Mono:size=9;2
     padding-left = 1
     padding-right = 1
-    module-margin = 1
-    modules-left = workspace music timer stopwatch recording docker syncthing phone
-    modules-right = cpu ram gpu speed network volume brightness battery mic layout tray date
+    module-margin = 2px
+    modules-left = workspace timer stopwatch phone syncthing music docker recording
+    modules-right = camera battery brightness gpu cpu ram speed network mic volume layout tray date
     enable-ipc = true
     wm-restack = i3
 
@@ -55,7 +55,7 @@ in
     [module/cpu]
     type = internal/cpu
     interval = 2
-    label = CPU %percentage%%
+    label = C%percentage%%
     format = <label>
     format-prefix =
     click-left = ${command} monitor
@@ -63,16 +63,16 @@ in
     [module/ram]
     type = internal/memory
     interval = 2
-    label = RAM %percentage_used%%
+    label = R%percentage_used%%
     format = <label>
     click-left = ${command} monitor
 
     [module/date]
     type = internal/date
     interval = 1
-    date = %a, %d %b
-    time = %H:%M:%S
-    label = %time% · %date%
+    date = %d/%m
+    time = %H:%M
+    label = %date% %time%
     format = <label>
     click-left = ${command} calendar
 
@@ -128,6 +128,7 @@ in
     ${scriptModule "docker" 3 "click-left = ${command} docker open"}
     ${scriptModule "syncthing" 5 "click-left = ${command} syncthing open"}
     ${scriptModule "phone" 5 "click-left = ${command} phone open"}
+    ${scriptModule "camera" 1 "click-right = ${command} camera details"}
     ${scriptModule "layout" 1 ""}
   '';
 

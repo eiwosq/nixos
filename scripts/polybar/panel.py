@@ -100,7 +100,7 @@ def clock(kind, action="show"):
             marker = "▶" if data["started"] is not None else "Ⅱ"
             # Round countdown up, stopwatch down.
             display = int(value + 0.999999) if timer else int(value)
-            print(("T " if timer else "S ") + fmt(display, not timer) + " " + marker)
+            print(("󰔛 " if timer else "󰓅 ") + fmt(display, not timer) + " " + marker)
     if notify:
         launch("notify-send", "-u", "critical", "Timer", "Time is up")
     if copy is not None:
@@ -141,11 +141,11 @@ def gpu():
     for path in sorted(Path("/sys/class/drm").glob("card*/device/gpu_busy_percent")):
         value = read(path)
         if value.isdigit():
-            return "GPU " + value + "%"
+            return "G" + value + "%"
     value = run("nvidia-smi", "--query-gpu=utilization.gpu",
                 "--format=csv,noheader,nounits").splitlines()
     if value and value[0].strip().isdigit():
-        return "GPU " + value[0].strip() + "%"
+        return "G" + value[0].strip() + "%"
     return ""
 
 
@@ -175,10 +175,7 @@ def network():
 
 
 def speed(value):
-    for unit in ("B/s", "K/s", "M/s", "G/s"):
-        if value < 1000 or unit == "G/s":
-            return f"{value:.0f}{unit}" if unit == "B/s" else f"{value:.1f}{unit}"
-        value /= 1000
+    return f"{value / 1000000:.2f}".rstrip("0").rstrip(".")
 
 
 def battery():
@@ -192,7 +189,7 @@ def battery():
         return ""
     percent = round(sum(c for c, _ in items) / len(items))
     charging = any(s == "Charging" for _, s in items)
-    return f"BAT {percent}%" + ("+" if charging else "")
+    return ("󰂄" if charging else ["󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"][min(9, percent // 10)]) + f"{percent}%"
 
 
 def power_menu():
@@ -221,7 +218,7 @@ def brightness(action="show"):
             return ""
         current, maximum = run(*cmd, "get"), run(*cmd, "max")
         if current.isdigit() and maximum.isdigit() and int(maximum):
-            return f"BRI {round(int(current)*100/int(maximum))}%"
+            return integrations.brightness_label(round(int(current)*100/int(maximum)))
         return ""
     # Do not probe DDC in a VM or on systems with no I2C device.
     if not list(Path("/dev").glob("i2c-*")):
@@ -238,7 +235,7 @@ def brightness(action="show"):
                                   * max(1, round(maximum * .05))))
         run("ddcutil", "--display", "1", "setvcp", "10", str(target), timeout=4)
         return ""
-    return f"BRI {round(current*100/maximum)}%"
+    return integrations.brightness_label(round(current*100/maximum))
 
 
 def audio(target, action="show"):
@@ -257,7 +254,7 @@ def audio(target, action="show"):
     muted = "MUTED" in value
     if target == "mic":
         return integrations.microphone(run, json_run, muted)
-    return "VOL mute" if muted else f"VOL {round(float(m.group(1))*100)}%"
+    return integrations.volume_label(round(float(m.group(1))*100), muted)
 
 
 def music(action="show"):
@@ -269,7 +266,7 @@ def music(action="show"):
         return ""
     title = run("playerctl", "metadata", "title")
     # Prevent media metadata from injecting Polybar action/format tags.
-    title = " ".join(title.replace("%", "％").split())[:24]
+    title = " ".join(title.replace("%", "％").split())[:12]
     return ("▶ " if status == "Playing" else "Ⅱ ") + (title or "Music")
 
 
@@ -287,7 +284,7 @@ def main():
         print(f"↓{speed(down)} ↑{speed(up)}" if iface else "")
     elif module == "network":
         routes = json_run("ip", "-j", "route", "show", "default")
-        print("NET on" if routes else "NET off")
+        print(integrations.network_label(run, routes))
     elif module == "battery":
         if action == "menu":
             power_menu()
@@ -316,6 +313,8 @@ def main():
             launch("kdeconnect-app")
         else:
             print(integrations.phone(run))
+    elif module == "camera":
+        print(integrations.camera(run, json_run, action, launch))
     elif module == "calendar":
         launch("yad", "--calendar", "--title=Calendar", "--close-on-unfocus",
                "--button=gtk-close:0")
