@@ -1,6 +1,7 @@
 """Independent XRandR dimming; hardware mapping is intentionally conservative."""
 import re
 import subprocess
+import math
 
 def outputs(run):
     result = {}
@@ -14,7 +15,9 @@ def outputs(run):
         elif current:
             m = re.match(r"\s+Brightness:\s+([0-9.]+)", line)
             if m:
-                result[current]["factor"] = float(m.group(1))
+                factor = float(m.group(1))
+                if math.isfinite(factor) and factor > 0:
+                    result[current]["factor"] = factor
     return result
 
 def menu(run, launch):
@@ -24,7 +27,7 @@ def menu(run, launch):
         return
     args = ["yad", "--form", "--title=Display brightness (software)", "--separator=|"]
     for name, info in displays.items():
-        args.extend(["--field=" + name + ":SCL", f"{round(info['factor']*100)}!10!100!5"])
+        args.extend(["--field=" + name + ":SCL", f"{max(10, min(100, round(info['factor']*100)))}!10!100!5"])
     result = subprocess.run(args, capture_output=True, text=True)
     if result.returncode != 0:
         return
@@ -33,8 +36,10 @@ def menu(run, launch):
         if name not in current:
             continue
         try:
-            factor = max(.1, min(1., float(value)/100))
-        except ValueError:
+            factor = float(value)/100
+            if not math.isfinite(factor) or not .1 <= factor <= 1.:
+                continue
+        except (ValueError, OverflowError):
             continue
         run("xrandr", "--output", name, "--brightness", str(factor))
 

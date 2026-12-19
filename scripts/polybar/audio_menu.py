@@ -32,7 +32,7 @@ class Device:
 def output_icon(inspected):
     props = inspected.lower()
     if "bluez" in props or 'device.bus = "bluetooth"' in props:
-        return "󰋋"
+        return "󰥰"
     if "hdmi" in props or "displayport" in props:
         return "󰍹"
     if "headphone" in props or "headset" in props:

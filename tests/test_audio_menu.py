@@ -85,11 +85,11 @@ class AudioTests(unittest.TestCase):
         self.change.assert_not_called()
 
     def test_device_icons_and_mute_display(self):
-        self.assertEqual(self.audio.output_icon('node.name = "bluez_output.test"'), "󰋋")
+        self.assertEqual(self.audio.output_icon('node.name = "bluez_output.test"'), "󰥰")
         self.assertEqual(self.audio.output_icon('node.name = "alsa_output.hdmi" Headphones'), "󰍹")
         self.assertEqual(self.audio.output_icon('node.name = "alsa_output.pci.analog"'), "󰓃")
         for props, icon in (
-            ('node.name = "bluez_output.test"', "󰋋"),
+            ('node.name = "bluez_output.test"', "󰥰"),
             ('node.name = "alsa_output.hdmi"', "󰍹"),
             ('node.name = "alsa_output.pci.analog"', "󰓃"),
         ):

@@ -104,3 +104,7 @@ The volume and microphone dialogs now separate device switching from level and m
 
 ### Muted output indicator
 The output widget preserves exactly one device-type icon (speakers, HDMI/display, headphones, USB or generic). When the current output is muted, show the same icon in the muted palette color without volume percentage or a separate mute glyph. Unmuted output continues to show its actual level. This correction does not change mute or default-device switching behavior.
+
+Bluetooth headphones use the single Nerd Font glyph U+F0970; wired headphones retain U+F02CB. Actual font rendering remains to be checked.
+
+Software brightness dialog rejects non-finite or out-of-range slider values and clamps initial slider display to its supported range. Hardware/software unified scale and monitor mapping remain pending.
