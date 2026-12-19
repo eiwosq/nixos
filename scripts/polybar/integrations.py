@@ -11,11 +11,12 @@ def docker(run):
     return f"󰡨 {len(rows)}" if rows else ""
 
 def microphone(run, json_run, muted):
-    if muted:
-        return "%{F#5C6370}󰍭%{F-}"
+    # The mute flag refers only to the default source, not every microphone.
+    # A capture link can remain active even while that default source is muted.
+    icon = "󰍭" if muted else "󰍬"
     nodes = json_run("pw-dump")
     if not isinstance(nodes, list) or not nodes:
-        return "󰍬?"
+        return icon + "?"
     sources = {n["id"] for n in nodes if n.get("type") == "PipeWire:Interface:Node"
                and n.get("info", {}).get("props", {}).get("media.class") == "Audio/Source"}
     recording = {n["id"] for n in nodes if n.get("type") == "PipeWire:Interface:Node"
@@ -27,8 +28,8 @@ def microphone(run, json_run, muted):
         info = link.get("info", {})
         if (info.get("output-node-id") in sources and info.get("input-node-id") in recording
                 and info.get("state") == "active"):
-            return "%{F#E06C75}󰍬%{F-}"
-    return "󰍬"
+            return "%{F#E06C75}" + icon + ("!" if muted else "") + "%{F-}"
+    return "%{F#5C6370}" + icon + "%{F-}" if muted else icon
 
 def syncthing(state):
     home = Path.home()

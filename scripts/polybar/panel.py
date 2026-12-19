@@ -250,7 +250,7 @@ def brightness(action="show"):
 def audio(target, action="show"):
     dev = "@DEFAULT_AUDIO_SINK@" if target == "volume" else "@DEFAULT_AUDIO_SOURCE@"
     if action == "menu":
-        audio_menu.menu(run, json_run, target, launch)
+        audio_menu.menu(run, json_run, target, launch, ROOT)
         return ""
     if action == "toggle":
         run("wpctl", "set-mute", dev, "toggle")
@@ -259,14 +259,18 @@ def audio(target, action="show"):
         run("wpctl", "set-volume", "-l", "1.0", dev,
             "5%+" if action == "up" else "5%-")
         return ""
-    value = run("wpctl", "get-volume", dev)
-    m = re.search(r"Volume:\s+([0-9.]+)", value)
-    if not m:
+    # Resolve the default once, so the icon and level refer to the same node.
+    inspected = run("wpctl", "inspect", dev)
+    ident = audio_menu.inspected_id(inspected)
+    if ident is None:
         return ""
-    muted = "MUTED" in value
+    volume = audio_menu.parse_volume(run("wpctl", "get-volume", str(ident)))
+    if volume is None:
+        return ""
+    percent, muted = volume
     if target == "mic":
         return integrations.microphone(run, json_run, muted)
-    return audio_menu.label(run, round(float(m.group(1))*100), muted)
+    return audio_menu.label(inspected, percent, muted)
 
 
 def fixed_name(value, width):

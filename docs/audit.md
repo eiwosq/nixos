@@ -36,3 +36,6 @@ CI now inspects the full build plan automatically. Full audit system build is av
 
 ## Build plan and optional panel groups
 Run 50459936055 passed both jobs, including frozen flake resolution, Nix parsing, audit derivation evaluation, and build-plan dry-run. Full build was skipped. Eight local Python unit tests passed (optional music/battery status and fixed-name formatting), and the locally fetched Polybar scripts compiled. Nix parser unavailable locally; new CI run and GUI verification pending.
+
+## Audio controls
+Run 50464169633 passed both jobs including the eight previous Python unit tests, pinned audit evaluation and dry-run build plan. Full build was skipped. This iteration adds 16 hardware-independent audio tests (24 total) and all passed locally along with Python compilation of the fetched Polybar scripts. Verified simulated device switch preserves target volume, stale node IDs are refused, default changes are detected, muted label hides percentage, dialog reloads the new device level, and an active capture link is not hidden solely by default-source mute. New CI and actual Bluetooth/HDMI/input routing, Yad controls, and live input meter verification pending.
