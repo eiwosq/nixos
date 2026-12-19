@@ -1,7 +1,7 @@
 { pkgs, ... }:
 {
   home.packages = with pkgs; [
-    gcc gdb clang clang-tools cmake ninja gnumake gtest
+    gcc gdb clang clang-tools cmake ninja gnumake gtest bear shellcheck
     jdk25 maven gradle jdt-language-server
     python3 uv
     (if pkgs ? nodejs_24 then pkgs.nodejs_24 else pkgs.nodejs)

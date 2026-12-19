@@ -44,7 +44,7 @@
   "terminal.integrated.scrollback": 20000,
   "workbench.editor.empty.hint": "hidden",
   "git.openRepositoryInParentFolders": "never",
-  "window.customTitleBarVisibility": "windowed",
+  "window.customTitleBarVisibility": "never",
   "editor.emptySelectionClipboard": false,
   "workbench.colorTheme": "Default Dark Modern",
   "window.restoreWindows": "all",
@@ -70,10 +70,10 @@
     "**/*.egg-info": true
   },
   "explorer.confirmDragAndDrop": false,
-  "explorer.confirmDelete": true,
+  "explorer.confirmDelete": false,
   "git.blame.editorDecoration.enabled": false,
   "terminal.integrated.fontFamily": "FiraCode Nerd Font Mono",
-  "terminal.integrated.enableMultiLinePasteWarning": "auto",
+  "terminal.integrated.enableMultiLinePasteWarning": "never",
   "terminal.integrated.profiles.linux": {
     "zsh": {
       "path": "zsh"
@@ -101,7 +101,7 @@
   "redhat.telemetry.enabled": false,
   "extensions.ignoreRecommendations": true,
   "editor.unicodeHighlight.nonBasicASCII": false,
-  "update.mode": "manual",
+  "update.mode": "none",
   "extensions.autoUpdate": "off",
   "editor.unicodeHighlight.allowedLocales": {
     "ru": true
@@ -145,7 +145,6 @@
     "editor.formatOnSave": true
   },
   "clangd.arguments": [
-    "--compile-commands-dir=build",
     "--background-index",
     "--header-insertion=iwyu"
   ],
@@ -155,5 +154,18 @@
     "sideBar.background": "#21252B",
     "activityBar.background": "#21252B",
     "statusBar.background": "#21252B"
+  },
+  "files.enableTrash": true,
+  "window.titleBarStyle": "native",
+  "window.menuBarVisibility": "hidden",
+  "[python]": {
+    "editor.formatOnSave": false
+  },
+  "[java]": {
+    "editor.formatOnSave": false
+  },
+  "[c]": {
+    "editor.defaultFormatter": "llvm-vs-code-extensions.vscode-clangd",
+    "editor.formatOnSave": true
   }
 }

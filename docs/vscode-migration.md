@@ -48,3 +48,7 @@ Source: windows-backups Apps/VSCode/User/settings.json, keybindings.json, extens
 | yzhang.markdown-all-in-one@3.6.3 | Candidate: verify package availability and compatibility before enabling |
 
 No full build or interactive test yet. Verify global i3 shortcut conflicts, extension commands, snippets/tasks and project templates in next pass.
+
+## Agreed follow-up
+
+Manage extensions declaratively with pinned inputs or verified Marketplace VSIX hashes. Keep Codex extension, Codex Audio and CLI; exclude Pylance, C++ DevTools, Remote WSL and IntelliJ IDEA from initial setup. Keep cpptools for GDB with IntelliSense disabled, add Makefile Tools and Bear. Support standalone C17/C++17 files, Make and CMake projects. Python and Java format-on-save disabled; C/C++ enabled. Hide menu/title bar, enable trash and skip ordinary deletion confirmation. Preserve permanent deletion confirmation where supported. Exact theme, full extension inventory, keybindings, launch/tasks and runtime verification remain pending. Do not force clangd compilation database into build/ for Make projects.

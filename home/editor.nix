@@ -1,6 +1,5 @@
 { pkgs, ... }:
 {
-  home.packages = [ (if pkgs ? intellij-idea then pkgs.intellij-idea else pkgs.jetbrains.idea) ];
   home.sessionVariables = { EDITOR = "code --wait"; VISUAL = "code --wait"; };
   programs.vscode = {
     enable = true;
