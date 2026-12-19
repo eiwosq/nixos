@@ -3,6 +3,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      full_build:
+        description: Build the audit system (may consume substantial runner minutes and disk)
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -22,3 +27,8 @@ jobs:
         run: find . -name '*.nix' -not -path './.git/*' -print0 | xargs -0 -n1 nix-instantiate --parse >/dev/null
       - name: Evaluate audit configuration
         run: nix eval --no-update-lock-file --show-trace .#nixosConfigurations.audit.config.system.build.toplevel.drvPath
+      - name: Inspect build plan
+        run: nix build --dry-run --no-update-lock-file .#nixosConfigurations.audit.config.system.build.toplevel
+      - name: Build audit system
+        if: github.event_name == 'workflow_dispatch' && inputs.full_build
+        run: nix build --no-link --no-update-lock-file .#nixosConfigurations.audit.config.system.build.toplevel

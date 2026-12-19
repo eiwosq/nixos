@@ -30,3 +30,6 @@ Run 50402502293 passed Python compilation, input resolution, Nix parsing and ful
 
 ## Reproducible inputs
 Committed flake.lock reconstructed from successful CI run 50402502293 input revisions and NAR hashes, with commit timestamps from GitHub. CI now refuses lock updates. Verification of the reconstructed lock is pending. Cursor warning deferred until the exact replacement option is verified.
+
+## Build validation
+CI now inspects the full build plan automatically. Full audit system build is available via manual workflow dispatch with full_build enabled, to avoid consuming private-repository runner minutes and disk on every push. Neither dry-run nor evaluation proves successful realization. The audit target is not bootable and must not be activated.
