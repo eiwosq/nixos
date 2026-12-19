@@ -7,8 +7,9 @@ import urllib.parse
 import xml.etree.ElementTree as ET
 
 def docker(run):
-    rows = run("docker", "ps", "--quiet").splitlines()
-    return f"󰡨 {len(rows)}" if rows else ""
+    status = run("docker", "info", "--format", "{{.ContainersRunning}}")
+    color = "#5C6370" if not status.isdigit() else "#98C379" if int(status) else "#ABB2BF"
+    return "%{F" + color + "}󰡨%{F-}"
 
 def microphone(run, json_run, muted):
     # The mute flag refers only to the default source, not every microphone.

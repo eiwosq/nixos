@@ -141,16 +141,47 @@ def read(path, default=""):
         return default
 
 
+def load_label(icon, value, warning=70):
+    value = max(0, min(100, int(value)))
+    color = "#E06C75" if value >= 90 else "#E5C07B" if value >= warning else "#ABB2BF"
+    return "%{F" + color + "}" + f"{icon}{value:3d}%" + "%{F-}"
+
+
+def cpu():
+    fields = read("/proc/stat").splitlines()
+    if not fields:
+        return " 󰻠   "
+    try:
+        values = list(map(int, fields[0].split()[1:9]))
+        total = sum(values)
+        idle = values[3] + values[4]
+    except (ValueError, IndexError):
+        return " 󰻠   "
+    with state("cpu", {}) as data:
+        dt = total - data.get("total", total)
+        di = idle - data.get("idle", idle)
+        data.update(total=total, idle=idle)
+    return load_label("󰻠", round(100 * (dt-di)/dt)) if dt > 0 else " 󰻠   "
+
+
+def ram():
+    try:
+        values = {line.split(":")[0]: int(line.split()[1]) for line in read("/proc/meminfo").splitlines()}
+        return load_label("󰍛", round(100 * (1-values["MemAvailable"]/values["MemTotal"])), 75)
+    except (ValueError, KeyError, IndexError, ZeroDivisionError):
+        return " 󰍛   "
+
+
 def gpu():
     for path in sorted(Path("/sys/class/drm").glob("card*/device/gpu_busy_percent")):
         value = read(path)
         if value.isdigit():
-            return f"G{int(value):3d}%"
+            return load_label("󰢮", int(value))
     value = run("nvidia-smi", "--query-gpu=utilization.gpu",
                 "--format=csv,noheader,nounits").splitlines()
     if value and value[0].strip().isdigit():
-        return f"G{int(value[0]):3d}%"
-    return ""
+        return load_label("󰢮", int(value[0]))
+    return " 󰢮   "
 
 
 def network():
@@ -339,6 +370,10 @@ def main():
         clock(module, action)
     elif module == "workspace":
         workspace(action)
+    elif module == "cpu":
+        print(cpu())
+    elif module == "ram":
+        print(ram())
     elif module == "gpu":
         print(gpu())
     elif module == "speed":

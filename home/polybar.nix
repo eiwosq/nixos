@@ -64,20 +64,8 @@ in
     click-left = region-record toggle
     click-right = region-record stop
 
-    [module/cpu]
-    type = internal/cpu
-    interval = 2
-    label = C%percentage:3%%
-    format = <label>
-    format-prefix =
-    
-
-    [module/ram]
-    type = internal/memory
-    interval = 2
-    label = R%percentage_used:3%%
-    format = <label>
-    
+    ${scriptModule "cpu" 2 ""}
+    ${scriptModule "ram" 2 ""}
 
     [module/date]
     type = internal/date
