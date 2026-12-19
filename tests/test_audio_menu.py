@@ -88,10 +88,15 @@ class AudioTests(unittest.TestCase):
         self.assertEqual(self.audio.output_icon('node.name = "bluez_output.test"'), "󰋋")
         self.assertEqual(self.audio.output_icon('node.name = "alsa_output.hdmi" Headphones'), "󰍹")
         self.assertEqual(self.audio.output_icon('node.name = "alsa_output.pci.analog"'), "󰓃")
-        label = self.audio.label('node.name = "bluez_output.test"', 45, True)
-        self.assertIn("󰋋", label)
-        self.assertIn("󰝟", label)
-        self.assertNotIn("45", label)
+        for props, icon in (
+            ('node.name = "bluez_output.test"', "󰋋"),
+            ('node.name = "alsa_output.hdmi"', "󰍹"),
+            ('node.name = "alsa_output.pci.analog"', "󰓃"),
+        ):
+            with self.subTest(device=props):
+                self.assertEqual(self.audio.label(props, 45, True),
+                                 "%{F#5C6370}" + icon + "%{F-}")
+                self.assertEqual(self.audio.label(props, 45, False), icon + " 45%")
 
     def test_parse_volume(self):
         self.assertEqual(self.audio.parse_volume("Volume: 0.47 [MUTED]"), (47, True))

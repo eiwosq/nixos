@@ -46,7 +46,7 @@ def output_icon(inspected):
 
 def label(inspected, percent, muted):
     icon = output_icon(inspected)
-    return "%{F#5C6370}" + icon + "󰝟%{F-}" if muted else icon + f"{percent:3d}%"
+    return "%{F#5C6370}" + icon + "%{F-}" if muted else icon + f"{percent:3d}%"
 
 
 def parse_volume(raw):
