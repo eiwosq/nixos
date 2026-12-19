@@ -24,3 +24,6 @@ GitHub Actions workflow runs Python compilation, Nix parsing and evaluation of t
 
 ## CI run 1
 Python compilation, flake input resolution and Nix parsing passed. Evaluation failed at undefined vscode extension publisher `akamud`. Temporarily use built-in Dark Modern with shared palette overrides; exact Atom One Dark extension remains pending. Other evaluation errors may appear after this fix.
+
+## CI run 2
+Run 50402502293 passed Python compilation, input resolution, Nix parsing and full audit toplevel derivation evaluation. Updated deprecated Thunar archive plugin attribute and checkout action. Pointer cursor generation warning remains pending investigation. Full build and runtime tests have not been performed.
