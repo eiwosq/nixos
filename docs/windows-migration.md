@@ -26,7 +26,7 @@ Source: user-supplied inventory of the Windows backup (manifest dated 2026-12-10
 | Docker | non-secret CLI/Engine settings, BuildKit and 20 GB GC preference | Translate to rootless Linux Engine where possible; review supported GC settings; document incompatibilities | Build, run, Compose and existing user-approved rootless setup work |
 | Codex | non-secret preferences only, if available | Integrate adjacent launcher and user settings; authenticate separately | Launch beside active editing window |
 
-No raw settings in this batch have yet been inspected. Do not guess missing source values.
+The initial source review has now been performed; see the source audit below. Reviewing a source file is not the same as implementing or testing the migration.
 
 ## P1 — daily desktop workflows
 
@@ -54,7 +54,7 @@ No raw settings in this batch have yet been inspected. Do not guess missing sour
 | Chrome | No raw configuration reported; preserve separately chosen default browser; sign in or set preferences manually if desired |
 | Telegram / AmneziaVPN | Apps already selected; configure manually, keep account/session/VPN data out of Git; priority tray status to test |
 | Crow Translate | Read sanitized registry export/settings; adapt translation languages, engine, OCR and hotkeys |
-| OBS | Recreate 16:10 (1920×1200, x264/MKV) and reported 16:9 profile (1820×1040, AMD/Hybrid MP4; dimensions are not exactly 16:9, confirm intent); 30 FPS, 6000 kbps video, 160 kbps audio, 48 kHz; adapt capture sources and AMD encoder to actual Linux hardware |
+| OBS | Recreate 16:10 (1920×1200, x264/MKV) and actual 16:9 profile (1920×1080, AMD/Hybrid MP4; supersedes the earlier inventory dimensions); 30 FPS, 6000 kbps video, 160 kbps audio, 48 kHz; adapt capture sources and AMD encoder to actual Linux hardware |
 | GIMP | Review portable shortcuts, layouts, tools, brushes, filters and presets; import compatible settings |
 | Shotcut | Selected replacement for DaVinci; Windows settings absent from report, review needed workflow manually |
 | HandBrake | Fast 1080p30, H.264, RF 22, MP4; confirm matching preset |
@@ -89,3 +89,40 @@ A separate private, sanitized source repository or batch archives provided by th
 - Test keyboard shortcuts, desktop interactions, app workflows and persistence.
 - Test physical hardware, audio outputs, two displays, brightness and capture devices separately.
 - Update [implementation.md](implementation.md) and [audit.md](audit.md) with actual results. Do not mark rows complete merely because equivalent apps are installed.
+
+## Actual source audit — 2026-12-19
+
+Source: [eiwosq/windows-backups](https://github.com/eiwosq/windows-backups), main, recursive tree `786139cca3b91707179b97ae6063fc8ddb30e42e`, 2,415 file entries, including 29 application directories. Tree inventory is complete; the following is a selective analysis of substantive text configs, not a line-by-line review of every file. No backup scripts, executable files or mods were run. No source files or live NixOS settings were changed during this audit.
+
+| Source files / area | Confirmed settings and migration implications |
+| --- | --- |
+| `WSL/.zshrc`, `WSL/my_config_wsl.omp.json`, `WSL/omp-wrap.zsh`, `WSL/omp-path-wrap.py` | Eza and Git aliases, prefix-history search, shared/deduplicated history, Zsh completion; port native functions and Unicode-aware wrapped OMP path with its Zsh hooks. Source 10k history vs approved 100k: keep approved 100k. Adapt cf (copy files), cc (copy text/stdin), opn/reveal (open/reveal), pf (paste files), mktext and backup/backup_size; replace Windows clipboard, Explorer, PowerShell and drive-mount dependencies. Keep WSL-specific proxy, cvc and sleep helpers out until needed; do not import login or credential details. |
+| `WSL/HomeFiles/.gitconfig`, `WSL/HomeFiles/.config/clangd/config.yaml` | Git aliases and Delta, quotePath=false; review transport and key-related commands before porting. clangd MissingIncludes and UnusedIncludes both Strict: reuse. SSH keys and identities provisioned independently. |
+| `Apps/VSCode/User/settings.json`, `keybindings.json`, `Apps/VSCode/extensions.txt`, `cpp/wsl/.vscode/` | 42 extension entries; Atom One Dark, Fira Code with editor ligatures, compact UI, autosave, disabled automatic suggestions and minimap, custom tab/sidebar/terminal controls. Preserve native extensions and portable preferences; remove/adapt Remote WSL, /usr/bin and Windows paths, validate shortcut conflicts. C17/C++17, debug -g -Wall -Wextra, Ninja/CMake, compile_commands, GDB and build output; use native Nix devShell/PATH, not assumed FHS paths. Do not replace Fresh experimental primary. |
+| `Apps/IntelliJ IDEA/IntelliJIdea2026.1/options/windows/keymap.xml`, `keymaps/Windows copy.xml` | Active custom Windows copy keymap, including Alt+1, Alt+F12, Alt+arrows, Ctrl+Tab, Ctrl+W. Map against i3 global bindings; review code style, editor and SDK settings next. |
+| `Apps/GlazeWM/glazewm/config.yaml` | Actual Alt+1/2/3/F1/F2/F3/4/5/6 maps to Windows workspaces 1–9, plus fixed left-monitor workspace; user approved NixOS layout and gaps take precedence. Port useful app assignment, floating/ignore rules and cursor behavior after review. Source close Alt+Shift+Q does not override agreed Alt+F4. |
+| `Apps/Windows Terminal/settings.json` | Actual Atom One Dark, FiraCode Nerd Font Mono; preserve approved WezTerm visual choices and review sendInput actions. |
+| `Apps/PowerToys/settings.json` | Enabled AlwaysOnTop, ColorPicker, File Explorer helpers, File Locksmith, FindMyMouse, Image Resizer, Measure Tool, PowerDisplay, PowerRename, PowerToys Run. Map functionality to Linux tools, not Windows binaries. |
+| `Apps/Twinkle Tray/settings.json` | Source hotkey step 10%, scroll step 2%, startup brightness enabled. Approved NixOS controls supersede steps; implement per-display controls with hardware and software dimming. |
+| `Apps/ShareX/HotkeysConfig.json` | Source Shift+E region, PrintScreen entire screen, Alt+PrintScreen active window, Shift+X screen recorder. Do not silently replace approved Linux shortcuts; compare coverage. |
+| `ProgramsSetup-v16.1/Assets/Windhawk/taskbar-time-tools.wh.cpp` | Found actual mod source v0.2.3. Defaults timer 30 min, adjustment 20 s; left start/pause, right reset paused timer, Shift+left/right adds/subtracts step with hold-repeat after 450 ms, accelerated after 2 s. Stopwatch left start/pause, right paused saves session, next right assigns category, middle opens actions; sessions.tsv; default visibility Ctrl+Alt+H; finish sound. These are source defaults, not verified actual user overrides. Review against NixOS implementation; preserve approved new short time display. |
+| Windhawk tray/media source under `ProgramsSetup-v16.1/Assets/Windhawk/` | Split tray and media player sources present; Windows-specific implementation should not be compiled on Linux. Use for behavior comparison only; approved compact Polybar player popup and tray design remain. |
+| `Apps/Docker Desktop/CLI/daemon.json` | BuildKit GC enabled, defaultKeepStorage 20GB, experimental=false. Adapt to native rootless Engine; verify support rather than importing blindly. |
+| `Apps/Firefox/SafePrefs.js` | Bookmarks toolbar always, download button stays visible, top sites and new-tab widgets disabled. Containers and handlers present; review and selectively map, not raw browser sessions. |
+| `Apps/OBS Studio/basic/profiles/1610/basic.ini`, `169/basic.ini` | Actual 1920×1200 x264/MKV and 1920×1080 AMD/Hybrid MP4; both 30fps, 6000 kbps video, 160 kbps audio, 48 kHz. Bitrate fields are configured defaults; actual recording quality depends on mode. Adapt capture sources and encoder; do not assume AMF availability. |
+| `Apps/HandBrake/presets.json` | Default Fast 1080p30, x264, RF22, MP4 verified. Reuse compatible preset. |
+| `Apps/MusicBee/MusicBee3Settings.ini` | Shuffle enabled, RepeatMode=1 (validate exact enum before mapping), ReplayGain enabled, crossfade disabled. Implement equivalent MPD/rmpc behavior, keep compact Polybar controls. |
+| `Apps/Syncthing/SafeSettings.json` | Mine send-only; Shared, Obsidian send/receive; all rescan 3600 s. Map paths before starting sync, pair devices independently. |
+| `Apps/VeraCrypt/Configuration.xml` | Password cache disabled; wipe cache on auto-dismount; dismount on logout enabled. Preserve security intent without blindly copying forced dismount behavior. |
+| GIMP, VLC, SumatraPDF, qBittorrent | Text configs present/read at preliminary level; SumatraPDF dark theme verified, VLC has active UI/subtitle/playback/key settings. Deeper option-by-option review pending. |
+| Obsidian, Steam, DaVinci, PowerToys state, other application data | Inventoried but not exhaustively read. Review only needed settings and selected program-specific configuration; exclude caches/session/account state. The backup includes database/session/cookie filenames and Docker CLI state; this is a risk indicator, not confirmation of exposed live secrets. Do not mirror whole directories into NixOS. |
+
+### Next implementation batches
+
+1. Native Zsh/OMP and CLI helpers, Git/clangd; tests for clipboard, wrapped paths, input quoting, file ops and archive behavior.
+2. VS Code and C/C++ templates; selectively map IntelliJ keymap and code styles, checking conflicts with i3.
+3. Window assignment, file manager and PowerToys-equivalent workflows; compare timer/stopwatch behavior against actual mod source before implementing missing actions.
+4. Application presets, OBS/HandBrake/media, Firefox, Syncthing, VeraCrypt and Docker; confirm actual hardware/path-dependent settings on booted system.
+5. Remaining lesser-priority application preferences, only if relevant. Windhawk binary archives, registry settings and unreviewed program state require separate inspection if necessary; do not execute them.
+
+No setting is marked implemented just because the backup has been inspected.
