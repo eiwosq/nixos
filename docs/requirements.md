@@ -75,3 +75,7 @@ Keep original two-line wrapped prompt, no Git segment. Five Atom One Dark varian
 ## Resource indicators
 
 CPU 󰻠, RAM 󰍛, GPU 󰢮; neutral below 70% (RAM 75%), yellow until 89%, red from 90%. Fixed five-cell labels. Docker 󰡨 only: dim unavailable, neutral running daemon without running containers, green running containers; click Lazydocker. No count. Actual font and runtime validation pending.
+
+## Panel finalization pass
+
+Five-cell timer/stopwatch/recording display MM:SS until 99:59, then HHhMM, overflow 100h+. Recording time precedes icon; separator after recording. Music stays visible with centered no-track icon; click toggles playback. Fixed sync/phone/network fields and neutral healthy colors. Phone shows first available battery, low <=15%; live KDE Connect transfers not yet detected. Native tray still toggles all icons; priority tray, hardware/software brightness unification, actual popup anchoring and runtime layout verification remain open.

@@ -77,6 +77,9 @@ def record(geometry):
             publish()
             time.sleep(.1)
         end_segment()
+        tmp = stamp.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"elapsed": elapsed, "started": None, "paused": False, "saving": True}))
+        tmp.replace(stamp)
         valid = [part for part in segments if part.exists() and part.stat().st_size > 0]
         if not valid:
             notify("No recording captured")
@@ -139,7 +142,10 @@ if __name__ == "__main__":
             elapsed = int(elapsed)
             color = "#E5C07B" if data["paused"] else "#E06C75"
             icon = "Ⅱ" if data["paused"] else "󰑋"
-            print(f"%{{F{color}}}{icon} {elapsed//60:02}:{elapsed%60:02}%{{F-}}")
+            if data.get("saving"):
+                color, icon = "#61AFEF", "󰔟"
+            duration = f"{elapsed//60:02}:{elapsed%60:02}" if elapsed < 6000 else f"{elapsed//3600:02}h{elapsed//60%60:02}" if elapsed < 360000 else "100h+"
+            print(f"%{{F{color}}}{duration} {icon}%{{F-}}")
         except (OSError, ValueError, KeyError):
             print("%{F#5C6370}󰑋%{F-}")
     elif action == "toggle":

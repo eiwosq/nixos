@@ -43,7 +43,7 @@ def syncthing(state):
         gui = ET.parse(config).getroot().find("gui")
         key = gui.findtext("apikey")
         if not key:
-            return "󰓦 ?"
+            return "\u00a0\u00a0󰓦\u00a0\u00a0"
         def api(endpoint, **params):
             url = "http://127.0.0.1:8384/rest/" + endpoint + "?" + urllib.parse.urlencode(params)
             request = urllib.request.Request(url, headers={"X-API-Key": key})
@@ -63,7 +63,7 @@ def syncthing(state):
                 continue
             status = api("db/status", folder=folder["id"])
             if status.get("error") or status.get("errors", 0):
-                return "%{F#E06C75}󰓦 ERR%{F-}"
+                return "%{F#E06C75}\u00a0\u00a0󰓦\u00a0\u00a0%{F-}"
             syncing |= status.get("state") == "syncing"
             for device in folder.get("devices", []):
                 ident = device["deviceID"]
@@ -81,9 +81,9 @@ def syncthing(state):
             missing += status.get("needBytes", 0)
             pending_items |= bool(status.get("needTotalItems", 0))
         if not pairs:
-            return "󰓦 —"
+            return "\u00a0\u00a0󰓦\u00a0\u00a0"
         if unknown:
-            return "%{F#5C6370}󰓦 ?%{F-}"
+            return "%{F#5C6370}\u00a0\u00a0󰓦\u00a0\u00a0%{F-}"
         percent = max(0, min(100, int(100 * (total - missing) / total))) if total else 100
         if pending_items or missing:
             percent = min(percent, 99)
@@ -95,17 +95,17 @@ def syncthing(state):
             delta = traffic - previous.get("bytes", traffic)
             previous["bytes"] = traffic
         if percent == 100:
-            return "%{F#98C379}󰓦 100%%{F-}"
+            return "%{F#ABB2BF}󰓦100%%{F-}"
         if syncing or delta > 16384:
-            return f"%{{F#61AFEF}}󰓦 ↻ {percent}%%{{F-}}"
-        return f"%{{F#E5C07B}}󰓦 Ⅱ {percent}%%{{F-}}"
+            return f"%{{F#61AFEF}}󰓦{percent:3d}%%{{F-}}"
+        return f"%{{F#E5C07B}}󰓦{percent:3d}%%{{F-}}"
     except (OSError, ValueError, KeyError, TypeError, AttributeError, StopIteration, ET.ParseError):
-        return "󰓦 ?"
+        return "\u00a0\u00a0󰓦\u00a0\u00a0"
 
 def phone(run):
     ids = run("kdeconnect-cli", "--list-available", "--id-only").splitlines()
     if not ids:
-        return "%{F#5C6370}󰄜%{F-}"
+        return "%{F#5C6370}\u00a0\u00a0󰄜\u00a0\u00a0%{F-}"
     values = []
     for ident in ids:
         if not ident.isalnum() and not all(c.isalnum() or c in "-_" for c in ident):
@@ -122,8 +122,12 @@ def phone(run):
                 charging = run("busctl", "--user", "get-property", "org.kde.kdeconnect",
                                f"/modules/kdeconnect/devices/{ident}/battery",
                                "org.kde.kdeconnect.device.battery", "charging")
-            values.append(parts[1] + "%" + ("󰂄" if charging == "b true" else ""))
-    return "󰄜" + ("/".join(values) if values else "?")
+            values.append((int(parts[1]), charging == "b true"))
+    if not values:
+        return "%{F#5C6370}\u00a0\u00a0󰄜\u00a0\u00a0%{F-}"
+    percent, charging = values[0]
+    color = "#98C379" if charging else "#E06C75" if percent <= 15 else "#ABB2BF"
+    return f"%{{F{color}}}󰄜{percent:3d}%%{{F-}}"
 
 def brightness_label(percent):
     return ("󰃞" if percent < 34 else "󰃟" if percent < 67 else "󰃠") + f"{percent:3d}%"
@@ -136,7 +140,7 @@ def volume_label(percent, muted):
 def network_label(run, routes, fixed_name):
     connectivity = run("nmcli", "-t", "-f", "CONNECTIVITY", "general")
     if not routes:
-        return "%{F#5C6370}󰖪%{F-}"
+        return "%{F#5C6370}󰖪%{F-}" + "\u00a0"*6
     iface = min((r for r in routes if r.get("dev")), key=lambda r: r.get("metric", 0), default={}).get("dev", "")
     kind = run("nmcli", "-g", "GENERAL.TYPE", "device", "show", iface)
     icon = "󰈀"
@@ -151,8 +155,8 @@ def network_label(run, routes, fixed_name):
         icon = "󰖩" if signal is None else ["󰤟", "󰤢", "󰤥", "󰤨"][min(3, signal // 25)]
     elif kind not in ("ethernet", "wifi"):
         icon = "󰛳"
-    color = "#98C379" if connectivity == "full" else "#E5C07B" if connectivity in ("limited", "portal", "none") else "#5C6370"
-    return "%{F" + color + "}" + icon + "%{F-}" + (" " + name if name else "")
+    color = "#ABB2BF" if connectivity == "full" else "#E5C07B" if connectivity in ("limited", "portal", "none") else "#5C6370"
+    return "%{F" + color + "}" + icon + "%{F-}" + (" " + name if name else "\u00a0"*6)
 
 def camera(run, json_run, action, launch):
     devices = sorted(Path("/dev").glob("video[0-9]*"))
@@ -160,7 +164,7 @@ def camera(run, json_run, action, launch):
     cameras = [n for n in nodes if n.get("type") == "PipeWire:Interface:Node"
                and n.get("info", {}).get("props", {}).get("media.class") == "Video/Source"] if isinstance(nodes, list) else []
     if not devices and not cameras:
-        return ""
+        return "%{F#5C6370}󰄀%{F-}"
     users = " ".join(run("fuser", str(device)) for device in devices).strip() if devices else ""
     active = any(n.get("info", {}).get("state") == "running" for n in cameras)
     # Open V4L2 descriptors indicate access, not necessarily frame capture.

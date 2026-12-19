@@ -53,9 +53,13 @@ def state(name, default):
 
 def fmt(seconds, hours=False):
     s = max(0, int(seconds))
-    h, s = divmod(s, 3600)
-    m, s = divmod(s, 60)
-    return f"{h:02}:{m:02}:{s:02}" if hours or h else f"{m:02}:{s:02}"
+    if hours:
+        return f"{s//3600:02}:{s//60%60:02}:{s%60:02}"
+    if s < 6000:
+        return f"{s//60:02}:{s%60:02}"
+    if s >= 360000:
+        return "100h+"
+    return f"{s//3600:02}h{s//60%60:02}"
 
 
 def clock(kind, action="show"):
@@ -104,7 +108,9 @@ def clock(kind, action="show"):
             marker = "▶" if data["started"] is not None else "Ⅱ"
             # Round countdown up, stopwatch down.
             display = int(value + 0.999999) if timer else int(value)
-            print(("󰔛 " if timer else "󰓅 ") + fmt(display, not timer) + " " + marker)
+            idle = data["started"] is None and value == (data["preset"] if timer else 0)
+            color = "#E06C75" if timer and value <= 0 else "#5C6370" if idle else "#ABB2BF" if data["started"] is not None else "#E5C07B"
+            print("%{F" + color + "}" + ("󰔛 " if timer else "󰓅 ") + fmt(display) + "%{F-}")
     if notify:
         launch("notify-send", "-u", "critical", "Timer", "Time is up")
     if copy is not None:
@@ -150,7 +156,7 @@ def load_label(icon, value, warning=70):
 def cpu():
     fields = read("/proc/stat").splitlines()
     if not fields:
-        return " 󰻠   "
+        return "\u00a0\u00a0󰻠\u00a0\u00a0"
     try:
         values = list(map(int, fields[0].split()[1:9]))
         total = sum(values)
@@ -161,7 +167,7 @@ def cpu():
         dt = total - data.get("total", total)
         di = idle - data.get("idle", idle)
         data.update(total=total, idle=idle)
-    return load_label("󰻠", round(100 * (dt-di)/dt)) if dt > 0 else " 󰻠   "
+    return load_label("󰻠", round(100 * (dt-di)/dt)) if dt > 0 else "\u00a0\u00a0󰻠\u00a0\u00a0"
 
 
 def ram():
@@ -169,7 +175,7 @@ def ram():
         values = {line.split(":")[0]: int(line.split()[1]) for line in read("/proc/meminfo").splitlines()}
         return load_label("󰍛", round(100 * (1-values["MemAvailable"]/values["MemTotal"])), 75)
     except (ValueError, KeyError, IndexError, ZeroDivisionError):
-        return " 󰍛   "
+        return "\u00a0\u00a0󰍛\u00a0\u00a0"
 
 
 def gpu():
@@ -181,7 +187,7 @@ def gpu():
                 "--format=csv,noheader,nounits").splitlines()
     if value and value[0].strip().isdigit():
         return load_label("󰢮", int(value[0]))
-    return " 󰢮   "
+    return "\u00a0\u00a0󰢮\u00a0\u00a0"
 
 
 def network():
@@ -356,11 +362,11 @@ def music(action="show"):
         return ""
     status = run("playerctl", "status")
     if not status or status == "Stopped":
-        return ""
+        return "%{F#5C6370}" + "\u00a0"*6 + "󰝛" + "\u00a0"*7 + "%{F-}"
     title = run("playerctl", "metadata", "title")
     # Prevent media metadata from injecting Polybar action/format tags.
     title = fixed_name(title or "Music", 12)
-    return ("▶ " if status == "Playing" else "Ⅱ ") + (title or "Music")
+    return ("▶ " if status == "Playing" else "%{F#5C6370}Ⅱ%{F-} ") + title
 
 
 def main():
@@ -378,7 +384,7 @@ def main():
         print(gpu())
     elif module == "speed":
         iface, down, up = network()
-        print(f"↓{speed(down)} ↑{speed(up)}" if iface else "")
+        print(f"↓{speed(down)} ↑{speed(up)}" if iface else "%{F#5C6370}↓"+speed(0)+" ↑"+speed(0)+"%{F-}")
     elif module == "network":
         routes = json_run("ip", "-j", "route", "show", "default")
         print(integrations.network_label(run, routes, fixed_name))

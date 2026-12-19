@@ -46,7 +46,7 @@ in
     padding-right = 1
     module-margin = 2px
     modules-left = workspace sep1 syncthing phone sep2 cpu ram gpu docker sep3 timer stopwatch music sep4 tray-arrow tray
-    modules-right = recording mic camera sep5 network speed sep6 volume brightness layout sep7 date battery
+    modules-right = recording sep8 mic camera sep5 network speed sep6 volume brightness layout sep7 date battery
     enable-ipc = true
     wm-restack = i3
 
@@ -55,7 +55,7 @@ in
       type = custom/text
       content = │
       content-foreground = ${theme.muted}
-    '') 7)}
+    '') 8)}
 
     [module/recording]
     type = custom/script
@@ -92,7 +92,7 @@ in
     ''}
     ${scriptModule "music" 2 ''
       ${optionalGroupPrefix}
-      click-left = ${command} music menu
+      click-left = ${command} music play-pause
       click-right = ${command} music open
       scroll-up = ${command} music volume-up
       scroll-down = ${command} music volume-down
