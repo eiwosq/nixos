@@ -65,6 +65,7 @@ in
     bindsym Mod1+Shift+Down move down
 
     bindsym Mod1+F4 kill
+    bindsym Mod4+Escape exec --no-startup-id workstation-panel tray hide
     # Width first; preferred automatic resizing direction is to be tested.
     bindsym --to-code Mod1+u resize shrink width 5 px or 5 ppt
     bindsym --to-code Mod1+p resize grow width 5 px or 5 ppt
@@ -85,6 +86,7 @@ in
     bindsym --to-code Mod4+l exec --no-startup-id loginctl lock-session
     bindsym --to-code Mod4+Shift+s exec --no-startup-id screenshot-clipboard
 
+    for_window [class="(?i)^stalonetray$"] floating enable, border pixel 1
     for_window [class="(?i)^yad$"] floating enable
     for_window [window_type="dialog"] floating enable
     for_window [window_type="utility"] floating enable

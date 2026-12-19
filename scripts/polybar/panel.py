@@ -420,7 +420,7 @@ def main():
         print(integrations.camera(run, json_run, action, launch))
     elif module == "tray":
         import tray_popup
-        tray_popup.toggle(run, launch, ROOT)
+        tray_popup.toggle(run, launch, ROOT) if action == "toggle" else tray_popup.hide(run, ROOT)
     elif module == "calendar":
         launch("yad", "--calendar", "--title=Calendar", "--close-on-unfocus",
                "--button=gtk-close:0")

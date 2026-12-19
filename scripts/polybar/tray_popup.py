@@ -1,6 +1,13 @@
 """XEmbed overflow popup. One tray owner, kept alive between openings."""
 import time
 
+def hide(run, root):
+    ids = run("xdotool", "search", "--class", "^stalonetray$").splitlines()
+    for ident in ids:
+        run("xdotool", "windowunmap", ident)
+    (root / "tray-popup-visible").unlink(missing_ok=True)
+
+
 def toggle(run, launch, root):
     import fcntl
     with (root / "tray-popup.lock").open("a") as lock:
@@ -20,7 +27,7 @@ def toggle(run, launch, root):
             return
         ident = ids[0]
         flag = root / "tray-popup-visible"
-        if flag.exists():
+        if "Map State: IsViewable" in run("xwininfo", "-id", ident) and flag.exists():
             run("xdotool", "windowunmap", ident)
             flag.unlink(missing_ok=True)
             return
@@ -33,3 +40,4 @@ def toggle(run, launch, root):
         run("xdotool", "windowmap", ident)
         run("xdotool", "windowraise", ident)
         flag.touch()
+        run("xdotool", "windowactivate", "--sync", ident)

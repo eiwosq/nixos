@@ -6,7 +6,7 @@ let
     runtimeInputs = with pkgs; [
       python3 i3 xkb-switch iproute2 wireplumber brightnessctl ddcutil
       playerctl power-profiles-daemon yad libnotify xclip wezterm
-      btop networkmanager pavucontrol pipewire docker lazydocker systemd kdePackages.kdeconnect-kde xdg-utils psmisc wirelesstools xrandr polybar stalonetray xdotool
+      btop networkmanager pavucontrol pipewire docker lazydocker systemd kdePackages.kdeconnect-kde xdg-utils psmisc wirelesstools xrandr polybar stalonetray xdotool xorg.xwininfo
     ];
     text = ''
       exec python3 ${../scripts/polybar}/panel.py "$@"
@@ -30,7 +30,7 @@ let
 in
 {
   home.packages = with pkgs; [
-    polybar panel playerctl brightnessctl ddcutil btop pavucontrol yad
+    polybar panel stalonetray playerctl brightnessctl ddcutil btop pavucontrol yad
   ];
 
   xdg.configFile."polybar/config.ini".text = ''
