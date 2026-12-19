@@ -7,10 +7,12 @@ Target: NixOS 26.11 stable, x86-64, i3/X11, Home Manager as a NixOS module, Atom
 - [Approved requirements](docs/requirements.md)
 - [Implementation status](docs/implementation.md)
 - [Project instructions](AGENTS.md)
+- [Windows migration backlog](docs/windows-migration.md)
+- [Technical audit](docs/audit.md)
 
 ## Status
 
-Base system, flake skeleton and initial i3/Ly desktop, WezTerm, Polybar, Zsh, file manager, editor, development, internet and media configuration implemented, not evaluated or tested. All twelve initial application stages are authored, including documents and storage. Additional Polybar integration and compatibility audit remain pending. Do not switch an installed system before evaluation and testing.
+Base system and initial application stages are authored. GitHub Actions run 50459936055 passed pinned-input resolution, Nix parsing, audit derivation evaluation, Python compilation and a dry-run build plan. This was not a full build or GUI test. Panel refinements and Windows settings migration remain pending; see the linked status documents. Do not switch an installed system before building and testing the real bootable host.
 
 ## Bootstrap (after NixOS installation)
 

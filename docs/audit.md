@@ -33,3 +33,6 @@ Committed flake.lock reconstructed from successful CI run 50402502293 input revi
 
 ## Build validation
 CI now inspects the full build plan automatically. Full audit system build is available via manual workflow dispatch with full_build enabled, to avoid consuming private-repository runner minutes and disk on every push. Neither dry-run nor evaluation proves successful realization. The audit target is not bootable and must not be activated.
+
+## Build plan and optional panel groups
+Run 50459936055 passed both jobs, including frozen flake resolution, Nix parsing, audit derivation evaluation, and build-plan dry-run. Full build was skipped. Eight local Python unit tests passed (optional music/battery status and fixed-name formatting), and the locally fetched Polybar scripts compiled. Nix parser unavailable locally; new CI run and GUI verification pending.

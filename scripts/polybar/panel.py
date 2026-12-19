@@ -276,8 +276,11 @@ def fixed_name(value, width):
             return 0
         return 2 if unicodedata.east_asian_width(c) in ("W", "F") else 1
     total = sum(map(cells, value))
+    # A plain space at the end of command output may be trimmed by the bar.
+    # NBSP is one cell in our font and survives ASCII whitespace trimming.
+    padding = "\u00a0"
     if total <= width:
-        return value + " " * (width - total)
+        return value + padding * (width - total)
     out = ""
     used = 0
     for c in value:
@@ -286,7 +289,7 @@ def fixed_name(value, width):
             break
         out += c
         used += n
-    return out + "…" + " " * (width - used - 1)
+    return out + "…" + padding * (width - used - 1)
 
 
 def music(action="show"):

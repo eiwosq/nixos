@@ -95,3 +95,6 @@ Recorder now captures independent H264 MKV segments, pauses by finalizing a segm
 
 ### Tray and device status iteration
 Added a provisional separate tray arrow invoking Polybar IPC module_toggle for the native tray. This toggles the entire tray, not a priority subset; keep the tray visible until a selective host is verified. KDE Connect battery charging probes both candidate property names; incoming clipboard and file progress are not implemented because the event interface has not been verified. Camera process detection probes each device separately; no privileged blocking action is installed. These limitations are intentional rather than displaying invented events or claiming privacy protection. Runtime verification pending.
+
+### Optional panel groups and fixed labels
+The music and battery group separators now belong to the corresponding script modules, so an empty module hides its own preceding separator. Other groups retain static separators because each contains an always-present module under normal operation. Music may be absent; the remaining timer and tray groups still have exactly one separator. SSID and track name padding uses nonbreaking spaces to survive ASCII whitespace trimming. Python unit tests cover truncation, padding, and absent/stopped player states. Actual rendered widths, glyphs and separator spacing still require an X11 test.

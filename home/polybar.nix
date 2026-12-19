@@ -13,6 +13,11 @@ let
     '';
   };
   command = "${panel}/bin/workstation-panel";
+  # The prefix disappears together with the custom/script module on empty output.
+  optionalGroupPrefix = ''
+    format-prefix = "│ "
+    format-prefix-foreground = ${theme.muted}
+  '';
   scriptModule = name: interval: extra: ''
     [module/${name}]
     type = custom/script
@@ -40,8 +45,8 @@ in
     padding-left = 1
     padding-right = 1
     module-margin = 2px
-    modules-left = workspace sep1 syncthing phone sep2 cpu ram gpu docker sep3 timer stopwatch sep4 music sep5 tray-arrow tray
-    modules-right = recording mic camera sep6 network speed sep7 volume brightness layout sep8 date sep9 battery
+    modules-left = workspace sep1 syncthing phone sep2 cpu ram gpu docker sep3 timer stopwatch music sep4 tray-arrow tray
+    modules-right = recording mic camera sep5 network speed sep6 volume brightness layout sep7 date battery
     enable-ipc = true
     wm-restack = i3
 
@@ -50,7 +55,7 @@ in
       type = custom/text
       content = │
       content-foreground = ${theme.muted}
-    '') 9)}
+    '') 7)}
 
     [module/recording]
     type = custom/script
@@ -98,6 +103,7 @@ in
       
     ''}
     ${scriptModule "music" 2 ''
+      ${optionalGroupPrefix}
       click-left = ${command} music menu
       click-right = ${command} music open
       scroll-up = ${command} music volume-up
@@ -133,7 +139,10 @@ in
       scroll-up = ${command} brightness up
       scroll-down = ${command} brightness down
     ''}
-    ${scriptModule "battery" 10 "click-left = ${command} battery menu"}
+    ${scriptModule "battery" 10 ''
+      ${optionalGroupPrefix}
+      click-left = ${command} battery menu
+    ''}
     ${scriptModule "mic" 2 ''
       click-left = ${command} mic toggle
       click-right = ${command} mic menu
