@@ -67,3 +67,7 @@ Window close shortcut: Alt+F4 replaces Alt+Q; Alt+Q is unbound by i3.
 
 ## Editor correction
 VS Code is the sole general-purpose code editor; Fresh removed. IntelliJ IDEA remains for Java. Yazi opens text in VS Code; Codex CLI remains adjacent. Preserve approved timer/stopwatch wheel controls instead of Windhawk Shift-click.
+
+## Zsh prompt themes
+
+Keep original two-line wrapped prompt, no Git segment. Five Atom One Dark variants original/violet/cyan/amber/green, synchronized prompt and syntax highlighting; theme next/prev/random/reset/name. Preserve original quoted-string yellow on reset. Persist selection per user. Exclude mktext; reveal provisionally Thunar. Clipboard file helpers and backup paths remain pending. Runtime theme switching requires validation in Zsh/Oh My Posh.

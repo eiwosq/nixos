@@ -1,6 +1,6 @@
 { pkgs, lib, ... }:
 {
-  home.packages = with pkgs; [ eza bat delta xdg-utils ];
+  home.packages = with pkgs; [ eza bat delta xdg-utils oh-my-posh python3 ];
 
   programs.zsh = {
     enable = true;
@@ -22,6 +22,7 @@
       gl = "git log";
     };
     initContent = lib.mkOrder 1100 ''
+      source ${./zsh/theme.zsh}
       bindkey -e
       bindkey '^[[A' history-beginning-search-backward
       bindkey '^[[B' history-beginning-search-forward
@@ -78,39 +79,9 @@
     enableZshIntegration = true;
   };
 
-  # Temporary two-line prompt until the original WSL theme is provided.
-  programs.oh-my-posh = {
-    enable = true;
-    enableZshIntegration = true;
-    settings = {
-      version = 3;
-      final_space = true;
-      blocks = [
-        {
-          type = "prompt";
-          alignment = "left";
-          segments = [{
-            type = "path";
-            style = "plain";
-            foreground = "#61AFEF";
-            template = "╭─ {{ .Path }}";
-            properties.style = "full";
-          }];
-        }
-        {
-          type = "prompt";
-          alignment = "left";
-          newline = true;
-          segments = [{
-            type = "text";
-            style = "plain";
-            foreground = "#98C379";
-            template = "╰─❯";
-          }];
-        }
-      ];
-    };
-  };
+  xdg.configFile."zsh/themes".source = ./zsh/themes;
+  home.file.".poshthemes/omp-wrap.zsh".source = ./zsh/omp-wrap.zsh;
+  home.file.".poshthemes/omp-path-wrap.py".source = ./zsh/omp-path-wrap.py;
 
   # Do not overwrite the user's identity or SSH credentials.
   # cf/pf, backup helpers and git key require the original definitions.
