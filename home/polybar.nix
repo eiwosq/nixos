@@ -6,7 +6,7 @@ let
     runtimeInputs = with pkgs; [
       python3 i3 xkb-switch iproute2 wireplumber brightnessctl ddcutil
       playerctl power-profiles-daemon yad libnotify xclip wezterm
-      btop networkmanager pavucontrol pipewire docker lazydocker systemd kdePackages.kdeconnect-kde xdg-utils psmisc wirelesstools xrandr polybar
+      btop networkmanager pavucontrol pipewire docker lazydocker systemd kdePackages.kdeconnect-kde xdg-utils psmisc wirelesstools xrandr polybar stalonetray xdotool
     ];
     text = ''
       exec python3 ${../scripts/polybar}/panel.py "$@"
@@ -45,7 +45,7 @@ in
     padding-left = 1
     padding-right = 1
     module-margin = 2px
-    modules-left = workspace sep1 syncthing phone sep2 cpu ram gpu docker sep3 timer stopwatch music sep4 tray-arrow tray
+    modules-left = workspace sep1 syncthing phone sep2 cpu ram gpu docker sep3 timer stopwatch music sep4 tray-arrow
     modules-right = recording sep8 mic camera sep5 network speed sep6 volume brightness layout sep7 date battery
     enable-ipc = true
     wm-restack = i3
@@ -81,10 +81,6 @@ in
     content = ›
     click-left = ${command} tray toggle
 
-    [module/tray]
-    type = internal/tray
-    tray-spacing = 2px
-    tray-size = 65%
 
     ${scriptModule "workspace" 1 ''
       format-foreground = ${theme.blue}
