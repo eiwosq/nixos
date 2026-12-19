@@ -13,9 +13,9 @@ in
     shellWrapperName = "y";
     settings = {
       opener.edit = [{
-        run = "fresh \"$@\"" ;
-        block = true;
-        desc = "Fresh";
+        run = "code \"$@\"";
+        orphan = true;
+        desc = "VS Code";
       }];
       opener.play = [{
         run = "mpv -- \"$@\"";

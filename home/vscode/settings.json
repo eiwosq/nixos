@@ -1,0 +1,159 @@
+{
+  "window.commandCenter": false,
+  "editor.suggestOnTriggerCharacters": false,
+  "editor.parameterHints.enabled": false,
+  "window.density.layout": "compact",
+  "editor.quickSuggestions": {
+    "comments": "off",
+    "strings": "off",
+    "other": "off"
+  },
+  "editor.inlineSuggest.enabled": false,
+  "cSpell.language": "en,ru",
+  "cSpell.diagnosticLevel": "Hint",
+  "cSpell.userWords": [
+    "viewsets",
+    "watchlist"
+  ],
+  "cSpell.ignorePaths": [
+    ".devcontainer/**"
+  ],
+  "errorLens.delay": 1,
+  "terminal.integrated.stickyScroll.enabled": false,
+  "editor.lineNumbersMinChars": 2,
+  "editor.lineDecorationsWidth": 0,
+  "editor.mouseWheelZoom": true,
+  "editor.minimap.enabled": false,
+  "editor.fontFamily": "FiraCode Nerd Font Mono",
+  "editor.fontLigatures": false,
+  "window.density.editorTabHeight": "compact",
+  "workbench.editor.tabSizing": "shrink",
+  "workbench.editor.showIcons": true,
+  "workbench.editor.tabCloseButton": "off",
+  "workbench.editor.tabActionCloseVisibility": false,
+  "workbench.editor.enablePreview": false,
+  "workbench.editor.restoreViewState": true,
+  "workbench.secondarySideBar.defaultVisibility": "hidden",
+  "workbench.panel.defaultLocation": "bottom",
+  "files.trimFinalNewlines": true,
+  "workbench.startupEditor": "none",
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true,
+  "telemetry.telemetryLevel": "off",
+  "workbench.enableExperiments": false,
+  "terminal.integrated.scrollback": 20000,
+  "workbench.editor.empty.hint": "hidden",
+  "git.openRepositoryInParentFolders": "never",
+  "window.customTitleBarVisibility": "windowed",
+  "editor.emptySelectionClipboard": false,
+  "workbench.colorTheme": "Default Dark Modern",
+  "window.restoreWindows": "all",
+  "window.openFoldersInNewWindow": "off",
+  "window.openFilesInNewWindow": "off",
+  "files.hotExit": "onExitAndWindowClose",
+  "files.autoSave": "afterDelay",
+  "files.exclude": {
+    "**/*.o": true,
+    "**/*.exe": true,
+    "**/*.out": true,
+    "**/__pycache__": true,
+    "**/.*_cache": true,
+    "**/.obsidian": true,
+    "**/desktop.ini": true,
+    "**/.python_verson": true,
+    "**/.vs": true,
+    "**/.vscode": true,
+    "**/executable": true,
+    "**/.idea": true,
+    "**/build": true,
+    "**/target": true,
+    "**/*.egg-info": true
+  },
+  "explorer.confirmDragAndDrop": false,
+  "explorer.confirmDelete": true,
+  "git.blame.editorDecoration.enabled": false,
+  "terminal.integrated.fontFamily": "FiraCode Nerd Font Mono",
+  "terminal.integrated.enableMultiLinePasteWarning": "auto",
+  "terminal.integrated.profiles.linux": {
+    "zsh": {
+      "path": "zsh"
+    },
+    "bash": {
+      "path": "bash"
+    }
+  },
+  "terminal.integrated.defaultProfile.linux": "zsh",
+  "workbench.browser.openLocalhostLinks": false,
+  "remote.autoForwardPortsSource": "hybrid",
+  "security.workspace.trust.untrustedFiles": "prompt",
+  "debug.onTaskErrors": "showErrors",
+  "cmake.configureOnOpen": false,
+  "cmake.copyCompileCommands": "${workspaceFolder}/build/compile_commands.json",
+  "cmake.configureSettings": {
+    "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+  },
+  "terminal.integrated.sendKeybindingsToShell": false,
+  "terminal.integrated.commandsToSkipShell": [
+    "chatgpt.openSidebar",
+    "outline.focus",
+    "workbench.action.toggleAuxiliaryBar"
+  ],
+  "redhat.telemetry.enabled": false,
+  "extensions.ignoreRecommendations": true,
+  "editor.unicodeHighlight.nonBasicASCII": false,
+  "update.mode": "manual",
+  "extensions.autoUpdate": "off",
+  "editor.unicodeHighlight.allowedLocales": {
+    "ru": true
+  },
+  "chat.disableAIFeatures": true,
+  "git.confirmSync": false,
+  "terminal.integrated.defaultLocation": "view",
+  "terminal.integrated.initialHint": false,
+  "git.blame.statusBarItem.enabled": true,
+  "workbench.activityBar.location": "bottom",
+  "projectManager.sortList": "Name",
+  "hediet.vscode-drawio.resizeImages": null,
+  "editor.inlayHints.enabled": "offUnlessPressed",
+  "testing.showCoverageInExplorer": false,
+  "indentRainbow.indicatorStyle": "light",
+  "indentRainbow.lightIndicatorStyleLineWidth": 1,
+  "indentRainbow.colors": [
+    "rgba(224, 108, 117, 0.35)",
+    "rgba(152, 195, 121, 0.35)",
+    "rgba(229, 192, 123, 0.35)",
+    "rgba(97, 175, 239, 0.35)",
+    "rgba(198, 120, 221, 0.35)",
+    "rgba(86, 182, 194, 0.35)"
+  ],
+  "editor.guides.indentation": false,
+  "errorLens.enabledDiagnosticLevels": [
+    "error",
+    "warning"
+  ],
+  "chatgpt.commentCodeLensEnabled": false,
+  "projectManager.tags.collapseItems": "startCollapsed",
+  "indentRainbow.errorColor": "rgba(0, 0, 0, 0)",
+  "C_Cpp.intelliSenseEngine": "disabled",
+  "editor.semanticHighlighting.enabled": true,
+  "explorer.autoReveal": false,
+  "workbench.editorAssociations": {
+    "*.md": "vscode.markdown.preview.editor"
+  },
+  "[cpp]": {
+    "editor.defaultFormatter": "llvm-vs-code-extensions.vscode-clangd",
+    "editor.formatOnSave": true
+  },
+  "clangd.arguments": [
+    "--compile-commands-dir=build",
+    "--background-index",
+    "--header-insertion=iwyu"
+  ],
+  "workbench.colorCustomizations": {
+    "editor.background": "#282C34",
+    "editor.foreground": "#ABB2BF",
+    "sideBar.background": "#21252B",
+    "activityBar.background": "#21252B",
+    "statusBar.background": "#21252B"
+  }
+}

@@ -64,3 +64,6 @@ Music left opens compact graphical MPD interface with Now Playing, Library and P
 User approved compact popup only: full title and artist, previous/next, play/pause, stop, repeat mode and playback order toggle (assumed shuffle, not destructive sorting). Keep rmpc for library and playlists. No custom library/playlist GUI. Initial grouping uses static separators pending dynamic empty-group handling; fixed widths are incremental, not yet complete.
 
 Window close shortcut: Alt+F4 replaces Alt+Q; Alt+Q is unbound by i3.
+
+## Editor correction
+VS Code is the sole general-purpose code editor; Fresh removed. IntelliJ IDEA remains for Java. Yazi opens text in VS Code; Codex CLI remains adjacent. Preserve approved timer/stopwatch wheel controls instead of Windhawk Shift-click.

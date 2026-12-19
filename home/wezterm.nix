@@ -48,15 +48,10 @@ in
         return foreground(pane) == "yazi"
       end
 
-      local function is_editor(pane)
-        local name = foreground(pane)
-        return name == "fresh" or name == "fresh-editor"
-      end
-
       local function app_or(key, fallback)
         return wezterm.action_callback(function(window, pane)
           local action = fallback
-          if is_yazi(pane) or is_editor(pane) then
+          if is_yazi(pane) then
             action = act.SendKey { key = key, mods = "CTRL" }
           end
           window:perform_action(action, pane)
@@ -69,7 +64,7 @@ in
         { key = "Tab", mods = "CTRL", action = act.ActivateTabRelative(1) },
         { key = "Tab", mods = "CTRL|SHIFT", action = act.ActivateTabRelative(-1) },
         { key = "c", mods = "CTRL", action = wezterm.action_callback(function(window, pane)
-            if is_yazi(pane) or is_editor(pane) then
+            if is_yazi(pane) then
               window:perform_action(act.SendKey { key = "c", mods = "CTRL" }, pane)
             elseif window:get_selection_text_for_pane(pane) ~= "" then
               window:perform_action(act.CopyTo "Clipboard", pane)
@@ -90,14 +85,14 @@ in
               window:perform_action(act.CopyTo "Clipboard", pane)
             end
           end) },
-        -- Explicit terminal actions remain available inside Fresh/Yazi.
+        -- Explicit terminal actions remain available inside Yazi.
         { key = "n", mods = "CTRL|SHIFT", action = wezterm.action_callback(function(window, pane)
-            window:perform_action((is_yazi(pane) or is_editor(pane))
+            window:perform_action((is_yazi(pane))
               and act.SpawnTab "CurrentPaneDomain"
               or act.SendKey { key = "n", mods = "CTRL" }, pane)
           end) },
         { key = "w", mods = "CTRL|SHIFT", action = wezterm.action_callback(function(window, pane)
-            window:perform_action((is_yazi(pane) or is_editor(pane))
+            window:perform_action((is_yazi(pane))
               and act.CloseCurrentTab { confirm = true }
               or act.SendKey { key = "w", mods = "CTRL" }, pane)
           end) },
