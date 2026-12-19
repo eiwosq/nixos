@@ -27,3 +27,6 @@ Python compilation, flake input resolution and Nix parsing passed. Evaluation fa
 
 ## CI run 2
 Run 50402502293 passed Python compilation, input resolution, Nix parsing and full audit toplevel derivation evaluation. Updated deprecated Thunar archive plugin attribute and checkout action. Pointer cursor generation warning remains pending investigation. Full build and runtime tests have not been performed.
+
+## Reproducible inputs
+Committed flake.lock reconstructed from successful CI run 50402502293 input revisions and NAR hashes, with commit timestamps from GitHub. CI now refuses lock updates. Verification of the reconstructed lock is pending. Cursor warning deferred until the exact replacement option is verified.
