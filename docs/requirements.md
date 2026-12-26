@@ -21,7 +21,7 @@ This document records design decisions, not implementation status.
 - US/RU by grave, right Alt remapped to left Ctrl, Caps Lock unchanged, mouse acceleration off provisionally. Verify layout-independent shortcuts, both keyboard layouts, monitor hotplug and scale persistence on the physical machine.
 
 ## Global keys
-- Alt + 1/2/3/F1/F2/4/5/6 selects the matching workspace; add Shift to move the focused window. The F3 workspace remains in the workspace order, but Alt+F3 and Alt+Shift+F3 are unbound. No replacement shortcut is assigned yet.
+- Alt + 1/2/3/F1/F2/F3/4/5/6 selects the matching workspace, except Alt+F3 is unbound. Add Shift to move the focused window, including Alt+Shift+F3. No replacement is assigned for Alt+F3.
 - Alt+arrows focus, Alt+Shift+arrows move; Alt+S next active workspace; Alt+F4 close; Alt+U/P shrink/grow (initial step 5 percentage points, direction and floating-window behavior need testing); Alt+T temporary floating toggle; Alt+Tab focus between floating/tiling; Alt+H/V split; Alt+W tabbed. No Alt+A or Alt+R resize mode. No stacking shortcut. Super+grave fullscreen (resolve layout conflicts).
 - Ctrl+Alt+T WezTerm, Super+Space Vicinae, Super+V clipboard history, Super+L lock, Super+Shift+S select screenshot region to clipboard, Super+Alt+C copy path where applicable, Super+E Yazi. Revalidate all bindings for Sway and both keyboard layouts.
 - Preserve the approved ShareX-equivalent workflows: region annotation, full-screen and active-window screenshots, and screen recording. Use Wayland-compatible capture tools and review key conflicts; do not globally intercept ordinary typing.
