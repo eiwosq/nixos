@@ -108,3 +108,11 @@ Do not guess bootloader, filesystem/device identifiers, GPU driver, display EDID
 ## Application settings source audit — 2026-12-26
 
 The Windows backup repository contains user-specific configuration that must be examined before application modules are implemented. The detailed source map is now in [application-migration.md](application-migration.md). This corrects the earlier sequencing: installing an application is not sufficient when the backup contains preferences, shortcuts, scene layouts, playback behavior, sync policies or security settings. Do not copy entire Windows profiles; port/adapt only reviewed settings.
+
+
+## Application preference migration CI — run 52019464635
+
+- Nix job passed locked-input resolution, Nix parsing, evaluation of `nixosConfigurations.audit`, and build-plan inspection. The full system build was skipped by the workflow.
+- Python source compilation passed.
+- The Python unit-test job remains failing in three existing panel tests: the two no-player/stopped music cases and the paused-player formatting case. The same three tests failed with the same assertions in the immediately preceding pre-migration run 52017338383, so these failures predate the application preference migration.
+- No physical Wayland session, GUI, monitor, audio, camera, or recording runtime tests were performed.
