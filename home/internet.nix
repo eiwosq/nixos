@@ -9,12 +9,28 @@ in
 {
   home.packages = with pkgs; [
     google-chrome
-    firefox
     telegram-desktop
     amnezia-vpn
     crow-translate
     tesseractData
   ];
+
+  # Use Home Manager to create a declarative Firefox profile. Only portable
+  # preferences from the reviewed Windows backup are migrated.
+  programs.firefox = {
+    enable = true;
+    profiles.default = {
+      id = 0;
+      settings = {
+        "browser.contentblocking.category" = "standard";
+        "browser.download.autohideButton" = false;
+        "browser.newtabpage.activity-stream.feeds.topsites" = false;
+        "browser.newtabpage.activity-stream.widgets.enabled" = false;
+        "browser.toolbars.bookmarks.visibility" = "always";
+        "browser.uidensity" = 1;
+      };
+    };
+  };
 
   home.sessionVariables = {
     BROWSER = "google-chrome-stable";
