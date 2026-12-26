@@ -38,7 +38,7 @@ Never migrate cookies, browser sessions, account credentials, API keys, access t
 | Firefox `SafePrefs.js` | Standard content blocking, compact density, bookmarks toolbar visible, download button kept visible, and new-tab top-site/widgets disabled. The export also contains Windows toolbar placement/extension identifiers, six container identities, and `browser.tabs.inTitlebar=1`. | Manage a clean Firefox profile through Home Manager and port only the six portable preferences. Exclude Windows toolbar customization/extension identifiers, profile state and container IDs. The titlebar preference is platform-dependent and is not copied. Install Bitwarden and other browser extensions deliberately. |
 | Crow Translate `Registry/CrowTranslate.reg` | The exported settings include a visible tray icon, start-minimized behavior, UI locale, global selection/speech/OCR shortcuts, translation and OCR behavior, source/target auto-detection, a selected translation engine and a custom Mozhi instance. | Recreate the settings in Crow Translate's native Qt settings format; do not import the Windows registry file. Preserve the tray/startup behavior, useful shortcuts, OCR options and translation preferences where supported. Validate shortcut conflicts with Sway and the availability of the custom service. The font in the backup is Segoe UI; use the system font and Stylix palette on NixOS instead. |
 | Telegram Desktop, Chrome | No portable per-application settings directory was found in `Apps/`. | Keep the approved packages. Configure accounts, browser profiles and extensions manually; no settings migration is needed. Keep credentials and mutable profiles outside Git. |
-| AmneziaVPN | The user confirmed that VPN is not needed. | **Exclude.** Do not install or configure AmneziaVPN. |
+| AmneziaVPN | No portable per-application settings need to be migrated. | Keep the approved package installed; skip settings migration and manual profile/credential transfer. |
 | KDE Connect / Phone Link | Phone Link data is not a transferable KDE Connect profile. | Install KDE Connect and pair the Android device manually. Recreate trust and device integration on the target network; do not import Windows pairing state. |
 
 ### Multimedia and capture
@@ -336,6 +336,6 @@ Implementation:
 The existing `BROWSER` and HTML/HTTP MIME defaults still point to Google Chrome. Firefox is installed as a secondary browser; this migration does not change the default browser.
 
 
-### AmneziaVPN: excluded
+### AmneziaVPN: settings migration skipped
 
-The user confirmed that VPN functionality is not needed. The `amnezia-vpn` package was removed from `home/internet.nix`; no VPN profile, credentials, service or autostart configuration should be created.
+AmneziaVPN remains in the installed package set. The user does not need its settings migrated or documented; VPN profiles and credentials are outside this application-settings migration.
