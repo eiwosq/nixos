@@ -50,16 +50,16 @@ Never migrate cookies, browser sessions, account credentials, API keys, access t
 | ShareX `HotkeysConfig.json` and `ApplicationConfig.json` | The backup includes screen, window and region capture actions, region recording, and uploader destination settings. | Retain only the approved local screenshot/annotation/recording workflows and their new Sway shortcuts. Do not import uploader destinations, cloud credentials or automatic upload actions. The approved Wayland recorder uses `slurp`, `wf-recorder` and FFmpeg; OBS remains independent. |
 | Twinkle Tray `settings.json` and `known-displays.json` | Three Windows display records are present. Source preferences include startup brightness restore, a 10% hotkey step and 2% scroll adjustment. | Preserve the intent of per-monitor brightness control, but use the already approved NixOS interaction and 5% adjustment step. Do not copy Windows monitor IDs, EDID paths or brightness levels. Discover actual outputs and DDC support on the physical workstation before mapping controls. |
 | VLC `vlc-qt-interface.ini` | The captured file mainly stores toolbar layout, window geometry, playlist/status-bar visibility and Windows recent file paths. | VLC is replaced by mpv. No valuable codec/playback preference was found in this UI-only export. Configure mpv from the approved Linux baseline; do not import recent file paths or Qt window geometry. |
-| Parabolic `app.db` | Only a binary SQLite database was found; it was not treated as a portable preferences export. | Start with the approved default Parabolic configuration. Recreate user preferences manually after first launch; do not copy the opaque database or download history. |
-| GIMP `Apps/GIMP/3.0/` | GIMP 3 configuration includes four active custom zoom shortcuts and portable fill/stroke defaults. The captured `theme.css` refers to Windows installation paths. | Migrated the four zoom shortcuts and portable fill/stroke options into writable first-run seeds under `home/gimp/`; the target config directory is derived from the installed GIMP major/minor version. Do not copy Windows CSS, plug-in paths, DPI/window geometry, named resource selections or plug-in binaries. |
+| Parabolic `app.db` | Only an opaque 470 KB binary database was found. Its header does not identify a plain SQLite database, and the export contains no separate text preferences file. | Do not import the database: its contents cannot be safely separated into portable preferences versus runtime/download state. Install Parabolic with a clean Linux profile and configure any desired preferences after first launch. |
+| GIMP `Apps/GIMP/3.0/` | GIMP 3 configuration includes four active custom zoom shortcuts and portable fill/stroke defaults. The captured `theme.css` refers to Windows installation paths. | Migrated the four zoom shortcuts and portable fill/stroke options into writable first-run seeds under `home/gimp/`. Home Manager seeds the stable GIMP 3.x config directory `~/.config/GIMP/3.0`; GIMP owns the files after first launch. Do not copy Windows CSS, plug-in paths, DPI/window geometry, named resource selections or plug-in binaries. |
 | HandBrake | Windows presets and settings exist, including Fast 1080p30. | **Exclude.** The user explicitly rejected HandBrake. Do not install it or migrate its presets. FFmpeg remains required for recording, previews and multimedia support. |
 
 ### Documents and knowledge management
 
 | Source | Relevant findings | Target migration |
 | --- | --- | --- |
-| SumatraPDF `SumatraPDF-settings.txt` | Dark interface, inverted PDF page colors, fit-page default zoom, tabs enabled, per-document reading state remembered, session restore disabled, and prevent-sleep in fullscreen enabled. | Map to Okular's dark UI, page color inversion, fit-page behavior, tabs and per-document state. Preserve the decision not to restore the previous Windows session. Do not copy the Windows recent-file list or old absolute paths. Verify actual inversion behavior in Okular. |
-| Obsidian `Apps/Obsidian/Global/` | Global appearance is dark with a custom accent/background palette; spell checking lists en-US. Plugin script files exist for OA file hiding, Cmdr, Custom Sort, Charts, Hotkeys for Specific Files, Linter, Quick Date Picker and QuickAdd. The global vault path points to a Windows location. | Retain dark appearance and spelling preference, while matching the system One Dark palette where supported. Review and reinstall desired community plugins through Obsidian rather than copying compiled plugin scripts blindly. The actual vault content and vault-local `.obsidian` settings are not present as a complete portable vault under this app export; keep the vault data separate and map its Linux path through Syncthing after checking the real folder. |
+| SumatraPDF `SumatraPDF-settings.txt` | Dark interface, inverted PDF page colors, fit-page default zoom, tabs enabled, per-document reading state remembered, session restore disabled, and prevent-sleep in fullscreen enabled. | Migrated the portable preferences into `home/okular/okularpartrc`: invert page colors, fit-page default zoom, open new files in tabs, and continue from the last viewed page per document. Dark application chrome follows the shared Qt/One Dark theme. Do not copy Windows file history, window geometry or document-specific page positions. Okular has no direct equivalent for SumatraPDF's fullscreen prevent-sleep preference; full-session restore behavior is left at the Linux application's default. |
+| Obsidian `Apps/Obsidian/Global/` | Global appearance is dark with a custom accent/background palette; spell checking lists en-US. Eight community-plugin script folders are present, but only compiled `main.js` files are included. The global vault path points to `D:\\Obsidian`. | Migrated the portable global spell-check preference (`en-US`) into `home/obsidian/Preferences`. The legacy purple accent is superseded by the approved Atom One Dark palette. Keep dark mode when creating/opening the Linux vault. Do not copy the old vault ID/path, per-vault window geometry, IndexedDB, cookies or compiled plugin scripts. Reinstall the desired plugins through Obsidian after the actual Linux vault location is established; plugin manifests and plugin-specific data were not included in the export. |
 | LibreOffice, Qalculate | No corresponding portable application settings export was found in `Apps/`. | Use the approved package baseline and configure manually. Do not infer undocumented templates or preferences. |
 
 ### Storage and downloads
@@ -85,12 +85,13 @@ The source backup also includes DBeaver, DaVinci Resolve, FreeFileSync, IntelliJ
 
 ## Gaps in the current Nix files
 
-The current Nix files are still largely the earlier X11 prototype. In particular:
-- `home/editor.nix` contains only three packaged extensions and the current Linux VS Code settings are a partial port; the source extension list, tasks and keybindings still need curation.
-- `home/internet.nix` installs Crow Translate, but the exported Crow preferences and Qt/One Dark integration have not been configured.
-- `home/media.nix` recreates the reviewed MusicBee playback modes and startup behavior in MPD. MusicBee's global shortcuts still await the Sway module; local MusicBee UI shortcuts and the rmpc theme/layout have not been recreated. OBS profiles, scenes, Linux source types and initial hotkeys are now seeded through Home Manager; real monitor/window/camera selection and PipeWire portal behavior still require an actual Wayland session. The module still includes the now-excluded HandBrake package and X11 screenshot tooling.
-- `home/documents.nix` installs Obsidian and Okular, but does not yet map the observed Obsidian and SumatraPDF preferences.
-- `home/storage.nix` enables Syncthing but does not encode the three reviewed folder policies; it still references Xarchiver.
+Application settings migrated so far are first-run seeds, not read-only links: the application may update its own configuration after launch.
+
+- `home/editor.nix` and `home/vscode/` contain the curated VS Code extension set and migrated settings/tasks/keybindings. The final editor workflow still needs to be checked in the target Linux session.
+- `home/internet.nix` seeds Crow Translate preferences and English/Russian Tesseract data; its global shortcuts are intentionally deferred to Sway, and its Qt/One Dark appearance still depends on the shared Stylix integration.
+- `home/media.nix` seeds the GIMP zoom shortcuts and portable fill/stroke defaults, MusicBee playback behavior in MPD, and both OBS profiles/scenes. Sway hotkeys, rmpc-local MusicBee shortcuts, OBS portal/device selection and runtime capture tests remain pending. The current module still contains legacy HandBrake and X11 screenshot tooling that must be removed during the desktop migration.
+- `home/documents.nix` seeds Okular's inverted page colors, fit-page zoom, tabs and per-document reading position, plus Obsidian's global `en-US` spell-check preference. Obsidian's vault-specific theme and plugin installation remain pending because the backup does not contain the vault and its full `.obsidian` settings.
+- `home/storage.nix` enables Syncthing but does not yet declare the three folder policies. Their Linux paths and fresh folder/device identities must be established before enabling those folders; the module also still references the excluded Xarchiver.
 - `modules/development.nix` enables rootless Docker but does not yet encode the reviewed 20 GB build-cache retention preference.
 - The Sway/Waybar/Kitty/Yazi target modules are not implemented, so GlazeWM, Windows Terminal, Twinkle Tray and ShareX behaviors remain source references only.
 
@@ -171,11 +172,28 @@ The portable `fill-options` and `stroke-options` blocks from `gimprc` are curate
 
 The context export selects the `z Pepper` brush, `Pressure Size` dynamics, `Pine` pattern, and other named resources, but no matching brush/dynamics/pattern asset files are present in the backup; those selections are therefore not seeded. Crop-tool aspect ratio and session/window geometry are treated as last-used or machine-specific state. The dark `theme.css` imports CSS from Windows installation directories and is not portable; use the shared One Dark system appearance instead.
 
-Home Manager seeds `shortcutsrc` and `gimprc` only when absent, so GIMP can update them normally after launch. The activation path uses the installed package's major/minor version because GIMP stores per-user configuration under the corresponding versioned directory.
+Home Manager seeds `shortcutsrc` and `gimprc` only when absent, so GIMP can update them normally after launch. GIMP 3.x uses the stable `~/.config/GIMP/3.0` user-configuration directory; the activation script targets that schema directory rather than deriving it from the package's patch/minor version.
+
+#### Okular (migrated from SumatraPDF)
+
+The portable SumatraPDF reading preferences are seeded in `home/okular/okularpartrc`:
+
+- `[Document] ChangeColors=true` and `RenderMode=Inverted` reproduce the inverted PDF page colors.
+- `[Zoom] ZoomMode=2` selects the Fit Page default for documents without saved state.
+- `[General] ShellOpenFileInTabs=true` opens newly opened documents in tabs.
+- `[Core General] ContinueFromLastViewedPage=true` remembers the last page per document.
+
+The Okular handbook documents its invert-colors mode and default zoom behavior: https://docs.kde.org/stable_kf6/en/okular/okular/configaccessibility.html and https://docs.kde.org/stable_kf6/en/okular/okular/configgeneral.html. The application is seeded only when `okularpartrc` does not exist, so later UI changes remain writable. The old SumatraPDF recent-file list, Windows file paths, window geometry and saved page positions are excluded. There is no direct migrated equivalent for its fullscreen prevent-sleep preference or whole-session restore flag.
 
 #### Obsidian
 
-The global appearance record has dark mode and a purple accent; the target system palette supersedes its custom colors. Eight plugin script folders are present: OA File Hider, Cmdr, Custom Sort, Charts, Hotkeys for Specific Files, Linter, Quick Date Picker and QuickAdd. The backup does not include a complete vault-local plugin manifest/data/settings set, so these plugins must be reviewed and reinstalled through Obsidian rather than copied from compiled script files. Global spellcheck lists en-US. The exported vault path points to a Windows drive and is not a target Linux path.
+The export contains three distinct kinds of state:
+
+- The global `Preferences` file includes `spellcheck.dictionaries=["en-US"]`; this portable part is seeded into `~/.config/obsidian/Preferences` by Home Manager, only when the file is absent. Other Chromium host zoom/partition state is omitted.
+- The per-vault appearance record selects dark mode and a purple accent. Keep the dark appearance, but use the shared Atom One Dark palette instead of the old colors. This record is keyed by a Windows vault ID and includes Windows window geometry, so it is not copied.
+- Eight community-plugin script folders are present: OA File Hider, Cmdr, Custom Sort, Charts, Hotkeys for Specific Files, Linter, Quick Date Picker and QuickAdd. The backup contains compiled `main.js` files but not a complete vault-local `.obsidian` directory with plugin manifests and data. Reinstall desired plugins through Obsidian after the actual Linux vault is selected; do not copy these compiled scripts directly.
+
+The only registered vault points to `D:\\Obsidian`. The vault contents and its full `.obsidian` settings are not part of this export. Do not invent a Linux vault path or register the old vault ID. The actual path must be coordinated with the Syncthing folder layout first.
 
 #### VLC / mpv
 
@@ -194,6 +212,10 @@ The reviewed `SafePrefs.js` contains six portable UI preferences, now managed by
 The titlebar preference `browser.tabs.inTitlebar=1` is not copied because it describes Windows browser-frame integration and must be evaluated against the Linux/Wayland titlebar behavior. The exported `browser.uiCustomization.state` contains extension-specific UUIDs and a Windows profile's toolbar placement, so it is excluded entirely. Six Firefox container identities were present, but their IDs, names and site associations are profile state; they are not imported. Recreate containers manually only if they are still useful.
 
 Home Manager owns the Firefox profile registration and writes its preferences to the generated `user.js`. The profile uses the new XDG location implied by `home.stateVersion = "26.11"`; the older Windows profile is never copied. This does not install any browser extensions or migrate cookies, bookmarks, passwords, browsing history, handlers or sessions. Bitwarden remains a manually installed browser extension.
+
+#### Parabolic
+
+The backup contains only `Apps/Parabolic/app.db` (approximately 470 KB). It is an opaque binary database and does not expose a standard SQLite header; there is no separate portable text preferences export. Do not copy this database into the Linux profile because its application/runtime state cannot be safely separated from transferable preferences. Install Parabolic with a clean profile and configure any desired options after first launch.
 
 #### qBittorrent
 
