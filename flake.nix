@@ -14,31 +14,14 @@
   };
 
   outputs = { nixpkgs, home-manager, nix-vscode-extensions, ... }: {
-    nixosConfigurations.vm = nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux";
-      modules = [
-        ./hosts/vm/configuration.nix
-        ./hosts/vm/hardware-configuration.nix
-        ./hosts/vm/boot.nix
-        ({ ... }: {
-          nixpkgs.overlays = [ nix-vscode-extensions.overlays.default ];
-        })
-        home-manager.nixosModules.home-manager
-        {
-          home-manager.useGlobalPkgs = true;
-          home-manager.useUserPackages = true;
-          home-manager.users.ilumjin = import ./home/home.nix;
-        }
-      ];
-    };
+    # Evaluation-only target. Its system and Home Manager profiles are shared
+    # with the future physical workstation; only the placeholder hardware
+    # module differs. This output must never be booted or activated.
     nixosConfigurations.audit = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
-        ./hosts/vm/configuration.nix
-        ({ ... }: {
-          boot.loader.grub.enable = false;
-          fileSystems."/" = { device = "/dev/audit-placeholder"; fsType = "ext4"; };
-        })
+        ./hosts/audit/configuration.nix
+        ./hosts/audit/placeholder-hardware.nix
         ({ ... }: {
           nixpkgs.overlays = [ nix-vscode-extensions.overlays.default ];
         })
@@ -46,7 +29,7 @@
         {
           home-manager.useGlobalPkgs = true;
           home-manager.useUserPackages = true;
-          home-manager.users.ilumjin = import ./home/home.nix;
+          home-manager.users.ilumjin = import ./home/workstation.nix;
         }
       ];
     };
