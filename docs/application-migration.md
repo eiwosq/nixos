@@ -438,7 +438,7 @@ The old monitor EDID, window title/process, camera hardware identifier and WASAP
 
 **Hotkeys**
 
-The backup did not contain assigned OBS global hotkeys, so these are new defaults added to the migrated `global.ini`:
+The backup did not contain assigned OBS global hotkeys, so these are new defaults added to the `[Hotkeys]` section of both profile `basic.ini` files:
 - `Ctrl+Shift+F9`: start / stop recording (same key on both sides of OBS's recording hotkey pair).
 - `Ctrl+Shift+F10`: pause / unpause recording.
 
@@ -452,7 +452,8 @@ The OBS WebSocket plugin remains disabled; authentication remains required and i
 
 **Files**
 
-- `home/obs-studio/global.ini` and `user.ini` — application/UI defaults and OBS hotkeys.
+- `home/obs-studio/global.ini` and `user.ini` — application/UI defaults.
+- Both `basic.ini` profile files — recording-profile settings and the OBS hotkeys.
 - `home/obs-studio/basic/profiles/1610/basic.ini` and `169/basic.ini` — two output/video profiles.
 - `home/obs-studio/basic/scenes/1610.json` and `169.json` — two Linux-adapted scene collections.
 - `home/obs-studio/plugin_config/obs-websocket/config.json` — keep WebSocket server disabled.
