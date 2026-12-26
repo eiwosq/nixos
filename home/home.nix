@@ -1,3 +1,5 @@
+# Legacy Home Manager profile for the archived X11/i3 prototype.
+# The audit and future workstation use ./workstation.nix instead.
 { ... }:
 {
   imports = [
