@@ -103,3 +103,8 @@ Use the approved choices already in `docs/requirements.md`: Sway instead of i3, 
 ### Hardware-dependent items to defer until the physical workstation is available
 
 Do not guess bootloader, filesystem/device identifiers, GPU driver, display EDIDs/scales, main-monitor identity, DDC brightness mapping, battery availability or audio-device names. Collect these from the target system and validate them there. This is a deployment prerequisite, not a reason to delay the hardware-independent desktop migration.
+
+
+## Application settings source audit — 2026-12-26
+
+The Windows backup repository contains user-specific configuration that must be examined before application modules are implemented. The detailed source map is now in [application-migration.md](application-migration.md). This corrects the earlier sequencing: installing an application is not sufficient when the backup contains preferences, shortcuts, scene layouts, playback behavior, sync policies or security settings. Do not copy entire Windows profiles; port/adapt only reviewed settings.
