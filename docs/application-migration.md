@@ -103,3 +103,132 @@ Before implementing or replacing an application's Nix module:
 5. Verify the resulting application behavior and record the result separately from Nix evaluation/build success.
 
 This audit does not authorize copying any raw source profile into the Nix repository. Hardware-specific settings, account logins, device pairing and filesystem paths must be completed on the physical Linux machine.
+
+
+## Full `Apps/` directory disposition
+
+The source tree contains 28 application directories. This inventory records an explicit outcome for every one; a directory's presence in the backup is not an instruction to install that Windows application.
+
+| Backup directory | Disposition | Reviewed result |
+| --- | --- | --- |
+| DBeaver | Exclude | The app is not in the approved base set. Its single global settings export is not migrated. |
+| DaVinci Resolve | Exclude | Shotcut was selected instead. Do not install Resolve or import its Windows Fairlight/device/editor state. |
+| Docker Desktop | Adapt | Keep the 20 GB builder cache-GC target and experimental=false preference from `CLI/daemon.json`. Discard Desktop contexts, buildx cache/refs and Windows-specific daemon data. |
+| Firefox | Adapt | Port selected safe UI preferences from `SafePrefs.js`. Profiles contain six container identities and handlers tied to existing extensions/services; recreate only when needed, not by copying the profile. |
+| FreeFileSync | Exclude | Syncthing is the approved synchronization tool. Do not install FreeFileSync or copy its last-run jobs. |
+| GIMP | Adapt | Review portable tool defaults and the four explicit zoom shortcuts; do not copy Windows theme CSS, device state or plug-in binaries. |
+| Git | Adapt | Preserve `core.quotePath = false` and review aliases. SSH command in the source is Windows-specific; no usable portable aliases were found in the exported file. |
+| GlazeWM | Replace | Use as behavioral source for Sway only. Preserve only already approved behavior; workspace assignments and application rules remain deferred. |
+| HandBrake | Exclude | Explicitly rejected. Its 1080p30 Fast preset is not migrated. |
+| IntelliJ IDEA | Exclude | VS Code is the only graphical editor. Do not install IDEA or import its keymap/UI/runtime settings. The IDE's code-style XML may be consulted later only if a concrete Java formatter preference is missing from VS Code. |
+| MusicBee | Replace | Transfer playback semantics to MPD/rmpc: Shuffle on, ReplayGain on, crossfade off, EQ off. Verify the numeric repeat-mode meaning before mapping. |
+| OBS Studio | Adapt | Recreate two profiles and two scene collections, replacing all Windows capture sources and encoder/device references. |
+| Obsidian | Adapt | Retain dark appearance and English spell checking; review eight present plugin scripts. Vault path, session, browser storage and plugin state are not portable exports. |
+| Parabolic | Recreate | Only an opaque `app.db` is supplied; do not import it. Configure the approved downloader after first launch. |
+| Phone Link | Replace | KDE Connect is the selected Linux/Android integration. Pair the device manually. |
+| PowerToys | Review selectively | Although 1,411 files are present, only ten features are enabled in the exported settings. They are mapped below; do not import the PowerToys profile or enable every feature on Linux. |
+| ShareX | Replace | Retain local screen/window/region capture behavior only. Uploaders and cloud destinations are not migrated. |
+| Snipping Tool | Unavailable | Its settings are opaque binary data; ShareX provides the reviewed workflow source. No import. |
+| Steam | Not approved | The directory includes runtime data, game-specific saves and account-scoped state. No Steam client or game data is added to the base NixOS configuration. |
+| SumatraPDF | Replace | Transfer the dark UI, inverse page colors, tabs, fit-page zoom and per-document reading state to Okular. Do not copy file history/positions tied to Windows paths. |
+| Syncthing | Adapt | Preserve the three folder policies, watcher setting and 3600-second rescan interval. Create new device/folder IDs and Linux paths manually. |
+| Twinkle Tray | Replace | Port the per-monitor brightness workflow to Waybar. The three captured display records are Windows hardware state; do not reuse IDs, brightness levels or EDID bindings. Preserve the intent of step adjustments, but the approved Sway/Waybar step is 5%, not the old 2%/10%. |
+| VLC | Replace | mpv is the selected player. `vlc-qt-interface.ini` is mostly geometry/toolbar/recent-file state; the exported `vlcrc` has no meaningful uncommented playback overrides. The Syncplay Lua extension is excluded. |
+| VS Code | Migrate | The source preferences, tasks, keybindings and extension list have now been curated into the Nix module; details below. |
+| VeraCrypt | Adapt | Preserve the security intent of disabled volume history, cache wiping and logout dismount where Linux supports equivalent behavior. |
+| Windows Terminal | Replace | Kitty is the approved terminal. Retain the One Dark palette/FiraCode intent; recreate interactions in native Kitty syntax, not Windows Terminal JSON. |
+| clangd | Port | Preserve strict missing/unused include diagnostics. VS Code uses the pinned clangd package path. |
+| qBittorrent | Recreate | No categories, RSS feeds or watched folders are configured in the export. Keep the clean Linux profile; do not import Windows save paths or the source network port. |
+
+### Additional findings by application
+
+#### PowerToys
+
+The exported settings show these enabled modules: Always on Top, Color Picker, File Explorer, File Locksmith, Find My Mouse, Image Resizer, Measure Tool, PowerDisplay, PowerRename and PowerToys Run. Other modules are disabled.
+
+- PowerToys Run maps to Vicinae, with the existing approved Super+Space launcher shortcut; its source hotkey was Alt+Space and must not be copied.
+- PowerDisplay/Twinkle Tray maps to the approved per-monitor Waybar brightness controls.
+- File Explorer helpers are superseded by Yazi's native file operations and previews.
+- Image Resizer can be done with ImageMagick, already needed for Yazi previews; no GUI batch-resizer is added now.
+- Color Picker, Always on Top, File Locksmith, Find My Mouse, Measure Tool and PowerRename are not installed as separate utilities in the initial profile. They remain optional workflows rather than implicit package additions.
+- FancyZones, Workspaces and Keyboard Manager were disabled in the source. Do not enable them on Linux.
+
+#### ShareX
+
+Five hotkey records exist: Print Screen for full-screen capture, Alt+Print Screen for active-window capture, Win+Shift+E for rectangular capture with a save dialog, and Win+Shift+X for screen recording; a GIF recorder entry has no assigned key. The first two copy and save the captured image; region capture opens the save flow. Preserve only the already approved local workflows, whose final Sway bindings take precedence over the Windows shortcut combinations. Do not import uploader configuration, cloud services, API credentials or automatic upload destinations.
+
+#### GIMP
+
+The exported `shortcutsrc` has only four explicit custom actions: zoom to 2:1, 1:16, 1:4 and 1:8. Most other lines are comments listing stock actions, not custom bindings. `gimprc` stores a handful of default tool parameters and a Windows plug-in path. The dark `theme.css` imports CSS from Windows installation directories and is not portable. Preserve the four zoom shortcuts and portable tool options after a later GIMP-specific pass; use the shared One Dark appearance rather than this CSS file.
+
+#### Obsidian
+
+The global appearance record has dark mode and a purple accent; the target system palette supersedes its custom colors. Eight plugin script folders are present: OA File Hider, Cmdr, Custom Sort, Charts, Hotkeys for Specific Files, Linter, Quick Date Picker and QuickAdd. The backup does not include a complete vault-local plugin manifest/data/settings set, so these plugins must be reviewed and reinstalled through Obsidian rather than copied from compiled script files. Global spellcheck lists en-US. The exported vault path points to a Windows drive and is not a target Linux path.
+
+#### VLC / mpv
+
+The UI export mainly contains window geometry, toolbar arrangement, playlist visibility and recent media paths. The main `vlcrc` contains only commented defaults in the inspected playback/subtitle/interface areas. It does not provide active subtitle, audio or playback overrides worth transferring. The old Syncplay Lua interface is excluded, matching the approved no-Syncplay decision.
+
+#### Firefox
+
+The general preferences worth preserving are: standard content blocking, compact toolbar density, visible bookmarks toolbar, persistent download button, and hidden new-tab Top Sites/widgets. The toolbar placement list contains identifiers for extension UUIDs from the Windows profile; do not copy it. Six Firefox container identities exist, but the profile's identities and handler records are mutable profile state and are not auto-imported into the Nix configuration.
+
+#### qBittorrent
+
+The source export has an empty categories object, empty RSS feeds and empty watched-folder list. Queueing is disabled. A fixed incoming port and Windows save-path history are present, but they are not adopted automatically; the new Linux network setup may be different. No completed torrent session or portable content path map is supplied.
+
+#### Crow Translate
+
+The registry export is outside `Apps/`. It records tray visibility, start-minimized, source/target auto-detection, OCR line-break conversion and magnifier disabled. The translation popup timeout is 3 seconds; the saved popup geometry is 260×200. Global shortcuts are enabled:
+- Ctrl+Alt+E — translate selection.
+- Ctrl+Alt+S — speak selection.
+- Ctrl+Alt+F — speak translated selection.
+- Ctrl+Alt+G — stop speech and toggle playback (the export assigns the same key to both actions; resolve this conflict instead of copying it).
+- Ctrl+Alt+C — show the main window.
+- Ctrl+Alt+I — recognize a screen region.
+- Ctrl+Alt+O — translate a screen region.
+
+Internal translation actions use Ctrl+Enter, Ctrl+R, Ctrl+Q, Ctrl+S, Ctrl+Shift+S and Ctrl+Shift+C. The saved UI font is Segoe UI and must be replaced by the system font. The selected translation engine and custom Mozhi instance are user preferences, but the remote service's availability and trustworthiness must be checked before using it on the target.
+
+## First application migration: VS Code
+
+The first Linux application config pass is now in Git. It deliberately ports behavior rather than copying the Windows profile.
+
+### Ported into Nix
+
+- Portable editor/workbench preferences: compact interface, no minimap, no automatic suggestions/parameter hints, explicit manual completion, disabled ligatures, FiraCode Nerd Font Mono, hidden tab close button, no preview tabs, restored editor view state, and bottom activity bar.
+- Autosave retains the source's delayed mode but uses the approved **30-second** delay.
+- Preserve English/Russian spell-check preference, error/warning diagnostics, Error Lens, indentation colors, user dictionary words, and Git blame UI choices.
+- Zsh is the default integrated terminal; Bash remains available. No PowerShell, Command Prompt, Git Bash or WSL profile is installed.
+- Chrome is the external browser.
+- Preserve file formatting, workspace restore, file exclusions, safe workspace trust prompt and disabled telemetry.
+- C/C++ uses clangd for completion/diagnostics/formatting; its arguments include the build compile-commands directory, background indexing and include insertion policy. Microsoft's C/C++ extension is retained for its GDB debugging adapter, while its IntelliSense engine remains disabled.
+- Java 25/JDTLS with Maven and Gradle support; Python interpreter/uv with Python environment and debug extensions.
+- Ported generic tasks: create build directory, compile the active C++ file with C++20 warnings/debug flags, compile C with C17 warnings/debug flags, Maven verify/test and Spotless on the current file. Maven wrapper `./mvnw` is preferred, with installed `mvn` fallback.
+
+### Curated extensions
+
+The original extension inventory contains 42 entries. The Nix profile now declares 26 extensions supported by the pinned Nixpkgs tree: Project Manager, Path Intellisense, Markdownlint, GitHub Pull Requests, draw.io, clangd, Git Graph, Python/debug/environment support, CMake, C/C++ debug adapter, indent-rainbow, Java support, XML, YAML, Code Spell Checker, TOML, Error Lens, Maven, Gradle, Java debug/dependency/test, Markdown PDF and Markdown All in One.
+
+The following are not installed from the Windows list:
+- Remote WSL and WSL-related commands: not relevant to native Linux.
+- Pylance: excluded because it uses the Pyright language-server route, while Pyright was explicitly excluded.
+- ChatGPT VS Code extensions: Codex CLI is the approved separate interface.
+- Atom One Dark and JetBrains icon theme extensions: not available in the pinned Nixpkgs extension set; shared colors come from Stylix and default file icons remain for now.
+- SQLTools, Containers, MagicPython and CSV plugin: omitted from the minimal base set; add only when a real project/workflow requires them.
+- Russian CSpell dictionary extension: not packaged in the pinned Nixpkgs extension set. The `en,ru` language setting is preserved, but Russian dictionary functionality remains incomplete until a reproducible package is added.
+
+### Not ported literally
+
+- Windows terminal profiles, WSL, MSYS2 and absolute executable paths.
+- The source `launch` object was nested in `settings.json`; VS Code launch configurations are workspace-specific, so it was not copied as a user setting. Recreate a proper `.vscode/launch.json` only for projects that need it.
+- The source set untrusted workspace files to `open`; target retains `prompt` rather than weakening workspace trust.
+- The source's ChatGPT-specific terminal key skip and remote commands were removed.
+- The Atom One Dark theme extension is not bundled in the pinned Nixpkgs. Current colors are applied through the shared palette; Stylix target integration still needs to be enabled as part of desktop theming.
+
+Files changed:
+- `home/editor.nix` — declarative extension set, JDK 25/JDTLS and clangd paths, global tasks source.
+- `home/vscode/settings.json` — portable settings, Linux terminal, 30-second autosave, shared palette and language settings.
+- `home/vscode/tasks.json` — Linux C/C++/Maven tasks.
+
+The files are committed, but configuration evaluation/build and actual VS Code runtime behavior are still pending. A CI run was queued after the commits; report its final result only after checking the workflow.
