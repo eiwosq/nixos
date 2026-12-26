@@ -18,6 +18,15 @@ These are approved design decisions. They have not yet been implemented or runti
 - Kitty's own config replaces WezTerm Lua. The selected mappings correspond to documented Kitty actions including copy_or_interrupt, search_scrollback, next_layout, neighboring_window and start_resizing_window. Kitty supports conditional mappings using focused-window criteria and user variables. This confirms the configuration approach, not its implementation.
 - These settings are approved design decisions. No Kitty config, Nix module or runtime test has been completed yet.
 
+## Approved Kitty Shell Integration — 2026-12-26
+
+- Enable the official Kitty Shell Integration for Zsh and use Kitty as the sole source of OSC 133 semantic prompt/command marks. The audited Oh My Posh theme does not currently set its own `shell_integration` property; keep that feature disabled/unset to prevent duplicate marks.
+- Prefer documented manual loading from the managed Zsh startup file: guard on `KITTY_INSTALLATION_DIR`, set `KITTY_SHELL_INTEGRATION="enabled no-cursor"`, autoload `$KITTY_INSTALLATION_DIR/shell-integration/zsh/kitty-integration`, invoke it and remove the temporary autoload function. Set Kitty's automatic `shell_integration` option to `disabled` to avoid double injection and ZDOTDIR rewriting. Ensure the guard and initialization are safe in repeated/nested interactive Zsh sessions and do not run in non-Kitty terminals.
+- Keep all Shell Integration features except cursor-shape control: prompt/command marks, previous/next prompt navigation, last command output pager, mouse click-to-position, Ctrl+Shift+right-click output pager, CWD/running-command tab-title updates, kitty CLI completion and prompt redraw on resize. Preserve the global nonblinking beam cursor with Kitty settings rather than allowing the shell integration to change cursor shape.
+- Shortcuts: Ctrl+Shift+Z previous prompt mark; Ctrl+Shift+X next prompt mark; Ctrl+Shift+G open last command output in pager. These are scrollback prompt navigation and output inspection, not Zsh history movement. Use `--allow-fallback=shifted,ascii` for the RU layout.
+- Keep Oh My Posh as the visual prompt and preserve the two-line wrapped-path logic, all five theme variants and syntax-highlighting synchronization. The current WSL theme has a folder-based `console_title_template`; verify that it does not overwrite Kitty's running-command tab title. Do not enable Oh My Posh OSC shell integration in parallel.
+- Official documentation and current behavior have been reviewed. No Zsh configuration or Kitty runtime tests have been implemented yet.
+
 ## Approved architecture update — 2026-12-26 (decision recorded; migration not implemented)
 
 The target desktop architecture has changed from the original Xorg/i3/Polybar VM prototype to a physical Wayland workstation:
