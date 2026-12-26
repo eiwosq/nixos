@@ -46,7 +46,7 @@ Never migrate cookies, browser sessions, account credentials, API keys, access t
 | Source | Relevant findings | Target migration |
 | --- | --- | --- |
 | MusicBee `MusicBee3Settings.ini` | Shuffle random by track is enabled; repeat-all is enabled; album ReplayGain is enabled; crossfade/EQ/DSP are disabled. Startup is configured to do nothing and not resume the previous position. Stream normalization is enabled; a 500 ms fade-in is configured. Global shortcuts are Ctrl+Alt+Left/Down/Right. | MPD now gets random/repeat-all, album ReplayGain, crossfade off, startup paused and current track reset to its beginning. The exact global hotkeys are documented for the future Sway module; they are not yet active because that module does not exist. MPD's stream normalization is not enabled because its implementation is global and restricted to 16-bit PCM, unlike MusicBee's stream-only setting. There is no direct MPD equivalent for the fade-in. Recreate MusicBee-local UI shortcuts in rmpc only where useful. Do not migrate plugins, device volume, database, Windows paths or removable-device definitions. |
-| OBS Studio `basic/profiles` and `basic/scenes` | Two profiles are present (16:10 and 16:9). The saved output preferences include MKV / hybrid MP4, 6000 kbps video, 160 kbps audio, x264 / AMD encoder selection and a veryfast preset. Scene collections contain display/window capture, microphone/camera/audio-output sources, text elements, and named nested scenes for screen, application, webcam and away states. | Preserve the useful profile names, quality intent and scene structure, but recreate sources on Linux. Replace Windows monitor IDs, WASAPI, DirectShow, GDI+ and window selectors with verified Wayland/PipeWire/V4L2 equivalents. Choose the encoder only after identifying the actual GPU. The advanced OBS workflow remains separate from the quick `slurp + wf-recorder` region recorder. |
+| OBS Studio `basic/profiles`, `basic/scenes`, `global.ini`, `user.ini` | Two profiles: 16:10 at 1920×1200/30 FPS with MKV, and 16:9 at 1920×1080/30 FPS with Hybrid MP4. Both use 6000 kbps video, 160 kbps AAC, stereo 48 kHz and `veryfast`; the scene collections contain one and five scenes respectively. The source has no assigned OBS global hotkeys. | Migrated both profiles and both scene collections. Preserve scene names/transforms/text; map capture sources to PipeWire portal, PulseAudio-compatible PipeWire sources, V4L2 and FreeType 2. Use x264 in both profiles because the old AMD encoder is hardware-specific and target GPU is not selected. New hotkeys: Ctrl+Shift+F9 start/stop recording and Ctrl+Shift+F10 pause/unpause. Save under `~/Videos/Recordings`. Windows monitor/window/camera IDs, geometry, WASAPI/DirectShow/GDI+ backends, service credentials and inactive Windows-only modules are excluded. |
 | ShareX `HotkeysConfig.json` and `ApplicationConfig.json` | The backup includes screen, window and region capture actions, region recording, and uploader destination settings. | Retain only the approved local screenshot/annotation/recording workflows and their new Sway shortcuts. Do not import uploader destinations, cloud credentials or automatic upload actions. The approved Wayland recorder uses `slurp`, `wf-recorder` and FFmpeg; OBS remains independent. |
 | Twinkle Tray `settings.json` and `known-displays.json` | Three Windows display records are present. Source preferences include startup brightness restore, a 10% hotkey step and 2% scroll adjustment. | Preserve the intent of per-monitor brightness control, but use the already approved NixOS interaction and 5% adjustment step. Do not copy Windows monitor IDs, EDID paths or brightness levels. Discover actual outputs and DDC support on the physical workstation before mapping controls. |
 | VLC `vlc-qt-interface.ini` | The captured file mainly stores toolbar layout, window geometry, playlist/status-bar visibility and Windows recent file paths. | VLC is replaced by mpv. No valuable codec/playback preference was found in this UI-only export. Configure mpv from the approved Linux baseline; do not import recent file paths or Qt window geometry. |
@@ -88,7 +88,7 @@ The source backup also includes DBeaver, DaVinci Resolve, FreeFileSync, IntelliJ
 The current Nix files are still largely the earlier X11 prototype. In particular:
 - `home/editor.nix` contains only three packaged extensions and the current Linux VS Code settings are a partial port; the source extension list, tasks and keybindings still need curation.
 - `home/internet.nix` installs Crow Translate, but the exported Crow preferences and Qt/One Dark integration have not been configured.
-- `home/media.nix` recreates the reviewed MusicBee playback modes and startup behavior in MPD. MusicBee's global shortcuts still await the Sway module; local MusicBee UI shortcuts and the rmpc theme/layout have not been recreated. OBS profiles/scenes remain pending; the module still includes the now-excluded HandBrake package and X11 screenshot tooling.
+- `home/media.nix` recreates the reviewed MusicBee playback modes and startup behavior in MPD. MusicBee's global shortcuts still await the Sway module; local MusicBee UI shortcuts and the rmpc theme/layout have not been recreated. OBS profiles, scenes, Linux source types and initial hotkeys are now seeded through Home Manager; real monitor/window/camera selection and PipeWire portal behavior still require an actual Wayland session. The module still includes the now-excluded HandBrake package and X11 screenshot tooling.
 - `home/documents.nix` installs Obsidian and Okular, but does not yet map the observed Obsidian and SumatraPDF preferences.
 - `home/storage.nix` enables Syncthing but does not encode the three reviewed folder policies; it still references Xarchiver.
 - `modules/development.nix` enables rootless Docker but does not yet encode the reviewed 20 GB build-cache retention preference.
@@ -123,7 +123,7 @@ The source tree contains 28 application directories. This inventory records an e
 | HandBrake | Exclude | Explicitly rejected. Its 1080p30 Fast preset is not migrated. |
 | IntelliJ IDEA | Exclude | VS Code is the only graphical editor. Do not install IDEA or import its keymap/UI/runtime settings. The IDE's code-style XML may be consulted later only if a concrete Java formatter preference is missing from VS Code. |
 | MusicBee | Replace | Transfer to MPD/rmpc: random on, repeat-all on, ReplayGain album mode, crossfade off and EQ off. Initialize shuffle/repeat/crossfade once; MPD state then persists user changes. |
-| OBS Studio | Adapt | Recreate two profiles and two scene collections, replacing all Windows capture sources and encoder/device references. |
+| OBS Studio | Adapt | Both profiles and scene collections are now migrated to Linux-native seed files. Replace capture sources with PipeWire/Pulse/V4L2/FreeType and use x264 until the target GPU is known; verify portal/device selection on the physical Sway system. |
 | Obsidian | Adapt | Retain dark appearance and English spell checking; review eight present plugin scripts. Vault path, session, browser storage and plugin state are not portable exports. |
 | Parabolic | Recreate | Only an opaque `app.db` is supplied; do not import it. Configure the approved downloader after first launch. |
 | Phone Link | Replace | KDE Connect is the selected Linux/Android integration. Pair the device manually. |
@@ -406,3 +406,56 @@ KDE Connect is already configured in `home/connect.nix` through Home Manager:
 No KDE Connect application preference export is present in the Windows backup. Phone Link does not provide transferable pairing or trust data; pair the Android device manually on the Linux system.
 
 Firewall note: `modules/networking.nix` enables the NixOS firewall but currently does not allow KDE Connect's TCP/UDP ports 1714–1764. Do not open this range globally without reviewing the real network interfaces and trust boundary on the physical workstation. Device discovery and communication may require a LAN-scoped firewall exception.
+
+
+### OBS Studio: migrated Linux configuration
+
+OBS Studio is already installed through `programs.obs-studio.enable`. Home Manager now seeds a complete initial profile under `$XDG_CONFIG_HOME/obs-studio`, but does not manage the live files as read-only symlinks. OBS remains free to edit its own settings after first launch; activation copies each file only when that file does not already exist.
+
+**Profiles**
+
+Both exported profiles are retained:
+- `16:10`: 1920×1200 canvas/output, 30 FPS, MKV recording.
+- `16:9`: 1920×1080 canvas/output, 30 FPS, Hybrid MP4 recording; this is the selected default profile and scene collection.
+
+Both profiles use Simple output, H.264 via x264, the `veryfast` preset, 6,000 kbps video, AAC at 160 kbps, 48 kHz stereo, bicubic scaling and NV12 / BT.709 partial-range video. The original 16:9 profile selected an AMD encoder; this is replaced by x264 because the physical GPU has not yet been identified and the Windows AMF encoder selection is not portable. Inactive Advanced Output settings and Windows output locations are not copied. Recording files are directed to `~/Videos/Recordings`; Home Manager creates this directory.
+
+No RTMP service profile or stream key was present in the reviewed export, so no streaming account or credential is added. OBS auto-updates are disabled because the package is managed through Nix.
+
+**Scene collections**
+
+- `16:10`: one scene, `Запись экрана`.
+- `16:9`: five scenes, `Запись экрана`, `Запись приложения`, `Вебка`, `Вебка + Монитор`, and `Отошел`.
+
+Scene names, order, current selection, transforms, crop values, quick transitions and text content are retained. Platform-specific sources are adapted:
+- Windows Display Capture becomes OBS PipeWire screen capture.
+- Windows Window Capture becomes OBS PipeWire window capture.
+- WASAPI input/output becomes `pulse_input_capture` / `pulse_output_capture`, which uses the PipeWire PulseAudio-compatible server.
+- DirectShow webcam becomes `v4l2_input`; its device is intentionally unselected until the actual Linux camera is known.
+- GDI+ text becomes FreeType 2 text using the system Noto Sans font.
+
+The old monitor EDID, window title/process, camera hardware identifier and WASAPI device IDs are removed. PipeWire screen/window sources do not contain a saved restore token: OBS must prompt for portal access and the user must select the relevant monitor/window on the target Wayland session. Camera selection must likewise be completed in OBS. The planned Sway session must provide a working ScreenCast portal backend (typically `xdg-desktop-portal-wlr`) and PipeWire. The pinned Nixpkgs OBS 32.2.2 build enables Linux PipeWire and PulseAudio-compatible capture support; this is package capability, not proof that the actual portal/compositor setup is working.
+
+**Hotkeys**
+
+The backup did not contain assigned OBS global hotkeys, so these are new defaults added to the migrated `global.ini`:
+- `Ctrl+Shift+F9`: start / stop recording (same key on both sides of OBS's recording hotkey pair).
+- `Ctrl+Shift+F10`: pause / unpause recording.
+
+The original `HotkeyFocusType=NeverDisableHotkeys` preference is retained. No stream, replay-buffer or scene-switching hotkeys were added because those actions had no saved assignments in the export and no streaming/replay workflow was present to preserve.
+
+**Application UI**
+
+The portable UI preferences are retained: preview visible, Studio Mode off, scene duplication/swap enabled, snapping enabled with 10 px distance, side docks and status/toolbars visible, system tray icon enabled, dock toolbars shown, and the mixer hides inactive/hidden channels. Windows-specific window geometry, dock-state blobs and Direct3D renderer selection are discarded. The system-tray icon is intended for the future Waybar tray.
+
+The OBS WebSocket plugin remains disabled; authentication remains required and its alert notifications remain off. The exported plugin-manager list was empty; no third-party OBS plugins or Windows plugin binaries are installed. The Windows-only captions provider (Microsoft Speech API) and virtual-camera selection are not copied.
+
+**Files**
+
+- `home/obs-studio/global.ini` and `user.ini` — application/UI defaults and OBS hotkeys.
+- `home/obs-studio/basic/profiles/1610/basic.ini` and `169/basic.ini` — two output/video profiles.
+- `home/obs-studio/basic/scenes/1610.json` and `169.json` — two Linux-adapted scene collections.
+- `home/obs-studio/plugin_config/obs-websocket/config.json` — keep WebSocket server disabled.
+- `home/media.nix` — Home Manager first-run seeding and recording directory.
+
+The config has not been launched on the physical Wayland workstation. Verify screen/window portal prompts, webcam selection, microphone and desktop audio capture, recording hotkeys, and both canvas profiles after first activation.
