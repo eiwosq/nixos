@@ -1,3 +1,10 @@
+## Approved screen-lock and display power policy
+
+- Use `swaylock` for the locked session and `swayidle` for idle/event handling. After any actual lock transition (manual, automatic idle lock or before suspend), start a 60-second post-lock inactivity countdown. Do not calculate this as a fixed offset from the last pre-lock input: manual locking must also receive the full minute.
+- At expiry, power off all connected Sway outputs. Any keyboard or pointer activity powers them back on, but must not dismiss the lock screen; authentication remains required. Activity while the display is still on resets the countdown. This timer must not suspend or power off the computer.
+- Coordinate all lock paths through one lock-aware mechanism. Use Sway output power management with `swayidle`; validate the exact event wiring on the pinned Sway/swayidle versions so that manual lock, idle lock, pre-suspend lock, multi-monitor output changes and wake-on-input all behave consistently.
+- The existing lock inactivity threshold itself is not changed or newly specified by this decision. This is approved behavior, not implementation or runtime verification.
+
 ## Approved Kitty terminal, shell and file-manager baseline — 2026-12-26
 
 - Kitty replaces WezTerm as the target terminal because its native Drag and Drop protocol supports Yazi in both directions. Use Kitty under Sway/Wayland. The current pinned Nixpkgs revision has Kitty 0.51.1 and Yazi 26.9.1, which satisfy Yazi's documented DnD minimums (Kitty 0.47.1, Yazi 26.8.15). Recheck versions after lock updates.
