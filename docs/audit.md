@@ -64,3 +64,42 @@ Run 50464169633 passed both jobs including the eight previous Python unit tests,
 - Verify the dimmed-outside/clear-inside selection overlay, Enter confirmation and Escape/Skip cancellation.
 - Verify the dashed area outline remains visible throughout area recording but is excluded from the captured frames; full-main-output mode has no perimeter overlay.
 - Repeat tests with different output positions, resolutions and scale factors; check that capture coordinates remain correct.
+
+
+## Third static pass — approved design versus current files (2026-12-26)
+
+This pass inspected the active flake, Home Manager imports, NixOS modules, media/recording/file-manager configurations and migration checklist. It is a source review only; no package evaluation or build was performed.
+
+### Target blockers found in the working tree
+
+The target design in `docs/requirements.md` is not what the current Nix modules instantiate:
+
+- `home/home.nix` still imports `i3.nix`, `polybar.nix` and `wezterm.nix`. There is no Sway, Waybar or Kitty configuration module yet. The selected target modules need to replace these imports rather than coexist as two active desktop stacks.
+- `modules/desktop.nix` still enables Xorg/i3, selects `none+i3` in Ly and installs the i3lock PAM service. It must be replaced by the Wayland/Sway session, swaylock/swayidle and the approved authentication-agent setup.
+- `home/i3.nix` has 1 px inner gaps (target: 0), maps Alt+F3 to workspace F3 (target: Alt+F3 must remain unbound), starts WezTerm, and invokes X11 tools. Do not copy its bindings verbatim. Port the approved mapping list and verify both keyboard layouts.
+- `home/polybar.nix` and `scripts/polybar/` are X11/Polybar code with dependencies including XRandR, xdotool, XWinInfo and stalonetray. They are useful as behavior references only; Waybar placement, output selection, brightness, tray overflow and panel helpers must be reimplemented/tested for Wayland.
+- `home/wezterm.nix` explicitly disables Wayland and uses a software frontend. Kitty is the approved replacement; no WezTerm runtime configuration should remain imported in the target profile.
+- `home/yazi.nix` still launches Xarchiver and sets Thunar as the directory handler; it also contains custom file-operation mappings that were explicitly deferred. The target must use Yazi's built-in operations, `ouch` for archive work, Kitty for directory windows and no second file manager.
+- `modules/files.nix` enables Thunar/XFConf and its archive plugin. Remove this old file-manager stack when the Yazi-only target is enabled.
+- `home/storage.nix` installs Xarchiver and maps archive MIME types to it. Use the approved Yazi archive workflow and 7-Zip integration instead.
+- `home/appearance.nix` still selects Bibata Modern Classic and Adwaita-dark. The approved target is the generated Simp1e One Dark cursor and Stylix-managed GTK/Qt theme. `home/theme.nix` contains the desired palette, but `flake.nix` has no Stylix input and no Stylix module is imported yet.
+- `home/media.nix` still includes HandBrake, maim and an X11 screenshot helper; `home/recording.nix` still depends on slop. HandBrake is now explicitly excluded. FFmpeg remains required. The screenshot and recording chain must be replaced with Wayland-compatible portal/slurp/wf-recorder mechanisms after checking the pinned package versions. Flameshot remains provisional until its Wayland capture/annotation behavior is verified.
+- `flake.nix` currently exposes only `vm` and `audit`. There is no physical `workstation` output. The audit output imports `hosts/vm/configuration.nix`, which in turn imports the legacy X11 desktop, so audit evaluation currently exercises the prototype, not the approved target.
+- The tracked `hosts/vm` tree has no physical workstation hardware/boot profile. README bootstrap instructions have been updated to prohibit copying the actual machine's hardware files into the VM profile; a dedicated workstation output must be added during host migration.
+- `docs/windows-migration.md` still contained old i3/Polybar/HandBrake/Xarchiver migration rows. Those entries are being aligned with the final Sway/Waybar, no-HandBrake and Yazi-only decisions. Older source inventory records may mention excluded software; that is historical evidence, not an installation request.
+
+### Approved implementation sequence
+
+1. **Separate the host from the old prototype.** Extract reusable system settings from the legacy VM profile, define shared target modules, and add an evaluation-only target that imports the same new Sway/Wayland modules as the future physical workstation. Add `hosts/workstation` only when the real machine's generated hardware and boot settings are available. Keep the old VM profile clearly isolated.
+2. **Establish the graphical foundation.** Add Stylix and the central Base16-compatible Atom One Dark scheme; configure fonts/cursor, Wayland, Sway, Ly, policy agent, lock/display power behavior, output-independent keybindings and basic autostart. Make the audit output evaluate this target.
+3. **Build the desktop workflow.** Implement Kitty, Yazi, Waybar and Vicinae, followed by the Wayland screenshot/recording helpers and remaining desktop services. Treat tray overflow, layer-shell overlays, brightness and monitor hotplug as explicit test targets.
+4. **Migrate application groups.** Reconcile development, browsers/communications, multimedia, documents and storage modules with the approved list. Keep mutable profiles and secrets outside Git; do not add excluded programs back as convenience dependencies.
+5. **Validate in layers.** Run formatting, Nix parsing, Python tests, audit derivation evaluation and a dry-run; then attempt a full audit build. Finally test the physical host, GPU/audio, monitor hotplug/mixed DPI, capture, camera/microphone, Docker rootless mode and all interactive workflows. A VM smoke test cannot replace physical display testing.
+
+### Decisions that do not need more user input
+
+Use the approved choices already in `docs/requirements.md`: Sway instead of i3, Waybar instead of Polybar, Kitty instead of WezTerm, Yazi as the sole file manager, zero inner/outer gaps, unbound Alt+F3, Stylix Atom One Dark, FFmpeg retained, HandBrake/Xarchiver/Thunar excluded, and rootless Docker. Pick routine package/module organization and helper implementation details according to the simplest maintained NixOS/Wayland solution.
+
+### Hardware-dependent items to defer until the physical workstation is available
+
+Do not guess bootloader, filesystem/device identifiers, GPU driver, display EDIDs/scales, main-monitor identity, DDC brightness mapping, battery availability or audio-device names. Collect these from the target system and validate them there. This is a deployment prerequisite, not a reason to delay the hardware-independent desktop migration.
