@@ -45,7 +45,7 @@ Never migrate cookies, browser sessions, account credentials, API keys, access t
 
 | Source | Relevant findings | Target migration |
 | --- | --- | --- |
-| MusicBee `MusicBee3Settings.ini` | Shuffle is enabled; repeat has a stored numeric mode that still needs semantic verification; ReplayGain is enabled (type value 2); crossfade is disabled; the equalizer is disabled. The backup also contains stock EQ presets and Windows plugins. | Map playback behavior to MPD/rmpc and supported ReplayGain handling. Keep crossfade disabled and do not enable EQ by default. Verify the exact meaning of the stored repeat-mode value before choosing MPD repeat/random behavior. Do not migrate MusicBee plugins or Windows library/cache paths. |
+| MusicBee `MusicBee3Settings.ini` | `PlayerShuffleEnabled=true`; `PlayerRepeatMode=1` means repeat all; ReplayGain is enabled with `PlayerReplayGainType=2` (album); crossfade and equalizer are disabled. The file also contains Windows plugins and machine-specific library/device paths. | Port to MPD/rmpc: set `replaygain "album"`; initialize random on, repeat on, single off and crossfade 0 once. MPD's state file then retains the mutable playback options. Leave EQ unconfigured. Do not migrate plugins, database, Windows paths or removable-device definitions. |
 | OBS Studio `basic/profiles` and `basic/scenes` | Two profiles are present (16:10 and 16:9). The saved output preferences include MKV / hybrid MP4, 6000 kbps video, 160 kbps audio, x264 / AMD encoder selection and a veryfast preset. Scene collections contain display/window capture, microphone/camera/audio-output sources, text elements, and named nested scenes for screen, application, webcam and away states. | Preserve the useful profile names, quality intent and scene structure, but recreate sources on Linux. Replace Windows monitor IDs, WASAPI, DirectShow, GDI+ and window selectors with verified Wayland/PipeWire/V4L2 equivalents. Choose the encoder only after identifying the actual GPU. The advanced OBS workflow remains separate from the quick `slurp + wf-recorder` region recorder. |
 | ShareX `HotkeysConfig.json` and `ApplicationConfig.json` | The backup includes screen, window and region capture actions, region recording, and uploader destination settings. | Retain only the approved local screenshot/annotation/recording workflows and their new Sway shortcuts. Do not import uploader destinations, cloud credentials or automatic upload actions. The approved Wayland recorder uses `slurp`, `wf-recorder` and FFmpeg; OBS remains independent. |
 | Twinkle Tray `settings.json` and `known-displays.json` | Three Windows display records are present. Source preferences include startup brightness restore, a 10% hotkey step and 2% scroll adjustment. | Preserve the intent of per-monitor brightness control, but use the already approved NixOS interaction and 5% adjustment step. Do not copy Windows monitor IDs, EDID paths or brightness levels. Discover actual outputs and DDC support on the physical workstation before mapping controls. |
@@ -88,7 +88,7 @@ The source backup also includes DBeaver, DaVinci Resolve, FreeFileSync, IntelliJ
 The current Nix files are still largely the earlier X11 prototype. In particular:
 - `home/editor.nix` contains only three packaged extensions and the current Linux VS Code settings are a partial port; the source extension list, tasks and keybindings still need curation.
 - `home/internet.nix` installs Crow Translate, but the exported Crow preferences and Qt/One Dark integration have not been configured.
-- `home/media.nix` does not recreate the OBS profiles/scenes or MusicBee playback preferences, still includes the now-excluded HandBrake package, and still contains X11 screenshot tooling.
+- `home/media.nix` now recreates MusicBee playback behavior in MPD, but OBS profiles/scenes are still pending; the module still includes the now-excluded HandBrake package and X11 screenshot tooling.
 - `home/documents.nix` installs Obsidian and Okular, but does not yet map the observed Obsidian and SumatraPDF preferences.
 - `home/storage.nix` enables Syncthing but does not encode the three reviewed folder policies; it still references Xarchiver.
 - `modules/development.nix` enables rootless Docker but does not yet encode the reviewed 20 GB build-cache retention preference.
@@ -122,7 +122,7 @@ The source tree contains 28 application directories. This inventory records an e
 | GlazeWM | Replace | Use as behavioral source for Sway only. Preserve only already approved behavior; workspace assignments and application rules remain deferred. |
 | HandBrake | Exclude | Explicitly rejected. Its 1080p30 Fast preset is not migrated. |
 | IntelliJ IDEA | Exclude | VS Code is the only graphical editor. Do not install IDEA or import its keymap/UI/runtime settings. The IDE's code-style XML may be consulted later only if a concrete Java formatter preference is missing from VS Code. |
-| MusicBee | Replace | Transfer playback semantics to MPD/rmpc: Shuffle on, ReplayGain on, crossfade off, EQ off. Verify the numeric repeat-mode meaning before mapping. |
+| MusicBee | Replace | Transfer to MPD/rmpc: random on, repeat-all on, ReplayGain album mode, crossfade off and EQ off. Initialize shuffle/repeat/crossfade once; MPD state then persists user changes. |
 | OBS Studio | Adapt | Recreate two profiles and two scene collections, replacing all Windows capture sources and encoder/device references. |
 | Obsidian | Adapt | Retain dark appearance and English spell checking; review eight present plugin scripts. Vault path, session, browser storage and plugin state are not portable exports. |
 | Parabolic | Recreate | Only an opaque `app.db` is supplied; do not import it. Configure the approved downloader after first launch. |
@@ -339,3 +339,21 @@ The existing `BROWSER` and HTML/HTTP MIME defaults still point to Google Chrome.
 ### AmneziaVPN: settings migration skipped
 
 AmneziaVPN remains in the installed package set. The user does not need its settings migrated or documented; VPN profiles and credentials are outside this application-settings migration.
+
+
+#### MusicBee playback preferences
+
+The source `Apps/MusicBee/MusicBee3Settings.ini` was parsed as XML. Its numeric playback values were checked against the MusicBee IPC enum definitions:
+- `PlayerShuffleEnabled=true` — shuffle enabled.
+- `PlayerRepeatMode=1` — `MBRM_All`, repeat the whole queue.
+- `PlayerReplayGainActive=true` and `PlayerReplayGainType=2` — ReplayGain enabled in album mode (`MBRGM_Album`).
+- `PlayerCrossfadeEnabled=false` — crossfade disabled.
+- `PlayerEqualiserEnabled=false` — equalizer disabled.
+
+Mapping:
+- MPD uses `replaygain "album"` for album ReplayGain.
+- A one-shot Home Manager user service sets `random on`, `repeat on`, `single off` and `crossfade 0` at the first MPD startup. A marker in MPD's data directory prevents the migration from overwriting later playback choices.
+- Home Manager already configures MPD's native state file at `$XDG_DATA_HOME/mpd/state`; MPD restores playback options such as random/repeat from this file. The user's later changes therefore remain authoritative.
+- No equalizer/DSP configuration is added. Crossfade remains zero.
+
+Do not migrate MusicBee's plugins, GUI skin/layout, Windows library/database/cache paths, playback history, or removable-device synchronization records.
