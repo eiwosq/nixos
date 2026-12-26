@@ -13,13 +13,20 @@ Approved target: NixOS 26.11 stable, x86-64, Wayland/Sway, Waybar, Kitty, Yazi a
 
 ## Status
 
-The repository currently contains an earlier Xorg/i3/Polybar/WezTerm prototype. The approved Wayland/Sway/Waybar/Kitty + Stylix design is documented but not implemented. The last recorded CI run (50459936055) passed Python tests, pinned-input resolution, Nix parsing, evaluation of the audit derivation and a build-plan dry run; it did not perform a full build or GUI test. Important: the current `audit` output still imports the legacy i3/X11 modules, so its successful evaluation does not validate the approved Wayland target. The physical-workstation profile, Sway/Waybar migration, custom Simp1e One Dark cursor and persistent Vicinae window rules remain pending. Do not activate the prototype.
+The host split is in place.
+
+- `nixosConfigurations.audit` is evaluation-only and now imports the target system profile from `modules/workstation.nix` plus `home/workstation.nix`. Both include dedicated Wayland desktop entry points. These entry points are intentionally minimal placeholders: Sway, Ly, Waybar, Stylix, Kitty and the remaining graphical session are **not implemented yet**.
+- The audit target no longer imports the old i3/X11 desktop, Polybar, WezTerm or Thunar stack. Legacy application groups that still contain X11-specific settings are also withheld from the new Home Manager profile until their migration stages.
+- `hosts/vm/configuration.nix`, `home/home.nix`, `modules/desktop-x11.nix` and `modules/files-legacy.nix` preserve the previous X11 prototype as an isolated reference. It is not exposed as a Flake output: its former boot and hardware files are absent, and no device or boot parameters have been fabricated.
+- There is still no deployable physical `workstation` output. Add it only after collecting the actual machine's generated hardware and boot settings. The audit output has a deliberately invalid root device and must never be booted or activated.
+
+The host split has been committed; the CI result for the new target is pending. No full system build or physical GUI/runtime test has been performed.
 
 ## Bootstrap (after NixOS installation)
 
 The target is the actual physical workstation, not the old Hyper-V VM. Install NixOS 26.11 with the user `ilumjin`, keep the installer-generated configuration and a working login, and clone this repository with your own SSH credentials (never commit them). If Git is absent, use `nix-shell -p git openssh` temporarily.
 
-The current repository does **not** yet provide a deployable `workstation` flake output. `hosts/vm` is a legacy reference profile and `nixosConfigurations.audit` is an evaluation-only configuration based on the same legacy system modules. Do not copy the physical machine's hardware configuration into `hosts/vm`, and do not run `nixos-rebuild` against `.#vm` for the physical machine.
+The current repository does **not** yet provide a deployable `workstation` flake output. `hosts/vm` is an isolated legacy X11 reference profile and is not exposed as a Flake output. `nixosConfigurations.audit` evaluates the hardware-independent target workstation modules with a deliberately invalid root-device placeholder. Do not copy the physical machine's hardware configuration into `hosts/vm` or use the audit output for deployment.
 
 Keep the installer-generated `/etc/nixos/hardware-configuration.nix` and boot settings on the target machine. During the host-migration stage, create a dedicated `hosts/workstation` profile and a matching `nixosConfigurations.workstation` output. Only then should the generated hardware and boot configuration be reviewed, added to the repository and used for a build. Do not invent device identifiers or replace the installed system's boot configuration blindly.
 
@@ -37,4 +44,4 @@ nix --extra-experimental-features 'nix-command flakes' eval .#nixosConfiguration
 python3 -m compileall -q scripts
 ```
 
-Only use `.#vm` for installation after adding real hardware and boot modules. See [audit checklist](docs/audit.md).
+Create a dedicated `hosts/workstation` profile and `nixosConfigurations.workstation` output only after reviewing the installer-generated hardware and boot settings. See [audit checklist](docs/audit.md).
