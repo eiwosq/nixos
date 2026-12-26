@@ -95,7 +95,9 @@
   "terminal.integrated.sendKeybindingsToShell": false,
   "terminal.integrated.commandsToSkipShell": [
     "outline.focus",
-    "workbench.action.toggleAuxiliaryBar"
+    "workbench.action.toggleAuxiliaryBar",
+    "workbench.action.toggleSidebarVisibility",
+    "workbench.action.terminal.toggleTerminal"
   ],
   "redhat.telemetry.enabled": false,
   "extensions.ignoreRecommendations": true,
@@ -105,7 +107,7 @@
   "editor.unicodeHighlight.allowedLocales": {
     "ru": true
   },
-  "chat.disableAIFeatures": true,
+  "chat.disableAIFeatures": false,
   "git.confirmSync": false,
   "terminal.integrated.defaultLocation": "view",
   "terminal.integrated.initialHint": false,
@@ -180,5 +182,6 @@
     "oop_3",
     "osca_3",
     "Work"
-  ]
+  ],
+  "workbench.iconTheme": "vscode-jetbrains-icon-theme-2023-dark"
 }
