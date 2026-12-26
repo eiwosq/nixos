@@ -1,31 +1,15 @@
-## Approved terminal, shell and file-manager decisions — 2026-12-26
+## Approved Kitty terminal, shell and file-manager baseline — 2026-12-26
 
-- Kitty replaces the earlier WezTerm selection as the target terminal. It is selected because its native Drag and Drop protocol enables Yazi's built-in bidirectional file drag-and-drop. Use Kitty's native Wayland backend under Sway; Ghostty is not selected.
-- The pinned Nixpkgs 26.11 revision currently provides Kitty 0.51.1 and Yazi 26.9.1. Yazi documents minimum versions of Kitty 0.47.1 and Yazi 26.8.15 for native DnD. Recheck versions after lock updates.
-- Preserve the required WezTerm-era interaction goals where Kitty supports them: tabs, panes, search, 100000-line scrollback, the agreed Ctrl+N/W/Tab/C/V/F/=/-/0 behavior, 4 px padding, no visible scrollbar, opaque One Dark theme, FiraCode Nerd Font Mono, ligatures off, and a nonblinking beam cursor. Reimplement in Kitty's native config; WezTerm Lua is not portable.
-- Yazi is the only target file manager. Do not add Thunar, Dolphin or Double Commander as fallback managers. Do not add ripdrag for the target unless a specific compatibility gap is found. Use Kitty + Yazi native DnD in both directions; test native Wayland and XWayland targets separately.
-- Keep Zsh and Oh My Posh as previously approved. Port the WSL setup to native Linux; no Windows interop. Preserve shell features, helper functions, prompt variants and Git SSH identity profiles as specified in requirements.md.
-- The current pinned package versions satisfy the documented DnD minimums, but this is a source-level version check, not proof of successful evaluation, build or runtime drag-and-drop.
-
-These are approved design decisions. They have not yet been implemented or runtime-tested.
-## Approved Kitty interaction and appearance settings — 2026-12-26
-
-- Approved direct keybindings: Ctrl+N new tab with current working directory; Ctrl+W close tab; Ctrl+Tab / Ctrl+Shift+Tab cycle tabs; Ctrl+C copy selection or SIGINT; Ctrl+V paste system clipboard; Ctrl+F search scrollback through Kitty's pager; Ctrl+= / Ctrl+- adjust font size by one point; Ctrl+0 reset font size.
-- Approved mouse/clipboard policy: set `copy_on_select no` so selecting text never writes to the ordinary system CLIPBOARD. Preserve Linux PRIMARY selection: mouse selection updates PRIMARY and middle-click pastes it. Ctrl+C/Ctrl+V continue to use the ordinary clipboard. Keep Kitty's default right-click behavior to extend selection; no right-click copy binding.
-- Approved pane controls: start with the splits layout; Ctrl+Alt+V vertical split, Ctrl+Alt+H horizontal split, Ctrl+Alt+arrows focus neighboring panes, Ctrl+Shift+R interactive resize, Ctrl+Shift+W close pane, Ctrl+Shift+L next enabled layout. Keep tall, grid and stack available.
-- While Yazi is focused, pass Ctrl+C/V/N/W/F to Yazi. In Yazi mode Ctrl+Shift+N opens a new Kitty tab and Ctrl+Shift+W closes the current Kitty tab. Implement using Kitty conditional mappings keyed by a per-window variable such as in_yazi. Keep the state-setting mechanism narrowly scoped; do not enable unrestricted remote control only for key routing. Nested shells and external editor/preview processes must not leave stale state.
-- Approved appearance: native Wayland backend; Atom One Dark through Stylix; FiraCode Nerd Font Mono; ligatures disabled; opaque background; no titlebar; tab bar appears only with at least two tabs; scrollbar hidden while scrollback remains usable; approximately 4 px inner padding (Kitty's unit is points, so verify scaling); nonblinking beam cursor; scrollback 100000 lines.
-- Kitty's own config replaces WezTerm Lua. The selected mappings correspond to documented Kitty actions including copy_or_interrupt, search_scrollback, next_layout, neighboring_window and start_resizing_window. Kitty supports conditional mappings using focused-window criteria and user variables. This confirms the configuration approach, not its implementation.
-- These settings are approved design decisions. No Kitty config, Nix module or runtime test has been completed yet.
-
-## Approved Kitty Shell Integration — 2026-12-26
-
-- Enable the official Kitty Shell Integration for Zsh and use Kitty as the sole source of OSC 133 semantic prompt/command marks. The audited Oh My Posh theme does not currently set its own `shell_integration` property; keep that feature disabled/unset to prevent duplicate marks.
-- Prefer documented manual loading from the managed Zsh startup file: guard on `KITTY_INSTALLATION_DIR`, set `KITTY_SHELL_INTEGRATION="enabled no-cursor"`, autoload `$KITTY_INSTALLATION_DIR/shell-integration/zsh/kitty-integration`, invoke it and remove the temporary autoload function. Set Kitty's automatic `shell_integration` option to `disabled` to avoid double injection and ZDOTDIR rewriting. Ensure the guard and initialization are safe in repeated/nested interactive Zsh sessions and do not run in non-Kitty terminals.
-- Keep all Shell Integration features except cursor-shape control: prompt/command marks, previous/next prompt navigation, last command output pager, mouse click-to-position, Ctrl+Shift+right-click output pager, CWD/running-command tab-title updates, kitty CLI completion and prompt redraw on resize. Preserve the global nonblinking beam cursor with Kitty settings rather than allowing the shell integration to change cursor shape.
-- Shortcuts: Ctrl+Shift+Z previous prompt mark; Ctrl+Shift+X next prompt mark; Ctrl+Shift+G open last command output in pager. These are scrollback prompt navigation and output inspection, not Zsh history movement. Use `--allow-fallback=shifted,ascii` for the RU layout.
-- Keep Oh My Posh as the visual prompt and preserve the two-line wrapped-path logic, all five theme variants and syntax-highlighting synchronization. The current WSL theme has a folder-based `console_title_template`; verify that it does not overwrite Kitty's running-command tab title. Do not enable Oh My Posh OSC shell integration in parallel.
-- Official documentation and current behavior have been reviewed. No Zsh configuration or Kitty runtime tests have been implemented yet.
+- Kitty replaces WezTerm as the target terminal because its native Drag and Drop protocol supports Yazi in both directions. Use Kitty under Sway/Wayland. The current pinned Nixpkgs revision has Kitty 0.51.1 and Yazi 26.9.1, which satisfy Yazi's documented DnD minimums (Kitty 0.47.1, Yazi 26.8.15). Recheck versions after lock updates.
+- Yazi is the only file manager. No Thunar, Dolphin or Double Commander fallback; no ripdrag unless an actual DnD compatibility gap is found. Verify native Wayland and XWayland applications separately.
+- Keep the Kitty config minimal. Stylix supplies Atom One Dark; set FiraCode Nerd Font Mono and disable programming ligatures. Set beam cursor and zero blink interval, hide scrollbar, retain 100000 scrollback lines, use approximately 4 px internal padding (point units must be checked against actual display scaling), and start with the splits layout while retaining tall, grid and stack.
+- Preserve Kitty defaults where they already match: Ctrl+Tab / Ctrl+Shift+Tab change tabs; Ctrl+Shift+Enter creates a pane; Ctrl+Shift+R resizes a pane; Ctrl+Shift+W closes a pane; Ctrl+Shift+L switches layout; the tab bar is hidden with one tab; internal pane title bars are hidden; background is opaque; mouse selection updates PRIMARY but does not write to ordinary CLIPBOARD. Middle-click pastes PRIMARY. Do not configure these defaults redundantly.
+- Custom key mappings only: Ctrl+N creates a tab with current working directory; Ctrl+W closes the current tab; Ctrl+C copies selected text or sends SIGINT; Ctrl+V pastes the system clipboard; Ctrl+F searches scrollback; Ctrl+= / Ctrl+- adjust font size by one point; Ctrl+0 resets it. Pane additions: Ctrl+Alt+V side-by-side split; Ctrl+Alt+H top/bottom split; Ctrl+Alt+arrows focus neighboring panes.
+- Kitty Shell Integration is enabled by default. Keep automatic integration for Zsh and set only `shell_integration enabled no-cursor` to prevent cursor-shape changes. Do not manually source the Kitty integration script from `.zshrc`, turn off automatic integration, add a separate prompt-marker plugin or build title/notification scripts. Built-in prompt navigation (Ctrl+Shift+Z/X), last-command pager (Ctrl+Shift+G), click-to-position and command/CWD title reporting remain available. Command-finish notifications remain disabled by default.
+- Kitty's default `copy_on_select no` already means mouse selection does not overwrite the ordinary CLIPBOARD; Linux PRIMARY behavior remains standard. Do not add a redundant setting.
+- Keep the approved Oh My Posh two-line prompt, wrapped path, five theme variants and synchronized Zsh syntax colors. The prompt theme and Kitty Shell Integration must be tested together, but no custom integration code is planned.
+- Defer any Yazi-specific keyboard pass-through or foreground-process detection until its actual keymap is configured. Avoid per-window variables and Kitty remote-control scripts unless real testing demonstrates they are necessary.
+- These are design decisions, not implementation status. Kitty configuration and physical Wayland runtime tests remain pending.
 
 ## Approved architecture update — 2026-12-26 (decision recorded; migration not implemented)
 
@@ -65,7 +49,7 @@ Pending:
 - Super+Alt+C outside Yazi and additional ShareX-style capture bindings.
 - Alt+U/P currently resize width; verify vertical and floating resizing before finalising.
 - Physical X11 grave key (49) switches layout; Super+grave toggles fullscreen. Verify keyboard mapping and both languages; bare grave is reserved for layout switching.
-- The legacy VM prototype still uses WezTerm under X11/software rendering. It is not the physical target. Replace it with Kitty on native Wayland; preserve the agreed terminal shortcuts and ensure Kitty passes the required input to Yazi.
+- The legacy VM prototype still uses WezTerm under X11/software rendering. It is not the physical target. Replace it with the minimal Kitty baseline above. Revisit only actual key conflicts once Yazi's keymap is configured.
 - Existing Zsh and Oh My Posh config files have not been supplied.
 - Hardware/boot modules and flake.lock must be generated on the target. No Nix evaluation, build or GUI tests performed yet. Inspect the exact locked Nixpkgs/Home Manager revision before claiming compatibility.
 
@@ -108,7 +92,7 @@ Added a preliminary editor configuration, managed partial Atom One Dark theme, a
 
 Added GCC/GDB/Clang/clangd/CMake/Ninja/Make/GoogleTest, JDK 25, Maven/Gradle/JDTLS, Python/uv, Node.js 26, Docker Compose/Lazydocker, Posting, nixfmt/nixd. Rootless Docker selected for safer access, with DOCKER_HOST set; privileged containers, some network operations and low ports may need different setup. Test Docker and Compose after login. Project-specific libraries (including GTest) should be explicitly supplied in a Nix devShell; installing a library in the user profile does not guarantee automatic header/library lookup.
 
-Legacy prototype note: its WezTerm configuration and Fresh foreground handling are not the target. The approved target uses Kitty, keeps Ctrl+N/W/C/V/F semantics where compatible, routes Yazi text files to VS Code, and excludes Fresh. Verify Kitty process detection, TUI pass-through, system clipboard and editor opening on the physical Wayland target.
+Legacy prototype note: its WezTerm configuration and Fresh foreground handling are not the target. The approved target uses Kitty, routes Yazi text files to VS Code and excludes Fresh. Verify only the final Kitty/Yazi key conflicts, system clipboard and editor opening on the physical Wayland target; do not build process detection pre-emptively.
 
 References:
 - https://getfresh.dev/docs/features/lsp
