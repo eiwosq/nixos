@@ -5,43 +5,48 @@ This document records design decisions, not implementation status.
 ## System
 - NixOS 26.11 stable, x86_64-linux, hostname nixos, user ilumjin, en_US.UTF-8, Europe/Moscow, US/RU keyboard.
 - NetworkManager, PipeWire + WirePlumber, Bluetooth, firewall, allowUnfree; Zsh; Nix flakes + Home Manager NixOS module. No automatic system updates. Weekly GC deleting generations older than 30 days; automatic store optimisation.
-- Initial target is VM, one monitor. Keep hardware and boot settings generated on target. No SSH server by default.
+- Primary target is a physical workstation with support for one or two monitors. The previous VM host remains useful as a reference or optional smoke-test target, but it is no longer the primary deployment target. Keep hardware and boot settings generated on the actual target; do not invent device identifiers. No SSH server by default.
 
 ## Desktop
-- i3/Xorg, Ly, Polybar, Vicinae (launcher, files, calculator/history, clipboard), xclip, Dunst, LXQt PolicyKit, i3lock + xss-lock, no compositor, xsetroot for solid background.
-- Nine workspaces in order: 1, 2, 3, F1, F2, F3, 4, 5, 6. Auto-assign apps eventually; exact app assignments deferred.
-- Inner and screen-edge gaps 1 px, border 1 px, active #888888, inactive #353535, hide normal titlebars; no animations, rounding or transparency. Click/keyboard focus only; dialogs and PiP float.
-- Global palette Atom One Dark wherever possible; desktop and terminal #282C34, panel #21252B; FiraCode Nerd Font Mono, Noto Sans, Noto Color Emoji, Papirus Dark, Bibata Modern Classic; closest compatible GTK/Qt themes.
-- US/RU by grave, right Alt remapped to left Ctrl, Caps Lock unchanged, mouse acceleration off provisionally. Test layout-independent shortcuts.
+- Wayland with Sway as the initial compositor/window manager. Hyprland is a possible future migration only if Sway proves insufficient; it is not part of the initial system. The target is a physical workstation, not a single-monitor VM.
+- Ly remains the display manager. Waybar replaces Polybar. Vicinae provides application launch/search, file search, calculator/history and clipboard history. Keep Dunst and an LXQt PolicyKit authentication agent, subject to Wayland runtime verification.
+- Use Wayland-native clipboard and capture tools. Replace X11-only utilities such as xclip, maim, slop, xsetroot, i3lock and xss-lock with compatible alternatives; preserve the approved screenshot, annotation, recording and clipboard workflows. Use swaylock/swayidle for screen locking and a Wayland-compatible background mechanism where needed. Do not add a separate compositor: Sway provides compositing.
+- Nine workspaces remain in this order: 1, 2, 3, F1, F2, F3, 4, 5, 6. Application assignment can be added later; exact application-to-workspace assignments remain deferred.
+- Default new application windows to tiling. Provide a dedicated Vicinae command for per-application window behavior with three actions: Always tile, Always float, Reset to default. Persist the user's rules in mutable state outside the Nix store and apply changes to the active window immediately as well as future windows. Match applications using stable Wayland app IDs, with XWayland class matching where necessary. Keep Alt+T as a temporary toggle for the active window. Dialogs, utility windows and PiP float by default.
+- Support one- and two-monitor use, including frequent monitor connect/disconnect and displays with different physical sizes, resolutions and pixel densities. Configure position, resolution and scale per output, identifying displays by stable output identity where possible. Exact scale factors must be chosen after collecting the real monitor models/EDIDs; do not guess them. Test fractional scaling and XWayland applications for blur or inconsistent sizing before deciding whether an exception or alternative compositor is needed.
+- Inner gaps 1 px, outer gaps 0 or 1 px as appropriate, border 1 px, active #888888, inactive #353535, hide normal titlebars; no animations, rounded corners or transparency. Focus follows explicit click/keyboard input, not mouse hover. Preserve the compact, keyboard-first visual style.
+- Centralize the Atom One Dark palette through Stylix using a custom Base16-compatible scheme derived from the existing palette. Apply it to Sway, Waybar, WezTerm, VS Code, GTK and Qt where supported; for unsupported applications, consume the same palette explicitly rather than inventing a different theme. Keep the shared background #282C34 and panel #21252B.
+- Remove the standalone Adwaita-dark GTK override. GTK and Qt should obtain their theme from Stylix where supported; document any libadwaita or other application-specific limitations instead of silently accepting a different palette.
+- Keep FiraCode Nerd Font Mono, Noto Sans, Noto Color Emoji and Papirus Dark. Replace Bibata Modern Classic with a custom Simp1e cursor theme generated reproducibly from the Simp1e project's cursor generator and styled with the Atom One Dark palette. Initial design colors: pointer fill #ABB2BF, outline #282C34, with One Dark accents #61AFEF, #98C379, #E5C07B, #E06C75 and #56B6C2 for appropriate cursor roles. Package the generated theme reproducibly and select it through Stylix.
+- US/RU by grave, right Alt remapped to left Ctrl, Caps Lock unchanged, mouse acceleration off provisionally. Verify layout-independent shortcuts, both keyboard layouts, monitor hotplug and scale persistence on the physical machine.
 
 ## Global keys
-- Alt + 1/2/3/F1/F2/F3/4/5/6 selects matching workspace; add Shift to move window.
-- Alt+arrows focus, Alt+Shift+arrows move; Alt+S next active workspace; Alt+F4 close; Alt+U/P shrink/grow (initial step 5 percentage points, direction needs testing); Alt+T toggle floating; Alt+Tab focus between floating/tiling; Alt+H/V split; Alt+W tabbed. No Alt+A or Alt+R resize mode. No stacking shortcut. Super+grave fullscreen (resolve layout conflicts).
-- Ctrl+Alt+T WezTerm, Super+Space Vicinae, Super+V clipboard history, Super+L lock, Super+Shift+S select screenshot region to clipboard, Super+Alt+C copy path where applicable, Super+E Yazi; Alt+Shift+R restart i3, Alt+Ctrl+R reload.
-- ShareX equivalents: region annotation, screenshot file (full screen/active window), screen recording. Prior keys Shift+E, Print, Alt+Print, Shift+X discussed; review conflicts with ordinary typing before enabling.
+- Alt + 1/2/3/F1/F2/4/5/6 selects the matching workspace; add Shift to move the focused window. The F3 workspace remains in the workspace order, but Alt+F3 and Alt+Shift+F3 are unbound. No replacement shortcut is assigned yet.
+- Alt+arrows focus, Alt+Shift+arrows move; Alt+S next active workspace; Alt+F4 close; Alt+U/P shrink/grow (initial step 5 percentage points, direction and floating-window behavior need testing); Alt+T temporary floating toggle; Alt+Tab focus between floating/tiling; Alt+H/V split; Alt+W tabbed. No Alt+A or Alt+R resize mode. No stacking shortcut. Super+grave fullscreen (resolve layout conflicts).
+- Ctrl+Alt+T WezTerm, Super+Space Vicinae, Super+V clipboard history, Super+L lock, Super+Shift+S select screenshot region to clipboard, Super+Alt+C copy path where applicable, Super+E Yazi. Revalidate all bindings for Sway and both keyboard layouts.
+- Preserve the approved ShareX-equivalent workflows: region annotation, full-screen and active-window screenshots, and screen recording. Use Wayland-compatible capture tools and review key conflicts; do not globally intercept ordinary typing.
 
-## Polybar
-- Bottom, 25px initial height, one line only; current workspace label only, clickable workspace menu.
-- Music controls, timer (35 min initial, wheel +/-1 min, click start/pause, right reset, middle set), stopwatch (start/pause/reset, wheel adjustment, middle copy; exact adjustment step deferred). State survives panel restart; notify on timer completion.
-- CPU/RAM/GPU, download/upload rate, network state, volume, brightness, battery, mic, US/RU, tray, time/day-of-week/day/month. Click hardware and speed to open monitor, network to manage connections, battery to select power profile, date/time to open calendar; wheel volume/brightness; mic toggle.
-- No separate VPN or CPU temperature indicator. Hide unavailable hardware modules; VM cannot guarantee physical sensors. Shorten labels/spacing before removing modules.
-- playerctl or MPD integration, brightnessctl/ddcutil as appropriate, btop, wpctl, nmtui, pavucontrol; test actual hardware and power-profile availability.
+## Waybar
+- Replace the X11 Polybar implementation with Waybar. Preserve the approved 25 px bottom, single-line layout and functional behavior where Waybar and helper scripts allow it.
+- Retain the approved module order, interactions, timer/stopwatch behavior, resource indicators, audio and microphone controls, brightness controls per monitor, network information, camera/recording status, music controls, tray priorities and popup styling described in the approved panel refinements below.
+- Use Wayland-native workspace, tray, screenshot and monitor integrations. Hide unavailable hardware modules and empty groups; do not fake sensor, camera, phone-transfer or device status. Preserve fixed widths and compact labels where practical.
+- Validate module availability, popup positioning, tray behavior, per-monitor brightness, one-line fit, hotplug and real hardware on the physical target. The old Polybar scripts and X11-specific commands are a prototype, not the target implementation.
 
 ## Terminal and files
 - WezTerm, Atom One Dark, FiraCode Nerd Font Mono, ligatures OFF, no transparency/header/scrollbar, hide tab bar for single tab, padding 4px, nonblinking bar cursor, scrollback 100000, Zsh. Software rendering fallback if needed.
-- Ctrl+N new tab, Ctrl+W close, Ctrl+Tab / Ctrl+Shift+Tab cycle, Ctrl+C copy selection otherwise interrupt, Ctrl+V paste, Ctrl+F search, Ctrl+=/-/0 font size. Provide pass-through for conflicting terminal sequences, verify in Fresh/Yazi/Zsh.
+- Ctrl+N new tab, Ctrl+W close, Ctrl+Tab / Ctrl+Shift+Tab cycle, Ctrl+C copy selection otherwise interrupt, Ctrl+V paste, Ctrl+F search, Ctrl+=/-/0 font size. Provide pass-through for conflicting terminal sequences, verify in Yazi/Zsh.
 - Adapt existing WSL zsh config and Oh My Posh theme when source files available; autosuggestions, syntax highlighting, shared history 100000, prefix arrow search, fzf and completion. Preserve fzf/zoxide/eza/bat/delta and existing Git aliases; other CLI tools deferred.
 - Port opn/reveal/cf/cc/pf/backup/backup_size/git key after inspecting actual original scripts; no secret keys in Git. No tmux/Zellij.
-- Yazi primary + Thunar fallback. Hidden files/extensions/sizes, icons and previews for images/PDF/video thumbnails/code, Git and zoxide, Fresh editor, mpv media, trash by default. Arrows/Enter, Ctrl+C/X/V/A/F/N/W, F2, Delete/Shift+Delete, Super+Alt+C; distinguish internal vs system clipboard and terminal interception.
+- Yazi primary + Thunar fallback. Hidden files/extensions/sizes, icons and previews for images/PDF/video thumbnails/code, Git and zoxide, VS Code, mpv media, trash by default. Arrows/Enter, Ctrl+C/X/V/A/F/N/W, F2, Delete/Shift+Delete, Super+Alt+C; distinguish internal vs system clipboard and terminal interception.
 
 ## Editors and development
-- Fresh experimental primary; VS Code fallback with original config when supplied; IntelliJ IDEA retained for Java. No Neovim for now. Atom One Dark, mouse, nonmodal, autosave, no minimap, completion on request, diagnostics, project tree; verify Fresh support. Codex CLI in adjacent i3 window.
+- VS Code is the sole general-purpose code editor; IntelliJ IDEA is retained for Java. No Fresh or Neovim. Atom One Dark via Stylix, mouse, nonmodal, autosave, no minimap, completion on request, diagnostics and project tree. Codex CLI in an adjacent Sway window.
 - GCC, GDB, Clang, clangd, CMake, Ninja, Make, GoogleTest; JDK 25 LTS, Maven, Gradle, JDTLS; Python + uv; Node.js LTS + npm (project-local TypeScript); Docker Engine/Compose/Lazydocker; Git/OpenSSH client/Delta; Posting; nixfmt/nixd; Codex CLI.
 - Exclude Go/gopls/Delve, Valgrind, Ruff, Pyright, DBeaver, Harlequin, GitHub CLI, Lazygit, HTTPie, curl as explicit packages.
 
 ## Internet and media
 - KDE Connect for phone clipboard sync and device integration; pair manually.
-- slop + FFmpeg for region recording, Win+Shift+X toggle, Polybar recording timer.
+- Wayland-compatible region recording (replace X11-only slop capture), Win+Shift+X toggle, Waybar recording timer.
 - Chrome primary, Firefox secondary, Telegram Desktop, AmneziaVPN, Bitwarden browser extensions only (manual installation in Chrome and Firefox), Crow Translate; no Discord, Happ, terminal Telegram, browser keyboard extension or Translate Shell for now.
 - MPD + rmpc, mpv, Parabolic + yt-dlp, HandBrake + FFmpeg, Flameshot + maim, OBS Studio, Shotcut, GIMP, nsxiv. No dedicated YouTube client, DaVinci Resolve, LosslessCut, Syncplay.
 - Test actual mpv terminal graphics support and performance; GUI playback remains available.
@@ -52,7 +57,7 @@ This document records design decisions, not implementation status.
 - Syncthing, VeraCrypt, 7-Zip, qBittorrent. No Google Drive/rclone, FreeFileSync, Restic or Borg. Git tracks declarative configuration, not mutable app data or personal files.
 
 
-## Approved Polybar refinements (supersede earlier conflicting panel requirements)
+## Approved Waybar refinements (migrated from the former Polybar design; supersede earlier conflicting panel requirements)
 
 Left edge to center: workspace | Syncthing and KDE Connect (phone battery, charging, connection, actual incoming clipboard event for 3s, incoming/outgoing transfer progress if available) | CPU RAM GPU Docker | timer stopwatch | music | tray. Right center to edge: recording microphone camera | network (Wi-Fi signal/connectivity, SSID, download/upload) | output device/volume, brightness, keyboard layout | weekday DD/MM HH:MM | computer battery. Single muted vertical separator between visible groups, none at edges or center. Hide empty groups and their separators. Fixed visual widths where possible, Unicode-aware truncation with single ellipsis and right padding for names: SSID 5 cells, music title 12 cells; numeric fields left padded, network rates decimal MB/s without units. Tray last on left, priority icons (Telegram, AmneziaVPN) always visible, other genuine app icons behind separate disclosure arrow. No separate Bluetooth indicator.
 
@@ -63,7 +68,7 @@ Music left opens compact graphical MPD interface with Now Playing, Library and P
 ### Music scope correction
 User approved compact popup only: full title and artist, previous/next, play/pause, stop, repeat mode and playback order toggle (assumed shuffle, not destructive sorting). Keep rmpc for library and playlists. No custom library/playlist GUI. Initial grouping uses static separators pending dynamic empty-group handling; fixed widths are incremental, not yet complete.
 
-Window close shortcut: Alt+F4 replaces Alt+Q; Alt+Q is unbound by i3.
+Window close shortcut: Alt+F4 replaces Alt+Q; Alt+Q is unbound by the compositor.
 
 ## Editor correction
 VS Code is the sole general-purpose code editor; Fresh removed. IntelliJ IDEA remains for Java. Yazi opens text in VS Code; Codex CLI remains adjacent. Preserve approved timer/stopwatch wheel controls instead of Windhawk Shift-click.
@@ -76,6 +81,6 @@ Keep original two-line wrapped prompt, no Git segment. Five Atom One Dark varian
 
 CPU 󰻠, RAM 󰍛, GPU 󰢮; neutral below 70% (RAM 75%), yellow until 89%, red from 90%. Fixed five-cell labels. Docker 󰡨 only: dim unavailable, neutral running daemon without running containers, green running containers; click Lazydocker. No count. Actual font and runtime validation pending.
 
-## Panel finalization pass
+## Waybar finalization pass
 
 Five-cell timer/stopwatch/recording display MM:SS until 99:59, then HHhMM, overflow 100h+. Recording time precedes icon; separator after recording. Music stays visible with centered no-track icon; click toggles playback. Fixed sync/phone/network fields and neutral healthy colors. Phone shows first available battery, low <=15%; live KDE Connect transfers not yet detected. Native tray still toggles all icons; priority tray, hardware/software brightness unification, actual popup anchoring and runtime layout verification remain open.

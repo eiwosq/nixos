@@ -7,5 +7,5 @@
 - Do not introduce packages explicitly rejected in the requirements as direct dependencies. Transitive dependencies are allowed. Do not silently replace unavailable packages.
 - Preserve existing generated hardware and boot settings; do not guess identifiers, credentials or storage layout. Never commit secrets. Do not enable SSH server or automatic system updates without approval.
 - Before activation: build, check errors, test, and retain a rollback path. Do not claim successful evaluation/build/runtime tests unless actually performed. Keep README status accurate.
-- Resolve keybinding conflicts between i3, WezTerm and terminal applications. Do not globally intercept ordinary typing (e.g. Shift+E/X) without explicit testing and approval. Test both US and RU layouts.
+- Resolve keybinding conflicts between the selected compositor (currently Sway), WezTerm and terminal applications. Do not globally intercept ordinary typing (e.g. Shift+E/X) without explicit testing and approval. Test both US and RU layouts.
 - Hardware-dependent panel modules must degrade gracefully. Keep mutable user data outside Nix store. Custom scripts must handle failure, concurrent runs and safe cleanup.

@@ -1,6 +1,33 @@
+## Approved architecture update — 2026-12-26 (decision recorded; migration not implemented)
+
+The target desktop architecture has changed from the original Xorg/i3/Polybar VM prototype to a physical Wayland workstation:
+
+- Sway is the selected initial compositor. Hyprland is a possible later migration, not an initial dependency.
+- Waybar replaces Polybar. Preserve the approved panel behavior and migrate it rather than redesigning its functions.
+- Ly, Vicinae, Dunst and the LXQt PolicyKit agent remain selected, subject to Wayland runtime checks.
+- Replace X11-specific clipboard, screenshot, recording, background and screen-lock tools with Wayland-compatible equivalents.
+- Support one or two monitors, hotplug and per-output scale/position. Exact scale values are deferred until the physical displays are identified.
+- Add a Vicinae command for per-application Always tile / Always float / Reset to default rules. Store mutable rules outside the Nix store. This is approved design, not implemented.
+- Keep the F3 workspace but remove Alt+F3 and Alt+Shift+F3; no replacement shortcut is assigned.
+- Adopt Stylix with a custom Base16-compatible Atom One Dark palette. Remove the independent Adwaita-dark override and theme GTK/Qt where supported.
+- Keep Papirus Dark. Replace Bibata with a reproducibly generated Simp1e cursor theme using the One Dark palette.
+
+The existing Xorg/i3 and Polybar files are retained as a legacy prototype/reference. They are not the approved target for the physical workstation and must not be described as Wayland implementation. No physical-hardware build or runtime verification has been performed.
+
+Migration checklist:
+1. Add pinned, NixOS-26.11-compatible Stylix input and apply the custom One Dark scheme.
+2. Generate/package the Simp1e One Dark cursor reproducibly; select it through Stylix.
+3. Implement the Sway session and migrate all required i3 bindings/window behavior.
+4. Implement Waybar and migrate the agreed panel modules and helper actions.
+5. Replace X11-only utilities and migrate clipboard, screen lock, screenshots, annotation and recording.
+6. Implement persistent per-application window behavior through Vicinae.
+7. Configure display profiles after collecting monitor model/EDID data; test hotplug, mixed DPI, fractional scaling and XWayland.
+8. Test GTK, Qt, VS Code, WezTerm, Vicinae and notification/authentication dialogs against the shared palette.
+9. Perform a real build and hardware tests before activation.
+
 # Implementation status
 
-## Desktop foundation
+## Legacy X11 desktop foundation — prototype superseded by the approved Wayland design
 
 Implemented: Xorg/i3 session, Ly, US/RU layouts, keyd right-Alt remap, baseline i3 bindings and window rules, palette, dark GTK fallback, fonts and cursor, Dunst, Vicinae startup/shortcuts, PolicyKit agent, i3lock, screenshot-to-clipboard command and initial WezTerm configuration.
 
@@ -20,7 +47,7 @@ References:
 - https://wezterm.org/config/lua/keyassignment/ClearSelection.html
 - https://wezterm.org/config/lua/config/front_end.html
 
-## Polybar
+## Legacy Polybar — prototype to be migrated to Waybar
 
 Implemented initial bottom 25px single-line bar, current workspace label/menu, music controls (MPRIS), timer/stopwatch, CPU/RAM, optional GPU and battery/backlight/DDC, network status and default-route interface throughput, sound and microphone, layout, tray, calendar, monitoring and power-profile actions. Timer/stopwatch state in XDG_RUNTIME_DIR is protected by flock and atomic replacement; persists across panel restarts within a login, not reboot. Timer alarm is evaluated by panel polling, so notification can be delayed if panel is stopped. Stopwatch wheel adjusts by one second. MPD MPRIS integration will be added with media. GPU supports AMD sysfs and NVIDIA when nvidia-smi is available; Intel GPU reporting deferred. DDC requires an accessible I2C device and compatible display; no broad device permissions are granted automatically. Network rates are bytes/sec, default route only, not total of all interfaces. Battery percentage is average if multiple batteries exist. Test actual module actions, labels, fonts, one-line fit, GPU, power profiles, audio and DDC on target. No Nix evaluation or runtime tests yet.
 
@@ -45,7 +72,7 @@ References:
 
 ## Editors and development
 
-Added Fresh as experimental primary editor, a managed partial Atom One Dark theme, auto-save every 30 seconds, nixd configuration, VS Code fallback with initial theme/font/completion settings, IntelliJ IDEA and Codex CLI. Fresh uses its native nonmodal defaults and default C/C++ and Java language-server definitions (clangd and jdtls on PATH). Automatic completion is off by upstream default; confirm with installed version. Full theme, project tree defaults, exact VS Code settings/keybindings/extensions and Fresh LSP behaviour still need verification. Fresh's managed config is read-only; edit Nix source and rebuild rather than relying on settings GUI to persist it. No global TypeScript, Pyright, Ruff or Go.
+Added a preliminary editor configuration, managed partial Atom One Dark theme, auto-save every 30 seconds, nixd configuration, VS Code settings, IntelliJ IDEA and Codex CLI. The current approved design supersedes the old Fresh-first approach: VS Code is the sole general-purpose editor, with IntelliJ IDEA for Java. Fresh uses its native nonmodal defaults and default C/C++ and Java language-server definitions (clangd and jdtls on PATH). Automatic completion is off by upstream default; confirm with installed version. Full theme, project tree defaults, exact VS Code settings/keybindings/extensions and Fresh LSP behaviour still need verification. Fresh's managed config is read-only; edit Nix source and rebuild rather than relying on settings GUI to persist it. No global TypeScript, Pyright, Ruff or Go.
 
 Added GCC/GDB/Clang/clangd/CMake/Ninja/Make/GoogleTest, JDK 25, Maven/Gradle/JDTLS, Python/uv, Node.js 26, Docker Compose/Lazydocker, Posting, nixfmt/nixd. Rootless Docker selected for safer access, with DOCKER_HOST set; privileged containers, some network operations and low ports may need different setup. Test Docker and Compose after login. Project-specific libraries (including GTest) should be explicitly supplied in a Nix devShell; installing a library in the user profile does not guarantee automatic header/library lookup.
 
