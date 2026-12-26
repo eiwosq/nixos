@@ -1,0 +1,89 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build directory: create",
+      "type": "shell",
+      "command": "mkdir -p build",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "C++: build active file",
+      "type": "process",
+      "command": "g++",
+      "args": [
+        "-std=c++20",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Wpedantic",
+        "${file}",
+        "-o",
+        "${workspaceFolder}/build/${fileBasenameNoExtension}.out"
+      ],
+      "options": {
+        "cwd": "${fileDirname}"
+      },
+      "problemMatcher": [
+        "$gcc"
+      ],
+      "dependsOn": "Build directory: create"
+    },
+    {
+      "label": "C: build active file",
+      "type": "process",
+      "command": "gcc",
+      "args": [
+        "-std=c17",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Wpedantic",
+        "${file}",
+        "-o",
+        "${workspaceFolder}/build/${fileBasenameNoExtension}.out"
+      ],
+      "options": {
+        "cwd": "${fileDirname}"
+      },
+      "problemMatcher": [
+        "$gcc"
+      ],
+      "dependsOn": "Build directory: create"
+    },
+    {
+      "label": "Maven: verify",
+      "type": "shell",
+      "command": "if [ -x ./mvnw ]; then ./mvnw -B verify; else mvn -B verify; fi",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [
+        "$maven"
+      ]
+    },
+    {
+      "label": "Maven: test",
+      "type": "shell",
+      "command": "if [ -x ./mvnw ]; then ./mvnw -B test; else mvn -B test; fi",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [
+        "$maven"
+      ]
+    },
+    {
+      "label": "Maven: Spotless current file",
+      "type": "shell",
+      "command": "if [ -x ./mvnw ]; then ./mvnw spotless:apply -DspotlessIdeHook=\"${file}\"; else mvn spotless:apply -DspotlessIdeHook=\"${file}\"; fi",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    }
+  ]
+}
