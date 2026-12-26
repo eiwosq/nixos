@@ -56,11 +56,11 @@
           print -u2 'Usage: reveal PATH'
           return 2
         fi
-        local target="${1:a}"
+        local target="''${1:a}"
         if [[ -d "$target" ]]; then
           thunar "$target" >/dev/null 2>&1 &!
         else
-          thunar "${target:h}" >/dev/null 2>&1 &!
+          thunar "''${target:h}" >/dev/null 2>&1 &!
         fi
       }
       cc() {
