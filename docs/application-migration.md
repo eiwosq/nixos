@@ -214,7 +214,7 @@ The following are not installed from the Windows list:
 - Remote WSL and WSL-related commands: not relevant to native Linux.
 - Pylance: excluded because it uses the Pyright language-server route, while Pyright was explicitly excluded.
 - ChatGPT VS Code extensions: Codex CLI is the approved separate interface.
-- Atom One Dark and JetBrains icon theme extensions: not available in the pinned Nixpkgs extension set; shared colors come from Stylix and default file icons remain for now.
+- Atom One Dark and JetBrains icon theme extensions: not available in the pinned Nixpkgs extension set. The current VS Code settings use Default Dark Modern with explicit One Dark palette overrides as a temporary fallback; Stylix is not yet wired into the flake. Default file icons remain.
 - SQLTools, Containers, MagicPython and CSV plugin: omitted from the minimal base set; add only when a real project/workflow requires them.
 - Russian CSpell dictionary extension: not packaged in the pinned Nixpkgs extension set. The `en,ru` language setting is preserved, but Russian dictionary functionality remains incomplete until a reproducible package is added.
 
@@ -231,4 +231,4 @@ Files changed:
 - `home/vscode/settings.json` — portable settings, Linux terminal, 30-second autosave, shared palette and language settings.
 - `home/vscode/tasks.json` — Linux C/C++/Maven tasks.
 
-The files are committed, but configuration evaluation/build and actual VS Code runtime behavior are still pending. A CI run was queued after the commits; report its final result only after checking the workflow.
+The files are committed. CI run 52006988001 passed Nix parsing, evaluation of the audit derivation and build-plan dry run, validating the new VS Code module, its 26 pinned extension attributes and the tasks-file path. The optional full audit build was skipped. The overall workflow remains red because three pre-existing Polybar music-module Python tests fail: the implementation emits dimmed markup where tests expect plain text/empty output. These failures are unrelated to the VS Code changes. Actual VS Code runtime behavior remains untested.
