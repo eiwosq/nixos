@@ -44,8 +44,6 @@ in
       extensions =
         (with pkgs.vscode-extensions; [
           alefragnani.project-manager
-          christian-kohler.path-intellisense
-          davidanson.vscode-markdownlint
           github.vscode-pull-request-github
           hediet.vscode-drawio
           llvm-vs-code-extensions.vscode-clangd
@@ -61,17 +59,16 @@ in
           redhat.vscode-yaml
           streetsidesoftware.code-spell-checker
           tamasfe.even-better-toml
-          usernamehw.errorlens
           vscjava.vscode-gradle
           vscjava.vscode-java-debug
           vscjava.vscode-java-dependency
           vscjava.vscode-java-test
           vscjava.vscode-maven
           yzane.markdown-pdf
-          yzhang.markdown-all-in-one
         ])
         ++ (with marketplace; [
           chadalen.vscode-jetbrains-icon-theme
+          bierner.markdown-checkbox
           mtxr.sqltools
           mtxr.sqltools-driver-pg
           openai.codex-audio
