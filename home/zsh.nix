@@ -97,6 +97,5 @@
   home.file.".poshthemes/omp-wrap.zsh".source = ./zsh/omp-wrap.zsh;
   home.file.".poshthemes/omp-path-wrap.py".source = ./zsh/omp-path-wrap.py;
 
-  # Do not overwrite the user's identity or SSH credentials.
-  # cf/pf, backup helpers and git key require the original definitions.
+  # Git identity and SSH credentials remain user-managed; do not overwrite them.
 }
