@@ -4,5 +4,12 @@
   virtualisation.docker.rootless = {
     enable = true;
     setSocketVariable = true;
+    daemon.settings = {
+      builder.gc = {
+        enabled = true;
+        defaultKeepStorage = "20GB";
+      };
+      experimental = false;
+    };
   };
 }
