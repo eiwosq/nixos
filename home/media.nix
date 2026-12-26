@@ -22,18 +22,23 @@ let
   # mutable playback flags in its own state file.
   initializeMpdPlayback = pkgs.writeShellApplication {
     name = "initialize-mpd-playback";
-    runtimeInputs = with pkgs; [ mpc coreutils ];
+    runtimeInputs = with pkgs; [ mpc coreutils gnugrep ];
     text = ''
       marker="${config.services.mpd.dataDir}/.musicbee-playback-defaults-applied"
-      if [ -e "$marker" ]; then
-        exit 0
+      if [ ! -e "$marker" ]; then
+        mpc random on
+        mpc repeat on
+        mpc single off
+        mpc crossfade 0
+        touch "$marker"
       fi
 
-      mpc random on
-      mpc repeat on
-      mpc single off
-      mpc crossfade 0
-      touch "$marker"
+      # MusicBee is configured to do nothing on startup and not restore the
+      # previous track position. MPD restores its queue, so keep it paused
+      # and seek the restored current track to the beginning on each start.
+      if mpc status | grep -q '^song:'; then
+        mpc seek 0
+      fi
     '';
   };
 in
@@ -60,6 +65,7 @@ in
     };
     extraConfig = ''
       replaygain "album"
+      restore_paused "yes"
 
       audio_output {
         type "pipewire"
@@ -69,16 +75,16 @@ in
   };
   systemd.user.services.workstation-mpd-initialize-playback = {
     Unit = {
-      Description = "Initialize MPD playback options migrated from MusicBee";
+      Description = "Initialize MusicBee-compatible MPD playback state";
       Requires = [ "mpd.service" ];
       After = [ "mpd.service" ];
-      ConditionPathExists = "!${config.services.mpd.dataDir}/.musicbee-playback-defaults-applied";
+      PartOf = [ "mpd.service" ];
     };
     Service = {
       Type = "oneshot";
       ExecStart = "${initializeMpdPlayback}/bin/initialize-mpd-playback";
     };
-    Install.WantedBy = [ "default.target" ];
+    Install.WantedBy = [ "mpd.service" ];
   };
   systemd.user.services.workstation-mpd-mpris = {
     Unit = {
