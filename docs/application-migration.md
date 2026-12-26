@@ -39,7 +39,7 @@ Never migrate cookies, browser sessions, account credentials, API keys, access t
 | Crow Translate `Registry/CrowTranslate.reg` | The exported settings include a visible tray icon, start-minimized behavior, UI locale, global selection/speech/OCR shortcuts, translation and OCR behavior, source/target auto-detection, a selected translation engine and a custom Mozhi instance. | Recreate the settings in Crow Translate's native Qt settings format; do not import the Windows registry file. Preserve the tray/startup behavior, useful shortcuts, OCR options and translation preferences where supported. Validate shortcut conflicts with Sway and the availability of the custom service. The font in the backup is Segoe UI; use the system font and Stylix palette on NixOS instead. |
 | Telegram Desktop, Chrome | No portable per-application settings directory was found in `Apps/`. | Keep the approved packages. Configure accounts, browser profiles and extensions manually; no settings migration is needed. Keep credentials and mutable profiles outside Git. |
 | AmneziaVPN | No portable per-application settings need to be migrated. | Keep the approved package installed; skip settings migration and manual profile/credential transfer. |
-| KDE Connect / Phone Link | Phone Link data is not a transferable KDE Connect profile. | Install KDE Connect and pair the Android device manually. Recreate trust and device integration on the target network; do not import Windows pairing state. |
+| KDE Connect / Phone Link | Phone Link data is not a transferable KDE Connect profile. KDE Connect is already enabled through Home Manager (`home/connect.nix`) with its indicator. | No settings transfer. Keep the existing service and indicator; pair the Android device manually and recreate trust. Do not import Windows pairing state. The NixOS firewall is enabled but currently does not allow KDE Connect's TCP/UDP port range; review this against the trusted LAN interface on the physical workstation before opening it. |
 
 ### Multimedia and capture
 
@@ -357,3 +357,14 @@ Mapping:
 - No equalizer/DSP configuration is added. Crossfade remains zero.
 
 Do not migrate MusicBee's plugins, GUI skin/layout, Windows library/database/cache paths, playback history, or removable-device synchronization records.
+
+
+#### KDE Connect integration
+
+KDE Connect is already configured in `home/connect.nix` through Home Manager:
+- `services.kdeconnect.enable = true` starts `kdeconnectd` with the graphical user session.
+- `services.kdeconnect.indicator = true` starts the tray indicator, which is intended to be displayed by the planned Waybar system tray.
+
+No KDE Connect application preference export is present in the Windows backup. Phone Link does not provide transferable pairing or trust data; pair the Android device manually on the Linux system.
+
+Firewall note: `modules/networking.nix` enables the NixOS firewall but currently does not allow KDE Connect's TCP/UDP ports 1714–1764. Do not open this range globally without reviewing the real network interfaces and trust boundary on the physical workstation. Device discovery and communication may require a LAN-scoped firewall exception.
