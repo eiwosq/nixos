@@ -26,7 +26,7 @@ Never migrate cookies, browser sessions, account credentials, API keys, access t
 | VS Code `Apps/VSCode/User/settings.json` | User preferences include disabled automatic suggestions and parameter hints, compact layout, FiraCode without ligatures, no minimap, autosave, spell checking in English/Russian, Error Lens, indentation colors, Git blame, terminal profile, CMake/clangd, Java and Python settings, and editor behavior. | Port the portable preferences. Keep Linux Zsh as the integrated terminal; discard Windows PowerShell, Command Prompt, Git Bash and WSL paths/profiles. Keep Java 25/JDTLS and the installed Nix toolchain paths. Reconcile every setting against the current `home/vscode/settings.json`, which is a partial port: the Windows source is about 15 KB while the current Linux settings file is about 5.5 KB. Do not assume the current file contains every useful preference. |
 | VS Code `keybindings.json` | 89 keybinding entries, including terminal copy/paste, editor navigation, window behavior, task invocation and WSL-specific reopen commands. | Review and port only useful bindings. Remove WSL/Windows actions, preserve relevant editor and terminal behavior, and resolve conflicts with Sway and Kitty. Do not copy all 89 entries blindly. |
 | VS Code `tasks.json` | Maven verify/test, a Spotless task, and C/C++ create-build/build-active-file tasks. Some commands already have Linux variants, while others use `.cmd` or Windows paths. | Rebuild Linux tasks using project wrappers and tool names from PATH. Keep project-local Maven wrappers where present; do not assume a global compiler path such as `/usr/bin/g++`. Use the Nix-provided toolchain and current project folder. |
-| VS Code `extensions.txt` | 42 listed extensions, including Java, Python, C/C++, CMake, Markdown, YAML/XML/TOML, spell-checking, Error Lens, Git Graph, Project Manager and draw.io. It also contains WSL/Dev Containers, SQLTools and AI-related extensions. | Curate rather than bulk-install. Keep extensions that support the approved languages and daily document/code workflows. Exclude Remote WSL; review Dev Containers and SQLTools against the deliberately minimal system and selected Docker/Posting tools. Verify marketplace availability and pinning strategy. The current Nix module declares only three extensions, so extension migration is incomplete. |
+| VS Code `extensions.txt` | 42 listed extensions, including Java, Python, C/C++, CMake, Markdown, YAML/XML/TOML, spell-checking, Error Lens, Git Graph, Project Manager and draw.io. It also contains WSL/Dev Containers, SQLTools and AI-related extensions. | Curate rather than bulk-install. Keep extensions that support the approved languages and daily document/code workflows. Exclude Remote WSL; review Dev Containers and SQLTools against the deliberately minimal system and selected Docker/Posting tools. Verify marketplace availability and pinning strategy. The current Nix module now contains the final curated set of 33 extensions; see the final decision record below. |
 | `Apps/clangd/config.yaml` | Strict diagnostics for missing and unused includes. | Preserve both strict diagnostic settings in the native clangd configuration. |
 | `Apps/Git/Home/.gitconfig` | Includes a non-secret Git path-quoting preference and user-specific identity/SSH configuration. | Preserve portable aliases and `quotePath = false` after reviewing the full alias set. Rebuild SSH identity handling for Linux. Do not copy the Windows executable path, private-key path, or personal identity values into the shared Nix configuration. |
 | `Apps/Docker Desktop/CLI/daemon.json` | Build cache garbage collection is enabled with a 20 GB retention target; Docker experimental mode is disabled. | Retain these daemon preferences for the rootless Docker Engine if the pinned NixOS options support them. Do not import Docker Desktop state, contexts, buildx references or Windows-specific settings. |
@@ -198,7 +198,7 @@ The first Linux application config pass is now in Git. It deliberately ports beh
 
 - Portable editor/workbench preferences: compact interface, no minimap, no automatic suggestions/parameter hints, explicit manual completion, disabled ligatures, FiraCode Nerd Font Mono, hidden tab close button, no preview tabs, restored editor view state, and bottom activity bar.
 - Autosave retains the source's delayed mode but uses the approved **30-second** delay.
-- Preserve English/Russian spell-check preference, error/warning diagnostics, Error Lens, indentation colors, user dictionary words, and Git blame UI choices.
+- Preserve English/Russian spell-check preference, built-in diagnostics, indentation colors, user dictionary words, and Git blame UI choices. Error Lens was explicitly removed.
 - Zsh is the default integrated terminal; Bash remains available. No PowerShell, Command Prompt, Git Bash or WSL profile is installed.
 - Chrome is the external browser.
 - Preserve file formatting, workspace restore, file exclusions, safe workspace trust prompt and disabled telemetry.
@@ -208,7 +208,7 @@ The first Linux application config pass is now in Git. It deliberately ports beh
 
 ### Curated extensions
 
-The source extension inventory contains 42 entries. The selected Nix profile now declares 35 extensions: the 26 originally selected development extensions plus the nine explicitly required additions (Java Extension Pack, PDF Viewer, Russian Code Spell Checker, CSV, Codex Audio, ChatGPT, SQLTools, PostgreSQL driver for SQLTools, and JetBrains Icon Theme). Atom One Dark remains excluded as requested. The added Marketplace packages are pinned through nix-community/nix-vscode-extensions at a fixed flake revision and filtered against the pinned VS Code 1.150.0 engine compatibility. ReprEng.csv is built from a pinned Open VSX VSIX with a patched PapaParse 5.7.2 dependency.
+The source extension inventory contains 42 entries. The final Nix profile declares 33 extensions: 22 retained baseline extensions, 10 pinned Marketplace extensions (including Java Extension Pack, PDF Viewer, Russian Code Spell Checker, Codex Audio, ChatGPT, SQLTools, its PostgreSQL driver, JetBrains Icon Theme, Markdown Checkboxes and EditorConfig), and the custom ReprEng.csv extension. Atom One Dark remains excluded as requested. The added Marketplace packages are pinned through nix-community/nix-vscode-extensions at a fixed flake revision and filtered against the pinned VS Code 1.150.0 engine compatibility. ReprEng.csv is built from a pinned Open VSX VSIX with a patched PapaParse 5.7.2 dependency.
 
 The following are not installed from the Windows list:
 - Remote WSL and WSL-related commands: not relevant to native Linux.
@@ -236,10 +236,10 @@ The profile now uses a pinned nix-vscode-extensions overlay for the additional M
 
 ### Follow-up: required extensions and keyboard layout
 
-The VS Code profile has been expanded after reviewing the original 42-item export and the user's explicit required list. The final selected set is 35 extensions:
-- Existing development baseline: the original 26 selected extensions.
-- Additional required Marketplace extensions: Java Extension Pack, PDF Viewer (`tomoki1207.pdf`), Russian Code Spell Checker, Codex Audio, OpenAI ChatGPT, SQLTools, SQLTools PostgreSQL driver, and JetBrains Icon Theme.
-- Additional required CSV extension: ReprEng.csv 1.5.2 from Open VSX, built from a pinned VSIX.
+The VS Code profile has been finalized after reviewing the original 42-item export and the user's explicit requirements. The final selected set is 33 extensions:
+- Retained development baseline: 22 extensions.
+- Additional Marketplace extensions: Java Extension Pack, PDF Viewer (`tomoki1207.pdf`), Russian Code Spell Checker, Codex Audio, OpenAI ChatGPT, SQLTools, SQLTools PostgreSQL driver, JetBrains Icon Theme, Markdown Checkboxes (`bierner.markdown-checkbox`) and EditorConfig (`editorconfig.editorconfig`).
+- Additional CSV extension: ReprEng.csv 1.5.2 from Open VSX, built from a pinned VSIX.
 
 The flake pins `nix-community/nix-vscode-extensions` at `14fb3b69a2d05dc4bfe8ba2ef394e9d5170ae62a`; the overlay selects release packages compatible with the exact Nixpkgs VS Code version (1.150.0). OpenAI ChatGPT and Codex Audio are enabled as actual VS Code extensions, not merely installed as CLI tools. `chat.disableAIFeatures` is false so the editor's AI/chat UI is not suppressed. The JetBrains icon theme selects `vscode-jetbrains-icon-theme-2023-dark`. The separate Atom One Dark extension remains excluded; color overrides continue to provide the Atom One Dark palette until Stylix is integrated.
 
@@ -247,7 +247,60 @@ ReprEng.csv does not exist in either generated extension cache at the pinned NVE
 
 Keyboard changes:
 - `Ctrl+D` no longer toggles the integrated terminal; the combination is available to the shell for EOF.
-- `Ctrl+Alt+J` toggles the integrated terminal.
+- `Ctrl+;` toggles the integrated terminal.
 - `Alt+D` toggles the left sidebar both with editor focus and with terminal focus. The command is added to `terminal.integrated.commandsToSkipShell`.
 - Custom bindings for `Ctrl+J`, `Ctrl+Shift+9`, `Ctrl+Shift+=`, `Ctrl+Shift+-`, and `F5` have been removed, including the previous F5 default-binding overrides.
+- `Ctrl+Alt+Shift+G` inserts a backtick and `Ctrl+Alt+Shift+T` inserts a tilde, in both the editor and integrated terminal. The unmodified backtick remains the user's keyboard-layout switch and is not assigned by VS Code.
 - Other previously reviewed keybindings remain unchanged.
+
+
+### Final decision record: VS Code
+
+The final declarative profile contains **33 extensions**. The previous intermediate list of 35 is superseded.
+
+- Retained baseline: 22 extensions.
+- Additional pinned Marketplace packages: `chadalen.vscode-jetbrains-icon-theme`, `mtxr.sqltools`, `mtxr.sqltools-driver-pg`, `openai.codex-audio`, `openai.chatgpt`, `streetsidesoftware.code-spell-checker-russian`, `tomoki1207.pdf`, `vscjava.vscode-java-pack`, `bierner.markdown-checkbox`, `editorconfig.editorconfig`.
+- Custom package: `ReprEng.csv` 1.5.2.
+
+Removed from the earlier draft: Path IntelliSense, Markdown All in One, markdownlint and Error Lens. The associated Error Lens settings were removed from `home/vscode/settings.json`. Nix IDE and Bash IDE were considered but not selected. No extra language linters were added: clangd remains the C/C++ language server and can integrate clang-tidy; Python and Java retain their current language tooling without a second diagnostic stack.
+
+Final custom keyboard decisions:
+- `Ctrl+;` toggles the integrated terminal.
+- `Ctrl+Alt+Shift+G` types a literal backtick.
+- `Ctrl+Alt+Shift+T` types a literal tilde.
+- The standalone backtick key is the user's keyboard-layout switch and must never be remapped.
+- `Alt+D` toggles the left sidebar.
+- `Ctrl+D` is left unbound in VS Code so the terminal shell can receive EOF.
+
+### Crow Translate: migrated preferences
+
+The Nixpkgs revision pinned by this flake supplies Crow Translate **4.0.2**. The Windows registry export is not imported; it is translated into the application's native Qt `QSettings` INI format at `~/.config/crow-translate/crow-translate.conf`.
+
+The repository stores the seed file at `home/crow-translate/crow-translate.conf`. Home Manager copies it only when the user's config file does not yet exist. This is deliberate: Crow Translate writes preferences itself, so a read-only Nix-store symlink would prevent normal UI changes. Existing user settings are preserved on subsequent activations.
+
+Ported settings:
+- Show the tray icon and start minimized when the app is launched. Automatic startup is disabled; the exported settings did not enable Crow Translate autostart.
+- Use the translation popup window; preserve popup size 260×200, opacity 1.0, 3-second notification timeout and no automatic popup timeout. Windows window position/geometry is not portable.
+- Preserve the Yandex engine selection (`MainWindow/CurrentEngine=1`) and Mozhi backend, with the user's `https://mozhi.ducks.party` instance. The instance is listed by the Mozhi project and was independently reported working on 2026-11-09, but it is a third-party server: its operator can observe request metadata and text, and downstream translation services may process submitted text. Do not translate confidential material through a public instance.
+- Keep source/target autodetection enabled, auto-translation disabled, source transcription, translation options and examples enabled; transliteration and source simplification disabled.
+- Keep OCR line-break conversion, 1,000 ms capture delay, light selection mask, no magnifier, no confirm-on-release and never remember the last capture region.
+- OCR language IDs from the Windows export were numeric and do not match the ISO language-code format in the current release. The Linux profile explicitly selects English and Russian instead.
+- The package is built with Piper TTS support; Piper is selected. Voice models are not included in the package configuration and must be downloaded/selected once in Crow Translate settings before speech can work. The custom Mozhi server is not relied upon for speech.
+- Replace the Windows Segoe UI font with the system Qt font and use the system locale. Do not carry over Windows window geometry, registry binary values or proxy settings.
+
+Tesseract OCR data:
+- Add Tesseract 5 with only `eng`, `rus` and `osd` traineddata to the user profile.
+- Export `TESSDATA_PREFIX` to the packaged data directory and configure Crow to recognize `eng+rus`.
+- These models make the OCR language data available without fetching models at runtime. Tesseract needs both its engine and traineddata to perform OCR.
+
+Global shortcuts and Wayland:
+- Disable Crow's own global shortcut registration (`GlobalShortcutsEnabled=false`). Wayland does not provide the X11-style global hotkey registration Crow uses.
+- Intended Sway bindings retain the Windows combinations: Ctrl+Alt+E translate selection; Ctrl+Alt+S speak selection; Ctrl+Alt+F speak translation; Ctrl+Alt+G stop speech; Ctrl+Alt+C show the main window; Ctrl+Alt+I recognize a screen region; Ctrl+Alt+O translate a screen region.
+- The exported collision on Ctrl+Alt+G is resolved in favor of **stop speech**; play/pause is left unbound.
+- Sway should invoke the D-Bus methods on `org.kde.CrowTranslate`, object `/org/kde/CrowTranslate/MainWindow`, interface `org.kde.CrowTranslate.MainWindow`. These bindings are documented for the future Sway module; the existing repository still has the older i3 prototype, so they are not added to that prototype.
+- Known compatibility limitation: upstream Crow Translate 4.1.0 (released 2026-08-18) includes a fix for translating selected text on Wayland, but the pinned Nixpkgs package remains 4.0.2. Therefore selected-text D-Bus actions must be tested on the actual Sway session and may require a package update. Screen-area OCR/translation also needs physical Wayland testing; the packaged build includes KWayland support, but its screenshot integration is KWin-oriented and cannot be assumed to work on wlroots/Sway.
+- The app's tray icon depends on the Waybar system-tray module, which is part of the planned desktop configuration.
+
+Files:
+- `home/crow-translate/crow-translate.conf` — migrated user preferences.
+- `home/internet.nix` — first-run settings seeding, Tesseract OCR models and environment.
