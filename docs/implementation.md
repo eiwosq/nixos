@@ -1,3 +1,16 @@
+## System-wide theme switching — design accepted 2026-12-27
+
+- Atom One Dark remains the initial and only selected palette.
+- Each future theme will be declared once as a named Nix theme profile containing a Base16-compatible Stylix scheme and any extra semantic roles needed by application-specific adapters.
+- Flake outputs will be generated from a common workstation constructor, one output per registered theme. They must share the same hardware, system modules, Home Manager modules and package set; only the theme profile differs.
+- The future `theme` command will provide `list`, `current` and named switching. It will activate the corresponding NixOS generation, report the selected theme, reload Sway and safely restart reloadable session services. It must not terminate graphical applications or discard unsaved work.
+- The theme ID is recorded in the active system configuration. Wallpaper selection remains separate and cannot silently override the explicit Base16 scheme.
+- The switcher is intentionally deferred until a physical `workstation` output and at least one additional validated theme exist. There is no purpose in exposing a switch command with only one selectable profile.
+
+Stylix supports an explicit Base16 scheme and exposes normalized colors to custom targets. Supported applications receive the same palette through Stylix; unsupported applications use small adapters against the same theme data. Some applications require a restart to display changed colors, so an instantaneous refresh of every open application is not promised.
+
+This is a design decision, not implementation status. See [themes.md](themes.md).
+
 ## Host split — 2026-12-27
 
 Implemented:
