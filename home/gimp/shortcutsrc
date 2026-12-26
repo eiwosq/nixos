@@ -1,0 +1,10 @@
+# GIMP shortcutsrc
+# Curated portable shortcuts migrated from the Windows profile.
+# GIMP owns this file after the first launch.
+
+(file-version 1)
+
+(action "view-zoom-2-1" "2")
+(action "view-zoom-1-16" "<Shift>KP_5")
+(action "view-zoom-1-4" "<Shift>KP_3")
+(action "view-zoom-1-8" "<Shift>KP_4")
