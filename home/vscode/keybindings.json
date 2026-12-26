@@ -164,14 +164,6 @@
     "command": "-workbench.action.browser.toggleFavorite"
   },
   {
-    "key": "ctrl+d",
-    "command": "workbench.action.terminal.toggleTerminal"
-  },
-  {
-    "key": "alt+d",
-    "command": "workbench.action.toggleSidebarVisibility"
-  },
-  {
     "key": "ctrl+b",
     "command": "-workbench.action.toggleSidebarVisibility"
   },
@@ -200,63 +192,9 @@
     "when": "terminalFocus"
   },
   {
-    "key": "f5",
-    "command": "-workbench.action.debug.continue",
-    "when": "debugState == 'stopped'"
-  },
-  {
-    "key": "f5",
-    "command": "-workbench.action.debug.start",
-    "when": "debuggersAvailable && debugState == 'inactive'"
-  },
-  {
-    "key": "f5",
-    "command": "-debug.openView",
-    "when": "!debuggersAvailable"
-  },
-  {
-    "key": "ctrl+j",
-    "command": "-workbench.action.togglePanel"
-  },
-  {
-    "key": "ctrl+j",
-    "command": "java.debug.runJavaFile"
-  },
-  {
-    "key": "ctrl+shift+=",
-    "command": "-workbench.action.zoomIn"
-  },
-  {
-    "key": "ctrl+shift+=",
-    "command": "-workbench.action.browser.zoomIn",
-    "when": "browserFocused && browserHasUrl && !browserHasError && activeEditor == 'workbench.editor.browser'"
-  },
-  {
-    "key": "ctrl+shift+=",
-    "command": "cmake.launchTarget",
-    "when": "cmake:enableFullFeatureSet && !cmake:hideDebugCommand && !inDebugMode"
-  },
-  {
     "key": "ctrl+shift+f5",
     "command": "-cmake.launchTarget",
     "when": "cmake:enableFullFeatureSet && !cmake:hideDebugCommand && !inDebugMode"
-  },
-  {
-    "key": "ctrl+shift+-",
-    "command": "cmake.selectLaunchTarget"
-  },
-  {
-    "key": "ctrl+shift+-",
-    "command": "-workbench.action.browser.zoomOut",
-    "when": "browserFocused && browserHasUrl && !browserHasError && activeEditor == 'workbench.editor.browser'"
-  },
-  {
-    "key": "ctrl+shift+-",
-    "command": "-workbench.action.zoomOut"
-  },
-  {
-    "key": "ctrl+shift+9",
-    "command": "C_Cpp.BuildAndRunFile"
   },
   {
     "key": "ctrl+'",
@@ -335,11 +273,6 @@
     "command": "-workbench.action.openEditorAtIndex1"
   },
   {
-    "key": "f5",
-    "command": "workbench.action.reloadWindow",
-    "when": "isDevelopment"
-  },
-  {
     "key": "ctrl+r",
     "command": "-workbench.action.reloadWindow",
     "when": "isDevelopment"
@@ -352,5 +285,19 @@
     "key": "ctrl+m",
     "command": "workbench.action.toggleAuxiliaryBar",
     "when": "view.outline.visible"
+  },
+  {
+    "key": "ctrl+alt+j",
+    "command": "workbench.action.terminal.toggleTerminal"
+  },
+  {
+    "key": "alt+d",
+    "command": "workbench.action.toggleSidebarVisibility",
+    "when": "!terminalFocus"
+  },
+  {
+    "key": "alt+d",
+    "command": "workbench.action.toggleSidebarVisibility",
+    "when": "terminalFocus"
   }
 ]
