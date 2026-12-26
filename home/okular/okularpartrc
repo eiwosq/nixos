@@ -1,0 +1,16 @@
+# Curated portable preferences migrated from SumatraPDF.
+# Okular owns this file after the first launch.
+
+[General]
+ShellOpenFileInTabs=true
+
+[Zoom]
+# 0=100%, 1=fit width, 2=fit page, 3=auto fit.
+ZoomMode=2
+
+[Document]
+ChangeColors=true
+RenderMode=Inverted
+
+[Core General]
+ContinueFromLastViewedPage=true
