@@ -49,9 +49,9 @@ in
   ];
   # GIMP owns its settings after first launch. Seed only the reviewed,
   # portable Windows preferences and leave the files writable by the application.
-  # The config directory follows the installed GIMP major/minor version.
+  # GIMP 3.x uses the stable 3.0 user-config schema directory.
   home.activation.gimpConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    gimp_config_dir="${config.xdg.configHome}/GIMP/${lib.versions.majorMinor pkgs.gimp.version}"
+    gimp_config_dir="${config.xdg.configHome}/GIMP/3.0"
 
     if [ ! -e "$gimp_config_dir/shortcutsrc" ]; then
       $DRY_RUN_CMD install -D -m 600 ${./gimp/shortcutsrc} "$gimp_config_dir/shortcutsrc"
