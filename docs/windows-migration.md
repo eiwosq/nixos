@@ -22,7 +22,7 @@ Source: user-supplied inventory of the Windows backup (manifest dated 2026-12-10
 | clangd | Windows and WSL config | Prefer WSL settings; preserve strict missing/unused include diagnostics | Diagnostics in C++ project are checked |
 | VS Code | settings.json, keybindings.json, tasks/snippets, exported list of 42 extensions | Translate paths and terminal profiles; map extensions to supported versions; preserve Atom One Dark, Fira Code, autosave and formatting where compatible | Equivalent editing/build/debug workflow, no Windows-only commands or paths |
 | C/C++ project templates | cpp directory, MSYS2/WSL build/run/debug configs | Prefer native Nix devShell and WSL-equivalent tools; port tasks and launch settings | Compile, debug, test in a representative project |
-| IntelliJ IDEA | non-secret keymaps, schemes, code style, editor/debug/JDK/terminal settings | Selectively import portable XML; adapt SDK and terminal paths | Java project builds and debugs; expected shortcuts and formatting |
+| IntelliJ IDEA | Legacy Windows source inventory | Excluded: VS Code is the only installed graphical code editor, including for Java. Do not migrate IDEA settings or install another IDE. | No IDEA package or profile in the target system |
 | Docker | non-secret CLI/Engine settings, BuildKit and 20 GB GC preference | Translate to rootless Linux Engine where possible; review supported GC settings; document incompatibilities | Build, run, Compose and existing user-approved rootless setup work |
 | Codex | non-secret preferences only, if available | Integrate adjacent launcher and user settings; authenticate separately | Launch beside active editing window |
 
@@ -32,9 +32,9 @@ The initial source review has now been performed; see the source audit below. Re
 
 | Item | Status / work | Acceptance |
 | --- | --- | --- |
-| GlazeWM → i3 | Core layout/bindings implemented; inspect original window assignments, floating/exclusion rules, startup and multi-monitor behavior | Test rules with actual applications and two displays; approved workspace order, gap sizes and Alt+F4 remain |
+| GlazeWM → Sway | Existing i3 file is a legacy reference, not the target. Port only approved mappings and behavior to Sway; preserve workspace order, zero gaps, Alt+F4 and the intentionally unbound Alt+F3. Inspect floating/transient rules and monitor behavior. | Test rules with actual applications and two displays; verify both keyboard layouts |
 | Windhawk → Sway/Waybar/Yazi | Review monitor-local Alt+Tab, classic context menus/file sizes/navigation, F1 blocker, folder picker, menu cleanup; preserve compact panel, volume wheel, media, time tools, tray refinements | Equivalent useful workflows without forcing Windows UI or stealing approved Alt+F1/F2/F3 |
-| Polybar | Continue existing refinements: dynamic separators, priority tray, per-monitor brightness, permission indicators, KDE Connect events, fixed widths, popup behavior | Stable alignment; widget actions on actual target; no false device/permission claims |
+| Polybar → Waybar | Reimplement the approved module layout and interactions for Wayland. Existing Polybar scripts are behavior references only; do not carry XRandR/xdotool/stalonetray dependencies into the target. | Stable one-panel placement on main output; widget actions and tray overflow work on actual target |
 | PowerToys | Review Always On Top, Color Picker, File Explorer helpers, File Locksmith, Find My Mouse, Image Resizer, Measure Tool, PowerDisplay, PowerRename; Vicinae replaces Run | Select Linux equivalents only for features user still needs; test hotkeys and avoid collisions |
 | Twinkle Tray | Hardware + software brightness and monitor mapping | Independent display sliders, wheel affects panel display; preserve approved 5% step |
 | Windows Terminal / prior WezTerm settings → Kitty | Use the old configs only as references for portable appearance and interaction preferences; recreate them in Kitty's native configuration, not Lua | Verify clipboard, tabs, panes, search, scrollback, keyboard behavior and Yazi DnD in both directions |
@@ -57,7 +57,7 @@ The initial source review has now been performed; see the source audit below. Re
 | OBS | Recreate 16:10 (1920×1200, x264/MKV) and actual 16:9 profile (1920×1080, AMD/Hybrid MP4; supersedes the earlier inventory dimensions); 30 FPS, 6000 kbps video, 160 kbps audio, 48 kHz; adapt capture sources and AMD encoder to actual Linux hardware |
 | GIMP | Review portable shortcuts, layouts, tools, brushes, filters and presets; import compatible settings |
 | Shotcut | Selected replacement for DaVinci; Windows settings absent from report, review needed workflow manually |
-| HandBrake | Fast 1080p30, H.264, RF 22, MP4; confirm matching preset |
+| HandBrake | Explicitly excluded from the approved package set. The old Windows preset is retained only as historical source inventory; do not install or migrate it. | No HandBrake package/profile in the target |
 | Parabolic / yt-dlp | Source app.db unreadable in report; review desired options rather than overwrite database blindly |
 | MusicBee → MPD/rmpc | Preserve intended playback order, ReplayGain and disabled crossfade; evaluate equivalent EQ only if needed; inspect non-secret playlists/settings; approved Polybar popup stays compact |
 | VLC → mpv | Translate relevant dark UI, playback/subtitle preferences and shortcuts; no Syncplay unless user revisits exclusion |
@@ -67,7 +67,7 @@ The initial source review has now been performed; see the source audit below. Re
 | Syncthing | Three source folders: Mine (send-only), Shared and Obsidian (send/receive); watch changes and periodic one-hour rescan; map Linux paths carefully before enabling; do not sync whole disk or overwrite/delete existing data; new identity/pairing manually |
 | qBittorrent | Translate download paths, categories, network ports, RSS and watched folders; BT_backup absent, do not claim active sessions can be restored |
 | VeraCrypt | Disable history and password caching; validate logout dismount; existing encrypted containers handled separately |
-| 7-Zip / Xarchiver | Review compression level, header-encryption preference, extraction and file manager UX; verify actual archive behavior |
+| 7-Zip / Yazi | Use Yazi's native 7-Zip extraction integration and ouch for archive preview/compression. Xarchiver is excluded; no standalone archive GUI. | Preview, extract and compress representative formats inside the approved Yazi workflow |
 | Steam | Not currently required; review client and save migration only if user requests it; games and off-backup saves need separate handling |
 
 ## Previously approved exclusions / decisions
@@ -78,7 +78,7 @@ Keep DBeaver, Happ, Google Drive/rclone, FreeFileSync, DaVinci Resolve, Lossless
 
 1. First request: sanitized WSL dotfiles and sourced scripts, Oh My Posh themes, .gitconfig, clangd config, VS Code settings/keybindings/tasks/snippets/extensions list, cpp templates, selected PowerShell profile functions needed in Linux. No passwords, auth headers, tokens, private keys or histories.
 2. Next: GlazeWM and non-secret PowerToys/Windhawk configuration / source (no executable binaries), Hotkeys/TimeTools settings if actually available, relevant Windows Terminal/WezTerm source preferences for migration to Kitty.
-3. Then: IDEA, Firefox, OBS, GIMP, HandBrake, MusicBee, VLC, Crow Translate, Syncthing, qBittorrent, VeraCrypt and archive settings selectively exported without credentials or personal content.
+3. Then: Firefox, OBS, GIMP, MusicBee, VLC, Crow Translate, Syncthing, qBittorrent and VeraCrypt settings selectively exported without credentials or personal content. IDEA and HandBrake are excluded; archive settings are reviewed only for the Yazi/ouch workflow.
 
 A separate private, sanitized source repository or batch archives provided by the user are preferable to mixing original backups into the declarative NixOS configuration. Inspect the inventory first and keep a record of every setting migrated, replaced, skipped, or needing clarification.
 
