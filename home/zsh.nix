@@ -29,6 +29,12 @@
       bindkey '^[OA' history-beginning-search-backward
       bindkey '^[OB' history-beginning-search-forward
 
+      # Start in the user's data directory when a terminal inherits HOME.
+      # Keep the inherited directory when launching a terminal from a project or another path.
+      if [[ "$PWD" == "$HOME" && -d "/data/$USER" ]]; then
+        cd -- "/data/$USER"
+      fi
+
       # Linux-native provisional helpers. The original WSL functions are pending.
       opn() {
         if (( $# != 1 )); then
@@ -42,11 +48,11 @@
           print -u2 'Usage: reveal PATH'
           return 2
         fi
-        local target="''${1:a}"
+        local target="${1:a}"
         if [[ -d "$target" ]]; then
           thunar "$target" >/dev/null 2>&1 &!
         else
-          thunar "''${target:h}" >/dev/null 2>&1 &!
+          thunar "${target:h}" >/dev/null 2>&1 &!
         fi
       }
       cc() {
