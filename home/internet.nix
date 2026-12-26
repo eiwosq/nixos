@@ -10,7 +10,6 @@ in
   home.packages = with pkgs; [
     google-chrome
     telegram-desktop
-    amnezia-vpn
     crow-translate
     tesseractData
   ];
@@ -56,8 +55,8 @@ in
     fi
   '';
 
-  # Keep browser profiles, VPN credentials, vaults and translation settings
-  # mutable and outside the repository. Do not start VPN automatically.
+  # Keep browser profiles, vaults and translation settings mutable and
+  # outside the repository.
   # Bitwarden is installed manually as an extension in Chrome and Firefox.
   # Crow Translate's own global shortcuts are disabled; Sway will invoke its
   # D-Bus methods once the Wayland/Sway module is added.
