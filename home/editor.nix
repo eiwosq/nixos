@@ -9,8 +9,9 @@
     enable = true;
     profiles.default = {
       # Versions are inherited from the pinned Nixpkgs revision.
-      # Stylix owns the shared Atom One Dark palette; no separate VS Code
-      # theme extension is installed.
+      # Temporary fallback: Default Dark Modern plus explicit One Dark color
+      # overrides. Wire this into Stylix when the desktop theme module is added;
+      # do not add a separate VS Code theme extension.
       extensions = with pkgs.vscode-extensions; [
         alefragnani.project-manager
         christian-kohler.path-intellisense
