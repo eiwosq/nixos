@@ -208,15 +208,15 @@ The first Linux application config pass is now in Git. It deliberately ports beh
 
 ### Curated extensions
 
-The original extension inventory contains 42 entries. The Nix profile now declares 26 extensions supported by the pinned Nixpkgs tree: Project Manager, Path Intellisense, Markdownlint, GitHub Pull Requests, draw.io, clangd, Git Graph, Python/debug/environment support, CMake, C/C++ debug adapter, indent-rainbow, Java support, XML, YAML, Code Spell Checker, TOML, Error Lens, Maven, Gradle, Java debug/dependency/test, Markdown PDF and Markdown All in One.
+The source extension inventory contains 42 entries. The selected Nix profile now declares 35 extensions: the 26 originally selected development extensions plus the nine explicitly required additions (Java Extension Pack, PDF Viewer, Russian Code Spell Checker, CSV, Codex Audio, ChatGPT, SQLTools, PostgreSQL driver for SQLTools, and JetBrains Icon Theme). Atom One Dark remains excluded as requested. The added Marketplace packages are pinned through nix-community/nix-vscode-extensions at a fixed flake revision and filtered against the pinned VS Code 1.150.0 engine compatibility. ReprEng.csv is built from a pinned Open VSX VSIX with a patched PapaParse 5.7.2 dependency.
 
 The following are not installed from the Windows list:
 - Remote WSL and WSL-related commands: not relevant to native Linux.
 - Pylance: excluded because it uses the Pyright language-server route, while Pyright was explicitly excluded.
 - ChatGPT VS Code extensions: Codex CLI is the approved separate interface.
-- Atom One Dark and JetBrains icon theme extensions: not available in the pinned Nixpkgs extension set. The current VS Code settings use Default Dark Modern with explicit One Dark palette overrides as a temporary fallback; Stylix is not yet wired into the flake. Default file icons remain.
+- Atom One Dark remains intentionally excluded. The shared Atom One Dark palette is applied as explicit color overrides until Stylix is wired into the flake. JetBrains Icon Theme is now included from the pinned Marketplace extension set.
 - SQLTools, Containers, MagicPython and CSV plugin: omitted from the minimal base set; add only when a real project/workflow requires them.
-- Russian CSpell dictionary extension: not packaged in the pinned Nixpkgs extension set. The `en,ru` language setting is preserved, but Russian dictionary functionality remains incomplete until a reproducible package is added.
+- Russian Code Spell Checker is now included from the pinned Marketplace extension set; its dictionary version is fixed alongside the other extensions.
 
 ### Not ported literally
 
@@ -231,4 +231,23 @@ Files changed:
 - `home/vscode/settings.json` — portable settings, Linux terminal, 30-second autosave, shared palette and language settings.
 - `home/vscode/tasks.json` — Linux C/C++/Maven tasks.
 
-The files are committed. CI run 52006988001 passed Nix parsing, evaluation of the audit derivation and build-plan dry run, validating the new VS Code module, its 26 pinned extension attributes and the tasks-file path. The optional full audit build was skipped. The overall workflow remains red because three pre-existing Polybar music-module Python tests fail: the implementation emits dimmed markup where tests expect plain text/empty output. These failures are unrelated to the VS Code changes. Actual VS Code runtime behavior remains untested.
+The profile now uses a pinned nix-vscode-extensions overlay for the additional Marketplace packages and a custom, hash-pinned ReprEng.csv derivation. CI evaluation and actual VS Code runtime behavior are being checked for this expanded profile. The optional full audit build remains a separate check. Existing Polybar Python test failures are unrelated to VS Code.
+
+
+### Follow-up: required extensions and keyboard layout
+
+The VS Code profile has been expanded after reviewing the original 42-item export and the user's explicit required list. The final selected set is 35 extensions:
+- Existing development baseline: the original 26 selected extensions.
+- Additional required Marketplace extensions: Java Extension Pack, PDF Viewer (`tomoki1207.pdf`), Russian Code Spell Checker, Codex Audio, OpenAI ChatGPT, SQLTools, SQLTools PostgreSQL driver, and JetBrains Icon Theme.
+- Additional required CSV extension: ReprEng.csv 1.5.2 from Open VSX, built from a pinned VSIX.
+
+The flake pins `nix-community/nix-vscode-extensions` at `14fb3b69a2d05dc4bfe8ba2ef394e9d5170ae62a`; the overlay selects release packages compatible with the exact Nixpkgs VS Code version (1.150.0). OpenAI ChatGPT and Codex Audio are enabled as actual VS Code extensions, not merely installed as CLI tools. `chat.disableAIFeatures` is false so the editor's AI/chat UI is not suppressed. The JetBrains icon theme selects `vscode-jetbrains-icon-theme-2023-dark`. The separate Atom One Dark extension remains excluded; color overrides continue to provide the Atom One Dark palette until Stylix is integrated.
+
+ReprEng.csv does not exist in either generated extension cache at the pinned NVE revision, so it is built separately. Its VSIX and PapaParse archive are hash-pinned. The extension's bundled PapaParse dependency is replaced during the derivation with 5.7.2 to include the fix for CVE-2026-127056; the derivation asserts the installed package version after replacement.
+
+Keyboard changes:
+- `Ctrl+D` no longer toggles the integrated terminal; the combination is available to the shell for EOF.
+- `Ctrl+Alt+J` toggles the integrated terminal.
+- `Alt+D` toggles the left sidebar both with editor focus and with terminal focus. The command is added to `terminal.integrated.commandsToSkipShell`.
+- Custom bindings for `Ctrl+J`, `Ctrl+Shift+9`, `Ctrl+Shift+=`, `Ctrl+Shift+-`, and `F5` have been removed, including the previous F5 default-binding overrides.
+- Other previously reviewed keybindings remain unchanged.
