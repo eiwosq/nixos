@@ -1,5 +1,7 @@
 # Windows → NixOS migration checklist
 
+Application-specific exports and their migration decisions are tracked separately in [application-migration.md](application-migration.md). Use that audit before implementing each app; this checklist alone does not contain all settings.
+
 Source: user-supplied inventory of the Windows backup (manifest dated 2026-12-10, supplied 2026-12-19). It describes settings and backup coverage, not the actual contents of each configuration file. This is a migration backlog, not a claim that any settings have already been ported.
 
 ## Migration policy
