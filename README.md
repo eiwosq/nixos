@@ -8,6 +8,7 @@ Approved target: NixOS 26.11 stable, x86-64, Wayland/Sway, Waybar, Kitty, Yazi a
 - [Implementation status](docs/implementation.md)
 - [Project instructions](AGENTS.md)
 - [Windows migration backlog](docs/windows-migration.md)
+- [Application settings migration audit](docs/application-migration.md)
 - [Technical audit](docs/audit.md)
 
 ## Status
