@@ -12,6 +12,17 @@
 - Defer any Yazi-specific keyboard pass-through or foreground-process detection until its actual keymap is configured. Avoid per-window variables and Kitty remote-control scripts unless real testing demonstrates they are necessary.
 - These are design decisions, not implementation status. Kitty configuration and physical Wayland runtime tests remain pending.
 
+## Approved Yazi workflow and zero-gap tiling — 2026-12-26
+
+- Sway gap policy is now explicitly zero inner and zero outer gaps across all workspaces. This supersedes the earlier 1 px inner / 0–1 px outer proposal. Keep the 1 px window border. Verify the rendered tiled windows cover the full workspace and no edge strips remain.
+- Yazi remains the sole file manager and the native three-column layout stays the default. No Thunar, Dolphin, Double Commander, dual-pane plugin/fork, or split-tabs mode.
+- Add Yamb persistent bookmarks with fuzzy lookup and bookmark management. Its documented default bookmark file is `~/.config/yazi/bookmark`, shared by both Yazi processes.
+- Add `what-size.yazi` for explicit on-demand calculation of the current selection or working directory, rather than continuous recursive directory-size scanning.
+- Configure previews for images, video thumbnails, PDF, code, Markdown, audio metadata/artwork and archives. Use `ouch.yazi` for archive content previews and archive operations. Add the optional Wayland image gallery via `gridview.yazi` and Swayimg. Add the Yazi pane-toggle plugin only if compatible with the pinned release.
+- Side-by-side file operations use two independent Yazi processes in separate Kitty OS windows, tiled by Sway. Both processes use the shared Yamb bookmark file. Kitty/Yazi cross-window DnD must be tested; do not assume it is proven by the protocol/version check alone.
+- Explicitly exclude directory-history/session-restoration plugins and smart-paste. Keep Yazi's built-in copy/cut/paste.
+- These are approved design requirements; plugins, keymaps and runtime behavior have not yet been implemented or tested.
+
 ## Approved architecture update — 2026-12-26 (decision recorded; migration not implemented)
 
 The target desktop architecture has changed from the original Xorg/i3/Polybar VM prototype to a physical Wayland workstation:

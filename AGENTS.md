@@ -1,6 +1,7 @@
 # Project instructions
 
 - Treat docs/requirements.md as the approved design, not proof of implementation. Preserve user choices and ask before materially changing them.
+- When discussing requirements, avoid asking the user to decide low-impact implementation details. Choose ordinary, well-supported defaults; ask only about choices that materially affect architecture, functionality, safety, or daily workflow.
 - Implement incrementally, with small coherent commits. Keep common NixOS settings in modules/, per-host boot and hardware settings in hosts/, user settings in home/, and scripts in scripts/.
 - Use stable NixOS and matching Home Manager; share nixpkgs via follows. Commit flake.lock after generating it. Do not use unpinned third-party sources or invent package names/options. Verify them against the selected revision.
 - Keep one central Atom One Dark palette. Prefer native options and small scripts over unnecessary custom layers. Use keyboard-first, terminal-first design with Kitty and Yazi; Yazi is the sole file manager. Do not add a second file manager without approval.
