@@ -47,6 +47,21 @@ in
     rmpc mpd-mpris parabolic yt-dlp handbrake ffmpeg flameshot maim
     shotcut gimp nsxiv capture
   ];
+  # GIMP owns its settings after first launch. Seed only the reviewed,
+  # portable Windows preferences and leave the files writable by the application.
+  # The config directory follows the installed GIMP major/minor version.
+  home.activation.gimpConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    gimp_config_dir="${config.xdg.configHome}/GIMP/${lib.versions.majorMinor pkgs.gimp.version}"
+
+    if [ ! -e "$gimp_config_dir/shortcutsrc" ]; then
+      $DRY_RUN_CMD install -D -m 600 ${./gimp/shortcutsrc} "$gimp_config_dir/shortcutsrc"
+    fi
+
+    if [ ! -e "$gimp_config_dir/gimprc" ]; then
+      $DRY_RUN_CMD install -D -m 600 ${./gimp/gimprc} "$gimp_config_dir/gimprc"
+    fi
+  '';
+
   programs.obs-studio.enable = true;
 
   # OBS owns and updates its working profile files. Seed the migrated config
