@@ -116,3 +116,11 @@ The Windows backup repository contains user-specific configuration that must be 
 - Python source compilation passed.
 - The Python unit-test job remains failing in three existing panel tests: the two no-player/stopped music cases and the paused-player formatting case. The same three tests failed with the same assertions in the immediately preceding pre-migration run 52017338383, so these failures predate the application preference migration.
 - No physical Wayland session, GUI, monitor, audio, camera, or recording runtime tests were performed.
+
+
+## Zsh helper migration — 2026-12-27
+
+The WSL backup functions and file-object clipboard commands have been ported to the Linux configuration. Pending runtime checks on the target Wayland session:
+- Validate `cf` / `pf` round trips with Kitty, Yazi and GUI file managers using `text/uri-list`, including directories, Unicode/space-containing paths and existing-name conflicts.
+- Verify `backup_size` and `backup` against representative `.backupignore` rules, empty directories, symlinks, archive integrity and password-protected 7z archives.
+- CI parse/evaluation is not a substitute for these runtime checks.
