@@ -1,11 +1,11 @@
-## Approved terminal and shell decisions — 2026-12-26
+## Approved terminal, shell and file-manager decisions — 2026-12-26
 
-- WezTerm remains the selected terminal. Its cross-platform nature is not a requirement; the deciding factors are its tabs, panes, searchable scrollback and Lua customization. Under Sway, use the Wayland backend. Ghostty is not selected.
-- Keep the 4 px padding on all four internal edges, hide the scrollbar without disabling scrollback, and use a nonblinking vertical rectangular bar cursor (SteadyBar).
-- Keep Ctrl+N/W/F for WezTerm tab/search actions even though these intercept the corresponding default ZLE bindings. Ctrl+C/V and tab cycling retain their approved semantics; pass through keys to foreground TUIs where required.
-- Adapt the WSL Zsh and Oh My Posh configuration for native Linux. WSL/Windows interop is not carried over. Preserve the useful shell features, helpers and five prompt variants as specified in requirements.md.
-- Extend git key into a user-managed registry of SSH identity profiles with add/list/use/status/remove operations. Private key contents remain in the user's SSH directory; only paths and Git author metadata are registered in mutable user configuration.
-- The previous VM-specific software-rendering fallback is not the default for the physical Wayland workstation; use it only if hardware rendering proves problematic.
+- Kitty replaces the earlier WezTerm selection as the target terminal. It is selected because its native Drag and Drop protocol enables Yazi's built-in bidirectional file drag-and-drop. Use Kitty's native Wayland backend under Sway; Ghostty is not selected.
+- The pinned Nixpkgs 26.11 revision currently provides Kitty 0.51.1 and Yazi 26.9.1. Yazi documents minimum versions of Kitty 0.47.1 and Yazi 26.8.15 for native DnD. Recheck versions after lock updates.
+- Preserve the required WezTerm-era interaction goals where Kitty supports them: tabs, panes, search, 100000-line scrollback, the agreed Ctrl+N/W/Tab/C/V/F/=/-/0 behavior, 4 px padding, no visible scrollbar, opaque One Dark theme, FiraCode Nerd Font Mono, ligatures off, and a nonblinking beam cursor. Reimplement in Kitty's native config; WezTerm Lua is not portable.
+- Yazi is the only target file manager. Do not add Thunar, Dolphin or Double Commander as fallback managers. Do not add ripdrag for the target unless a specific compatibility gap is found. Use Kitty + Yazi native DnD in both directions; test native Wayland and XWayland targets separately.
+- Keep Zsh and Oh My Posh as previously approved. Port the WSL setup to native Linux; no Windows interop. Preserve shell features, helper functions, prompt variants and Git SSH identity profiles as specified in requirements.md.
+- The current pinned package versions satisfy the documented DnD minimums, but this is a source-level version check, not proof of successful evaluation, build or runtime drag-and-drop.
 
 These are approved design decisions. They have not yet been implemented or runtime-tested.
 ## Approved architecture update — 2026-12-26 (decision recorded; migration not implemented)
@@ -32,21 +32,21 @@ Migration checklist:
 5. Replace X11-only utilities and migrate clipboard, screen lock, screenshots, annotation and recording.
 6. Implement persistent per-application window behavior through Vicinae.
 7. Configure display profiles after collecting monitor model/EDID data; test hotplug, mixed DPI, fractional scaling and XWayland.
-8. Test GTK, Qt, VS Code, WezTerm, Vicinae and notification/authentication dialogs against the shared palette.
+8. Test GTK, Qt, VS Code, Kitty, Vicinae and notification/authentication dialogs against the shared palette.
 9. Perform a real build and hardware tests before activation.
 
 # Implementation status
 
 ## Legacy X11 desktop foundation — prototype superseded by the approved Wayland design
 
-Implemented: Xorg/i3 session, Ly, US/RU layouts, keyd right-Alt remap, baseline i3 bindings and window rules, palette, dark GTK fallback, fonts and cursor, Dunst, Vicinae startup/shortcuts, PolicyKit agent, i3lock, screenshot-to-clipboard command and initial WezTerm configuration.
+Implemented in the legacy VM prototype: Xorg/i3 session, Ly, US/RU layouts, keyd right-Alt remap, baseline i3 bindings and window rules, palette, dark GTK fallback, fonts and cursor, Dunst, Vicinae startup/shortcuts, PolicyKit agent, i3lock, screenshot-to-clipboard command and initial WezTerm configuration. These are not the approved physical Wayland target.
 
 Pending:
 - Full shared GTK/Qt and Vicinae/Ly themes and app assignments.
 - Super+Alt+C outside Yazi and additional ShareX-style capture bindings.
 - Alt+U/P currently resize width; verify vertical and floating resizing before finalising.
 - Physical X11 grave key (49) switches layout; Super+grave toggles fullscreen. Verify keyboard mapping and both languages; bare grave is reserved for layout switching.
-- The old VM prototype forced WezTerm to X11 and software rendering. For the physical Sway workstation, enable native Wayland; use software rendering only as a fallback. Keep the approved Ctrl+N/W/F WezTerm shortcuts, intentionally overriding those ZLE defaults; retain Yazi pass-through where needed.
+- The legacy VM prototype still uses WezTerm under X11/software rendering. It is not the physical target. Replace it with Kitty on native Wayland; preserve the agreed terminal shortcuts and ensure Kitty passes the required input to Yazi.
 - Existing Zsh and Oh My Posh config files have not been supplied.
 - Hardware/boot modules and flake.lock must be generated on the target. No Nix evaluation, build or GUI tests performed yet. Inspect the exact locked Nixpkgs/Home Manager revision before claiming compatibility.
 
@@ -70,13 +70,16 @@ References:
 
 Added Home Manager Zsh with completion, autosuggestions, syntax highlighting, shared history, prefix-based arrow search, fzf/zoxide, eza/bat/delta and provisional two-line Oh My Posh prompt. Basic Git aliases and provisional Linux-native opn/reveal/cc helpers; cf/pf, backup/backup_size, git key and exact alias/prompt migration deferred until original files are supplied. No credentials or invented Git identities.
 
-Added Yazi (primary) with hidden files, size linemode, previews dependencies, shared palette, Zsh wrapper y, Windows-like file operation keys and Thunar (fallback) with GVfs/tumbler/udisks2. Super+E opens Yazi. WezTerm passes Ctrl+C/V/N/W/F to a foreground local Yazi process; Super+Alt+C forwards Alt+C to copy path in Yazi. In other processes normal WezTerm bindings remain. Clipboard file transfer between Yazi and graphical apps is not implemented (internal yank/paste is not system clipboard). Yazi uses the default opener until Fresh/mpv and document-viewer associations are implemented. Git status plugin, exact file extension/icon display and full theme, Thunar preferences, select-file reveal and cross-app path copy remain pending. fd, ripgrep, Poppler, FFmpeg, ImageMagick, 7-Zip and jq installed as preview/search dependencies; confirm 7-Zip package name at locked revision and consolidate with media/storage modules. No actual Nix evaluation or interactive key tests performed.
+Legacy VM prototype status: it currently contains Yazi plus Thunar as a fallback and uses WezTerm-specific foreground-process handling; clipboard file transfer between Yazi and graphical apps was not implemented in that prototype. This is historical implementation state, not the approved target. Target decision: keep Yazi as the sole file manager and use Kitty's native DnD protocol for both Yazi-to-GUI dragging and GUI-to-Yazi dropping. Remove the Thunar fallback and adapt foreground key handling to Kitty. Use VS Code for text files, mpv for media and the document-viewer workflow for supported office/PDF files. The reveal helper must target Yazi. Validate drag-and-drop with native Wayland and XWayland applications separately. Existing Yazi configuration still needs review for exact icons, previews, clipboard, trash, Git status, associations and shortcuts. fd, ripgrep, Poppler, FFmpeg, ImageMagick, 7-Zip and jq remain preview/search dependencies. No physical-target Nix evaluation, build or interactive key tests performed.
 
 References:
 - https://yazi-rs.github.io/docs/configuration/keymap/
 - https://yazi-rs.github.io/docs/configuration/yazi/
 - https://nix-community.github.io/home-manager/options/home-manager/programs/zsh.html
 - https://nix-community.github.io/home-manager/options/home-manager/programs/yazi.html
+- https://sw.kovidgoyal.net/kitty/dnd-protocol/
+- https://yazi-rs.github.io/docs/next/dnd/
+- https://yazi-rs.github.io/docs/configuration/keymap/
 - https://wezterm.org/config/lua/pane/get_foreground_process_name.html
 - https://wiki.nixos.org/wiki/Thunar
 
@@ -86,7 +89,7 @@ Added a preliminary editor configuration, managed partial Atom One Dark theme, a
 
 Added GCC/GDB/Clang/clangd/CMake/Ninja/Make/GoogleTest, JDK 25, Maven/Gradle/JDTLS, Python/uv, Node.js 26, Docker Compose/Lazydocker, Posting, nixfmt/nixd. Rootless Docker selected for safer access, with DOCKER_HOST set; privileged containers, some network operations and low ports may need different setup. Test Docker and Compose after login. Project-specific libraries (including GTest) should be explicitly supplied in a Nix devShell; installing a library in the user profile does not guarantee automatic header/library lookup.
 
-Repaired malformed WezTerm configuration from the prior commit and added Fresh foreground handling alongside Yazi. Ctrl+N/W/C/V/F are passed to either TUI; Ctrl+Shift+N/W operate WezTerm tabs in those apps. Yazi text editor opener now runs Fresh. Verify process names, default keybindings, clipboard and editor opening with real apps. No Nix evaluation, build or actual GUI tests yet; validate package names on locked 26.11 revision.
+Legacy prototype note: its WezTerm configuration and Fresh foreground handling are not the target. The approved target uses Kitty, keeps Ctrl+N/W/C/V/F semantics where compatible, routes Yazi text files to VS Code, and excludes Fresh. Verify Kitty process detection, TUI pass-through, system clipboard and editor opening on the physical Wayland target.
 
 References:
 - https://getfresh.dev/docs/features/lsp
@@ -114,7 +117,7 @@ Added Obsidian, Okular, LibreOffice, Qalculate GUI and CLI. document-viewer open
 
 ## Storage and synchronization
 
-Added user Syncthing service (no tray), VeraCrypt, p7zip, qBittorrent and Xarchiver as graphical archive frontend. Thunar archive plugin and Yazi archive opener configured; verify plugin discovery, package names and desktop IDs. Syncthing devices and folders are configured manually via local GUI at http://127.0.0.1:8384; no credentials, device IDs, or folders invented. No global firewall ports opened; direct LAN sync may need trusted-interface rules. qBittorrent and VeraCrypt are manual launch only. VeraCrypt privilege/mount integration needs target testing; no blanket sudo permissions. No separate backup service. Syncthing progress Polybar module and other additional indicators pending. No Nix evaluation or runtime tests performed.
+Added user Syncthing service (no tray), VeraCrypt, p7zip, qBittorrent and Xarchiver as graphical archive frontend. The legacy prototype includes a Thunar archive plugin and Yazi archive opener. The target uses Yazi only; verify Yazi archive opener/plugin discovery, package names and desktop IDs. Syncthing devices and folders are configured manually via local GUI at http://127.0.0.1:8384; no credentials, device IDs, or folders invented. No global firewall ports opened; direct LAN sync may need trusted-interface rules. qBittorrent and VeraCrypt are manual launch only. VeraCrypt privilege/mount integration needs target testing; no blanket sudo permissions. No separate backup service. Syncthing progress Polybar module and other additional indicators pending. No Nix evaluation or runtime tests performed.
 
 ## Additional Polybar indicators
 

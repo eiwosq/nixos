@@ -2,7 +2,7 @@
 
 The earlier static audit focused on Xorg/i3/Polybar and a Hyper-V VM. The approved target is now a physical Wayland workstation using Sway, Waybar and Stylix. The old X11 implementation is a prototype/reference only. Future validation must include the actual graphics hardware and one/two monitor configurations, including mixed resolutions and pixel densities. Do not treat a VM test as proof of physical display behavior.
 
-The following remain unverified until implemented and tested: Sway session and app rules, Waybar interactions/tray, Wayland clipboard and capture tools, swaylock/swayidle, per-monitor scale/hotplug, Stylix GTK/Qt coverage, generated Simp1e One Dark cursor and Vicinae persistent window-rule command.
+The following remain unverified until implemented and tested: Sway session and app rules, Waybar interactions/tray, Kitty + Yazi native bidirectional drag-and-drop, Wayland clipboard and capture tools, swaylock/swayidle, per-monitor scale/hotplug, Stylix GTK/Qt coverage, generated Simp1e One Dark cursor and Vicinae persistent window-rule command.
 
 # Technical audit — initial static review
 
@@ -13,17 +13,17 @@ No Nix evaluation or VM test has been performed. The audit target is evaluation-
 - IDEA package spelling fallback added; exact pinned package availability must be checked.
 - Verify Nixpkgs/Home Manager release refs and generate lock file.
 - Evaluate all package names and Home Manager options, including Fresh, Vicinae, Syncthing, KDE Connect, Ly, X11 utilities, and VS Code extensions.
-- Check Python syntax, i3 configuration, WezTerm Lua, Yazi schema and MIME associations.
+- Check Python syntax, legacy i3 configuration, Kitty configuration, Yazi schema, Kitty DnD protocol operation and MIME associations.
 - Verify audio menu device selection and slider behavior, DDC mapping, XRandR dimming, recording segment recovery and timestamp continuity.
 - Remaining requirements: selective tray, dynamic separators, combined hardware/software brightness, KDE Connect incoming clipboard/file events, camera blocking, input level meter, popup placement, Codex adjacent launcher.
 - Do not expose camera or clipboard data or install broad privileged helpers.
 - Run a full build and boot test on the intended physical host before activation. A VM may be used for smoke tests, but physical device functions and mixed-DPI monitor behavior require real-hardware tests.
 
 ## Second static pass
-Audio menu now uses a scale, falls back to pavucontrol if the current default cannot be identified, and validates numeric input before switching devices. XRandR parsing accepts negative display offsets. Network speed display caps at 9999.9 MB/s to preserve width. Stopped music hides its widget; rmpc remains independently launchable. Delta integration added using Home Manager options, pending evaluation. WezTerm, Yazi and MPD configurations inspected but not runtime validated.
+Audio menu now uses a scale, falls back to pavucontrol if the current default cannot be identified, and validates numeric input before switching devices. XRandR parsing accepts negative display offsets. Network speed display caps at 9999.9 MB/s to preserve width. Stopped music hides its widget; rmpc remains independently launchable. Delta integration added using Home Manager options, pending evaluation. Legacy WezTerm, Yazi and MPD configurations inspected but not runtime validated; Kitty/Yazi bidirectional DnD is not yet runtime validated.
 
 ## Keyboard and launcher review
-Alt+F4 closes the focused window; Alt+Q is free. Explicit i3 bindings reviewed for duplicate combinations; generated workspace keys use Alt+1/2/3/F1/F2/F3/4/5/6 and Shift variants. Yad dialogs explicitly float. WezTerm Super+Alt+C forwards path copy to Yazi and copies selected terminal text elsewhere. Physical grave key, Cyrillic layout, process-name detection and keyd remap require runtime tests. No global bare Shift+E/X interception. Codex adjacent launcher still pending.
+Alt+F4 closes the focused window; Alt+Q is free. Explicit i3 bindings reviewed for duplicate combinations; generated workspace keys use Alt+1/2/3/F1/F2/F3/4/5/6 and Shift variants. Yad dialogs explicitly float. The legacy WezTerm prototype uses Super+Alt+C to forward path copy to Yazi and copies selected terminal text elsewhere. Physical grave key, Cyrillic layout, process-name detection and keyd remap require runtime tests. No global bare Shift+E/X interception. Codex adjacent launcher still pending.
 
 ## Automated checks
 GitHub Actions workflow runs Python compilation, Nix parsing and evaluation of the audit configuration. It does not activate or build the VM. Local execution unavailable without Nix; inspect actual workflow results before claiming success. The generated CI lock is not committed automatically.
