@@ -287,10 +287,6 @@
     "when": "view.outline.visible"
   },
   {
-    "key": "ctrl+alt+j",
-    "command": "workbench.action.terminal.toggleTerminal"
-  },
-  {
     "key": "alt+d",
     "command": "workbench.action.toggleSidebarVisibility",
     "when": "!terminalFocus"
@@ -299,5 +295,9 @@
     "key": "alt+d",
     "command": "workbench.action.toggleSidebarVisibility",
     "when": "terminalFocus"
+  },
+  {
+    "key": "ctrl+`",
+    "command": "workbench.action.terminal.toggleTerminal"
   }
 ]
