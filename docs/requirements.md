@@ -102,7 +102,7 @@ User approved compact popup only: full title and artist, previous/next, play/pau
 Window close shortcut: Alt+F4 replaces Alt+Q; Alt+Q is unbound by the compositor.
 
 ## Editor correction
-VS Code is the sole general-purpose code editor; Fresh removed. IntelliJ IDEA remains for Java. Yazi opens text in VS Code; Codex CLI remains adjacent. Preserve approved timer/stopwatch wheel controls instead of Windhawk Shift-click.
+VS Code is the only installed editor for every language, including Java. IntelliJ IDEA and Fresh are not part of the target. Yazi opens text in VS Code; Codex CLI runs in an adjacent Kitty/Sway window. Preserve approved timer/stopwatch wheel controls instead of Windhawk Shift-click.
 
 ## Zsh prompt themes
 
