@@ -35,7 +35,7 @@ Never migrate cookies, browser sessions, account credentials, API keys, access t
 
 | Source | Relevant findings | Target migration |
 | --- | --- | --- |
-| Firefox `SafePrefs.js` | Standard content blocking, compact density, bookmarks toolbar visible, download button kept visible, and new-tab top-site/widgets disabled. | Reapply these interface preferences in a clean Linux profile. Do not copy the full Windows Firefox profiles, extension state, container IDs, cookies, handlers or session database. Recreate containers manually only if they are still needed. Install Bitwarden and other browser extensions deliberately. |
+| Firefox `SafePrefs.js` | Standard content blocking, compact density, bookmarks toolbar visible, download button kept visible, and new-tab top-site/widgets disabled. The export also contains Windows toolbar placement/extension identifiers, six container identities, and `browser.tabs.inTitlebar=1`. | Manage a clean Firefox profile through Home Manager and port only the six portable preferences. Exclude Windows toolbar customization/extension identifiers, profile state and container IDs. The titlebar preference is platform-dependent and is not copied. Install Bitwarden and other browser extensions deliberately. |
 | Crow Translate `Registry/CrowTranslate.reg` | The exported settings include a visible tray icon, start-minimized behavior, UI locale, global selection/speech/OCR shortcuts, translation and OCR behavior, source/target auto-detection, a selected translation engine and a custom Mozhi instance. | Recreate the settings in Crow Translate's native Qt settings format; do not import the Windows registry file. Preserve the tray/startup behavior, useful shortcuts, OCR options and translation preferences where supported. Validate shortcut conflicts with Sway and the availability of the custom service. The font in the backup is Segoe UI; use the system font and Stylix palette on NixOS instead. |
 | Telegram Desktop, Chrome, AmneziaVPN | No portable per-application settings directory was found in `Apps/`. | Install the approved packages and configure accounts, browser profiles, VPN connections and extensions manually. Keep credentials and mutable profiles outside Git. |
 | KDE Connect / Phone Link | Phone Link data is not a transferable KDE Connect profile. | Install KDE Connect and pair the Android device manually. Recreate trust and device integration on the target network; do not import Windows pairing state. |
@@ -171,7 +171,17 @@ The UI export mainly contains window geometry, toolbar arrangement, playlist vis
 
 #### Firefox
 
-The general preferences worth preserving are: standard content blocking, compact toolbar density, visible bookmarks toolbar, persistent download button, and hidden new-tab Top Sites/widgets. The toolbar placement list contains identifiers for extension UUIDs from the Windows profile; do not copy it. Six Firefox container identities exist, but the profile's identities and handler records are mutable profile state and are not auto-imported into the Nix configuration.
+The reviewed `SafePrefs.js` contains six portable UI preferences, now managed by Home Manager in the declarative `default` profile:
+- `browser.contentblocking.category = "standard"` — standard content blocking.
+- `browser.download.autohideButton = false` — keep the Downloads button visible.
+- `browser.newtabpage.activity-stream.feeds.topsites = false` — hide Top Sites.
+- `browser.newtabpage.activity-stream.widgets.enabled = false` — disable new-tab widgets.
+- `browser.toolbars.bookmarks.visibility = "always"` — always show the bookmarks toolbar.
+- `browser.uidensity = 1` — compact density.
+
+The titlebar preference `browser.tabs.inTitlebar=1` is not copied because it describes Windows browser-frame integration and must be evaluated against the Linux/Wayland titlebar behavior. The exported `browser.uiCustomization.state` contains extension-specific UUIDs and a Windows profile's toolbar placement, so it is excluded entirely. Six Firefox container identities were present, but their IDs, names and site associations are profile state; they are not imported. Recreate containers manually only if they are still useful.
+
+Home Manager owns the Firefox profile registration and writes its preferences to the generated `user.js`. The profile uses the new XDG location implied by `home.stateVersion = "26.11"`; the older Windows profile is never copied. This does not install any browser extensions or migrate cookies, bookmarks, passwords, browsing history, handlers or sessions. Bitwarden remains a manually installed browser extension.
 
 #### qBittorrent
 
@@ -304,3 +314,22 @@ Global shortcuts and Wayland:
 Files:
 - `home/crow-translate/crow-translate.conf` — migrated user preferences.
 - `home/internet.nix` — first-run settings seeding, Tesseract OCR models and environment.
+
+
+### Firefox: migrated profile preferences
+
+Firefox is now managed by Home Manager instead of being added directly to `home.packages`. The declarative profile is `programs.firefox.profiles.default` (ID 0, default profile). Only the six reviewed portable preferences are written to its generated `user.js`:
+- Standard content blocking.
+- Compact UI density.
+- Bookmarks toolbar always visible.
+- Downloads button remains visible.
+- Top Sites hidden on the new-tab page.
+- New-tab widgets disabled.
+
+The Windows toolbar customization, extension UUIDs, titlebar preference, browser containers and mutable profile data are not copied. The browser's profile is generated cleanly on Linux. Home Manager 26.11 uses the XDG Firefox data directory under `$XDG_CONFIG_HOME/mozilla/firefox` for this `home.stateVersion`; no Windows profile path or state is involved.
+
+Implementation:
+- `home/internet.nix` — `programs.firefox.enable` and the declarative `default` profile with the six preferences.
+- `firefox` removed from the explicit `home.packages` list; Home Manager now installs its managed package.
+
+The existing `BROWSER` and HTML/HTTP MIME defaults still point to Google Chrome. Firefox is installed as a secondary browser; this migration does not change the default browser.
