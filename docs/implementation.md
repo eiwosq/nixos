@@ -1,3 +1,15 @@
+## Host split — 2026-12-27
+
+Implemented:
+- Shared system modules are collected in `modules/common.nix`.
+- The future workstation system profile is `modules/workstation.nix`; both audit and physical host configurations will import it.
+- The evaluation-only host uses `hosts/audit/configuration.nix` and a separate invalid placeholder hardware module.
+- The target Home Manager profile is `home/workstation.nix`, separate from the archived X11 profile in `home/home.nix`.
+- The old i3/X11 and Thunar modules are explicitly named as legacy and are no longer imported by the audit output.
+- No physical host or VM boot configuration was fabricated. The former broken VM Flake output was removed because the referenced boot and hardware files are not present in the repository.
+
+The new Wayland desktop entry points are placeholders only. Stage 2 implements the actual Sway session and graphical foundation. CI validation of the new audit target is pending; no full build or GUI/runtime verification is claimed.
+
 ## Status clarification — 2026-12-26
 
 This file records approved design decisions and implementation notes from the earlier prototype. Wording such as "Added" describes existing prototype files or package declarations; it does **not** mean that the newly approved Sway/Waybar/Kitty/Yazi target has been implemented. The currently imported Home Manager modules still include i3, Polybar and WezTerm, and the current audit flake output still evaluates the legacy desktop. Treat `docs/requirements.md` as the source of truth for the approved target and `docs/audit.md` as the current migration/blocker checklist.
