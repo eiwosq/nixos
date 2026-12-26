@@ -10,6 +10,7 @@ in
   home.packages = with pkgs; [
     google-chrome
     telegram-desktop
+    amnezia-vpn
     crow-translate
     tesseractData
   ];
