@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ lib, pkgs, config, ... }:
 let
   viewer = pkgs.writeShellApplication {
     name = "document-viewer";
@@ -15,6 +15,27 @@ let
   ];
 in {
   home.packages = with pkgs; [ obsidian kdePackages.okular libreoffice qalculate-gtk libqalculate viewer ];
+
+  # Okular can continue managing its own preferences after first launch.
+  # Seed only the reviewed SumatraPDF equivalents; do not symlink a read-only
+  # Nix-store file over an application-owned configuration file.
+  home.activation.okularConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    target="${config.xdg.configHome}/okularpartrc"
+    if [ ! -e "$target" ]; then
+      $DRY_RUN_CMD install -D -m 600 ${./okular/okularpartrc} "$target"
+    fi
+  '';
+
+  # Obsidian's global preferences live under its XDG config directory.
+  # Vault-specific appearance/plugins belong inside the actual vault and are
+  # intentionally not seeded until its Linux location is established.
+  home.activation.obsidianPreferences = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    target="${config.xdg.configHome}/obsidian/Preferences"
+    if [ ! -e "$target" ]; then
+      $DRY_RUN_CMD install -D -m 600 ${./obsidian/Preferences} "$target"
+    fi
+  '';
+
   xdg.desktopEntries.document-viewer = {
     name = "Document Viewer";
     exec = "document-viewer %F";
