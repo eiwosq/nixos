@@ -91,14 +91,14 @@ The target design in `docs/requirements.md` is not what the current Nix modules 
 ### Approved implementation sequence
 
 1. **Separate the host from the old prototype.** Extract reusable system settings from the legacy VM profile, define shared target modules, and add an evaluation-only target that imports the same new Sway/Wayland modules as the future physical workstation. Add `hosts/workstation` only when the real machine's generated hardware and boot settings are available. Keep the old VM profile clearly isolated.
-2. **Establish the graphical foundation.** Add Stylix and the central Base16-compatible Atom One Dark scheme; configure fonts/cursor, Wayland, Sway, Ly, policy agent, lock/display power behavior, output-independent keybindings and basic autostart. Make the audit output evaluate this target.
-3. **Build the desktop workflow.** Implement Kitty, Yazi, Waybar and Vicinae, followed by the Wayland screenshot/recording helpers and remaining desktop services. Treat tray overflow, layer-shell overlays, brightness and monitor hotplug as explicit test targets.
+2. **Establish the graphical foundation.** Add Stylix and the central Base16-compatible Atom One Dark scheme; configure fonts/cursor, Wayland, Sway, Ly, policy agent, lock/display power behavior, output-independent keybindings and basic autostart. Put the active palette behind the named theme-profile interface described in `docs/themes.md`, while keeping One Dark as the only initial profile. Make the audit output evaluate this target.
+3. **Build the desktop workflow.** Implement Kitty, Yazi, Waybar and Vicinae, followed by the Wayland screenshot/recording helpers and remaining desktop services. Add the `theme` switch command only when a real workstation output and at least one additional validated theme profile exist. Treat per-application reload behavior, tray overflow, layer-shell overlays, brightness and monitor hotplug as explicit test targets.
 4. **Migrate application groups.** Reconcile development, browsers/communications, multimedia, documents and storage modules with the approved list. Keep mutable profiles and secrets outside Git; do not add excluded programs back as convenience dependencies.
 5. **Validate in layers.** Run formatting, Nix parsing, Python tests, audit derivation evaluation and a dry-run; then attempt a full audit build. Finally test the physical host, GPU/audio, monitor hotplug/mixed DPI, capture, camera/microphone, Docker rootless mode and all interactive workflows. A VM smoke test cannot replace physical display testing.
 
 ### Decisions that do not need more user input
 
-Use the approved choices already in `docs/requirements.md`: Sway instead of i3, Waybar instead of Polybar, Kitty instead of WezTerm, Yazi as the sole file manager, zero inner/outer gaps, unbound Alt+F3, Stylix Atom One Dark, FFmpeg retained, HandBrake/Xarchiver/Thunar excluded, and rootless Docker. Pick routine package/module organization and helper implementation details according to the simplest maintained NixOS/Wayland solution.
+Use the approved choices already in `docs/requirements.md`: Sway instead of i3, Waybar instead of Polybar, Kitty instead of WezTerm, Yazi as the sole file manager, zero inner/outer gaps, unbound Alt+F3, Atom One Dark as the initial Stylix theme with a named-profile switching architecture, FFmpeg retained, HandBrake/Xarchiver/Thunar excluded, and rootless Docker. Pick routine package/module organization and helper implementation details according to the simplest maintained NixOS/Wayland solution.
 
 ### Hardware-dependent items to defer until the physical workstation is available
 
@@ -139,3 +139,16 @@ Stage 1 is implemented in the repository:
 - The target Wayland system and Home Manager entry-point modules are deliberately placeholders. Implementing Sway, Ly, Stylix, fonts/cursor, locking and session services belongs to stage 2.
 
 Validation status: the repository's GitHub Actions workflow is triggered by the final host-split commit. Nix parsing, audit evaluation and build-plan inspection must pass before stage 1 can be considered CI-validated. A full build and all GUI/runtime tests remain out of scope for this stage.
+
+
+## System-wide theme switching decision — 2026-12-27
+
+Atom One Dark remains the only active and implemented palette. The approved future mechanism is documented in [themes.md](themes.md):
+
+- Define each theme once as a declarative profile (Base16 scheme plus semantic application roles).
+- Generate theme-specific Flake configuration outputs from the same workstation modules. Switching selects a NixOS generation; it does not rewrite application files or require impure Nix evaluation.
+- The planned `theme` command will list profiles, report the active profile and switch to a named profile. It will be implemented after the physical workstation output and a second validated palette exist.
+- Sway/Waybar and other applications receive targeted reload handling. Applications that cannot safely reload remain open and adopt the new colors on next launch; unsaved work must never be discarded automatically.
+- Wallpaper choice is independent. An explicit Stylix Base16 scheme prevents wallpaper-derived palette generation from unexpectedly changing application colors.
+
+This is an architectural decision, not an implemented switcher. No alternative palette or new theme package has been added.
