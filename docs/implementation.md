@@ -32,7 +32,7 @@ The target desktop architecture has changed from the original Xorg/i3/Polybar VM
 - Ly, Vicinae, Dunst and the LXQt PolicyKit agent remain selected, subject to Wayland runtime checks.
 - Replace X11-specific clipboard, screenshot, recording, background and screen-lock tools with Wayland-compatible equivalents.
 - Support one or two monitors, hotplug and per-output scale/position. Exact scale values are deferred until the physical displays are identified.
-- Add a Vicinae command for per-application Always tile / Always float / Reset to default rules. Store mutable rules outside the Nix store. This is approved design, not implemented.
+- Approved Vicinae window-rule workflow: command acts on the focused window and offers Always tile / Always float / Reset to default. Resolve identity by Wayland `app_id`, falling back to XWayland `class` and optional `instance`; never use title. Persist rules in `$XDG_STATE_HOME/sway/window-rules.json`. A lightweight user service subscribes to Sway IPC window events and applies rules to future windows. The selected current window changes immediately; other already-open windows are not rearranged. Per-app rules affect normal top-level windows only; dialogs, utilities and PiP remain floating. Alt+T stays temporary and does not edit persistent rules. This is approved design, not implemented.
 - Keep the F3 workspace. Unbind Alt+F3 only; preserve Alt+Shift+F3 for moving a window to that workspace. Do not assign a replacement for Alt+F3.
 - Adopt Stylix with a custom Base16-compatible Atom One Dark palette. Remove the independent Adwaita-dark override and theme GTK/Qt where supported.
 - Keep Papirus Dark. Replace Bibata with a reproducibly generated Simp1e cursor theme using the One Dark palette.
