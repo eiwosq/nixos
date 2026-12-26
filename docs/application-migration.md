@@ -45,7 +45,7 @@ Never migrate cookies, browser sessions, account credentials, API keys, access t
 
 | Source | Relevant findings | Target migration |
 | --- | --- | --- |
-| MusicBee `MusicBee3Settings.ini` | `PlayerShuffleEnabled=true`; `PlayerRepeatMode=1` means repeat all; ReplayGain is enabled with `PlayerReplayGainType=2` (album); crossfade and equalizer are disabled. The file also contains Windows plugins and machine-specific library/device paths. | Port to MPD/rmpc: set `replaygain "album"`; initialize random on, repeat on, single off and crossfade 0 once. MPD's state file then retains the mutable playback options. Leave EQ unconfigured. Do not migrate plugins, database, Windows paths or removable-device definitions. |
+| MusicBee `MusicBee3Settings.ini` | Shuffle random by track is enabled; repeat-all is enabled; album ReplayGain is enabled; crossfade/EQ/DSP are disabled. Startup is configured to do nothing and not resume the previous position. Stream normalization is enabled; a 500 ms fade-in is configured. Global shortcuts are Ctrl+Alt+Left/Down/Right. | MPD now gets random/repeat-all, album ReplayGain, crossfade off, startup paused and current track reset to its beginning. The exact global hotkeys are documented for the future Sway module; they are not yet active because that module does not exist. MPD's stream normalization is not enabled because its implementation is global and restricted to 16-bit PCM, unlike MusicBee's stream-only setting. There is no direct MPD equivalent for the fade-in. Recreate MusicBee-local UI shortcuts in rmpc only where useful. Do not migrate plugins, device volume, database, Windows paths or removable-device definitions. |
 | OBS Studio `basic/profiles` and `basic/scenes` | Two profiles are present (16:10 and 16:9). The saved output preferences include MKV / hybrid MP4, 6000 kbps video, 160 kbps audio, x264 / AMD encoder selection and a veryfast preset. Scene collections contain display/window capture, microphone/camera/audio-output sources, text elements, and named nested scenes for screen, application, webcam and away states. | Preserve the useful profile names, quality intent and scene structure, but recreate sources on Linux. Replace Windows monitor IDs, WASAPI, DirectShow, GDI+ and window selectors with verified Wayland/PipeWire/V4L2 equivalents. Choose the encoder only after identifying the actual GPU. The advanced OBS workflow remains separate from the quick `slurp + wf-recorder` region recorder. |
 | ShareX `HotkeysConfig.json` and `ApplicationConfig.json` | The backup includes screen, window and region capture actions, region recording, and uploader destination settings. | Retain only the approved local screenshot/annotation/recording workflows and their new Sway shortcuts. Do not import uploader destinations, cloud credentials or automatic upload actions. The approved Wayland recorder uses `slurp`, `wf-recorder` and FFmpeg; OBS remains independent. |
 | Twinkle Tray `settings.json` and `known-displays.json` | Three Windows display records are present. Source preferences include startup brightness restore, a 10% hotkey step and 2% scroll adjustment. | Preserve the intent of per-monitor brightness control, but use the already approved NixOS interaction and 5% adjustment step. Do not copy Windows monitor IDs, EDID paths or brightness levels. Discover actual outputs and DDC support on the physical workstation before mapping controls. |
@@ -88,7 +88,7 @@ The source backup also includes DBeaver, DaVinci Resolve, FreeFileSync, IntelliJ
 The current Nix files are still largely the earlier X11 prototype. In particular:
 - `home/editor.nix` contains only three packaged extensions and the current Linux VS Code settings are a partial port; the source extension list, tasks and keybindings still need curation.
 - `home/internet.nix` installs Crow Translate, but the exported Crow preferences and Qt/One Dark integration have not been configured.
-- `home/media.nix` now recreates MusicBee playback behavior in MPD, but OBS profiles/scenes are still pending; the module still includes the now-excluded HandBrake package and X11 screenshot tooling.
+- `home/media.nix` recreates the reviewed MusicBee playback modes and startup behavior in MPD. MusicBee's global shortcuts still await the Sway module; local MusicBee UI shortcuts and the rmpc theme/layout have not been recreated. OBS profiles/scenes remain pending; the module still includes the now-excluded HandBrake package and X11 screenshot tooling.
 - `home/documents.nix` installs Obsidian and Okular, but does not yet map the observed Obsidian and SumatraPDF preferences.
 - `home/storage.nix` enables Syncthing but does not encode the three reviewed folder policies; it still references Xarchiver.
 - `modules/development.nix` enables rootless Docker but does not yet encode the reviewed 20 GB build-cache retention preference.
@@ -343,20 +343,54 @@ AmneziaVPN remains in the installed package set. The user does not need its sett
 
 #### MusicBee playback preferences
 
-The source `Apps/MusicBee/MusicBee3Settings.ini` was parsed as XML. Its numeric playback values were checked against the MusicBee IPC enum definitions:
-- `PlayerShuffleEnabled=true` — shuffle enabled.
-- `PlayerRepeatMode=1` — `MBRM_All`, repeat the whole queue.
-- `PlayerReplayGainActive=true` and `PlayerReplayGainType=2` — ReplayGain enabled in album mode (`MBRGM_Album`).
-- `PlayerCrossfadeEnabled=false` — crossfade disabled.
-- `PlayerEqualiserEnabled=false` — equalizer disabled.
+The source `Apps/MusicBee/MusicBee3Settings.ini` was parsed in full as XML. The following playback-related values were checked separately from Windows UI state and the saved current-track state.
 
-Mapping:
-- MPD uses `replaygain "album"` for album ReplayGain.
-- A one-shot Home Manager user service sets `random on`, `repeat on`, `single off` and `crossfade 0` at the first MPD startup. A marker in MPD's data directory prevents the migration from overwriting later playback choices.
-- Home Manager already configures MPD's native state file at `$XDG_DATA_HOME/mpd/state`; MPD restores playback options such as random/repeat from this file. The user's later changes therefore remain authoritative.
-- No equalizer/DSP configuration is added. Crossfade remains zero.
+**Playback behavior**
 
-Do not migrate MusicBee's plugins, GUI skin/layout, Windows library/database/cache paths, playback history, or removable-device synchronization records.
+- `PlayerShuffleEnabled=true`, `PlayerShuffleMode=1`, `PlayerShuffleBy=0`, `PlayerShuffleSameArtistBias=0`, `PlayerShuffleInAlbum=false`: random track shuffle is on, with no artist bias and no album grouping.
+- `PlayerRepeatMode=1`: `MBRM_All`, repeat the entire queue.
+- `PlayerReplayGainActive=true`, `PlayerReplayGainType=2`: `MBRGM_Album`, use album ReplayGain.
+- `PlayerCrossfadeEnabled=false`: crossfade is off. The stored 5,000 ms duration and exclude-albums option are inactive while crossfade is disabled.
+- `PlayerEqualiserEnabled=false`; manual EQ bands are all zero and DSP state is empty: no EQ or DSP effect is active.
+- `PlayerTempo=0`, `PlayerRate=0`, `PlayerPitch=0`, `PlayerStereoBalance=0`: normal speed/pitch and centered balance.
+- `PlayerResampleRate=0`, `PlayerUpmixChannelCount=0`, `PlayerTrimSilence=false`, `PlayerAddSilence=0`: no forced resample rate, upmix, silence trimming or added silence.
+- `AutoDjEnabled=false`: Auto-DJ is off. MPD random mode only shuffles the current queue; it does not automatically refill the queue.
+
+**Implemented in MPD**
+
+- `replaygain "album"` enables album ReplayGain.
+- A one-time marker initializes `random on`, `repeat on`, `single off` and `crossfade 0`. Later user changes are retained in MPD's state file.
+- `restore_paused "yes"` prevents MPD from automatically resuming playback after daemon startup.
+- On every MPD start, a small helper moves the restored current track to position zero, while retaining the saved queue. This adapts MusicBee's `PlayerStartupResumePrevious=false` and `PlayerStartupResumePosition=false` ("do nothing on startup") together with `FormNowPlayingClearList=false` (do not clear the Now Playing list on restart).
+- The default PipeWire output replaces the Windows DirectSound/WASAPI/device selection. The old Windows output device ID, 32-bit DirectSound and WASAPI event settings are not portable.
+
+**Not migrated / no direct equivalent**
+
+- `PlayerNormaliseStreamVolume=true`: MusicBee's preference is specifically for streams. MPD has `volume_normalization`, but it applies simple normalization globally and supports 16-bit PCM only. Enabling it would affect local files too and would not preserve the source scope, so it is left disabled. Album ReplayGain remains enabled for tagged music.
+- `PlayerFadeInPeriod=500`: MusicBee stores a 500 ms fade-in. MPD has no direct matching per-track fade-in option. Crossfade remains off; this fade-in is not reproduced.
+- `PlayerVolume=0.0872727...`: the saved Windows output volume is device/profile state and is not copied to a different PipeWire mixer.
+- `PlayerSoundEnhancerLevel=2`: a level value is present, but no active DSP state is serialized; do not infer that an effect was enabled.
+- `PlayerBufferMs=0` and `PlayerLoadEntireFile=false`: player buffering/streaming internals are left to MPD's own defaults.
+
+**Hotkeys and input actions**
+
+The numeric key field uses the Windows Forms `Keys` layout: the upper bits encode modifiers and the lower bits encode the key. The three entries marked `IsGlobal=true` are **Ctrl+Alt+Left** (previous track), **Ctrl+Alt+Down** (Play/Pause), and **Ctrl+Alt+Right** (next track). These are not `XF86Audio*` hardware media keys; the earlier suggestion to map them as such was incorrect.
+
+- These three global shortcuts are recorded for the future Sway configuration. They are not active yet because the Sway module has not been created.
+- Local MusicBee shortcuts include `Space` for Play/Pause, `F1`/ `F2` for previous/next, `Enter` for Play Now, `Ctrl+Enter` for Play Last, `Ctrl+Shift+Enter` for Play Next, `Ctrl+Alt+Up` for volume up and `Ctrl+Alt+V` for mute.
+- Mouse X1/X2 are assigned to previous/next track. These application-local actions are not yet recreated in rmpc.
+- Other bindings operate MusicBee-specific functions (ratings, library rescan, editing, tabs, file properties and Windows Jump List); they do not map one-to-one to MPD.
+- The rmpc interface currently uses its default keymap. No custom MusicBee-inspired rmpc keymap has been installed yet.
+
+**UI and runtime state**
+
+- MusicBee's dark slim skin, borderless window, tray icon, tray click actions and disabled track popups do not have a direct equivalent in the MPD daemon. The future Waybar/MPRIS integration is the target for system-level media status and controls; it is not yet implemented/verified.
+- The current song, Windows file URL, playlist origin, last playback position, player cache, MusicBee plugins and saved device synchronization records are mutable or machine-specific state and are not copied.
+- MusicBee's Theater Mode and Windows Media Control plugins are not migrated as binaries. The MPD MPRIS bridge is already configured separately.
+
+Files:
+- `home/media.nix` — MPD playback modes, album ReplayGain, startup pause/position handling and the one-time settings marker.
+- `home/i3.nix` is not edited for these keys; the target bindings belong in the future Sway module.
 
 
 #### KDE Connect integration
