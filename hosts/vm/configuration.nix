@@ -1,12 +1,11 @@
+# Archived Xorg/i3 VM prototype. This is intentionally not used by the
+# audit or future physical-workstation Flake output.
 { ... }:
 {
   imports = [
-    ../../modules/system.nix
-    ../../modules/networking.nix
-    ../../modules/services.nix
-    ../../modules/desktop.nix
-    ../../modules/files.nix
-    ../../modules/development.nix
+    ../../modules/common.nix
+    ../../modules/desktop-x11.nix
+    ../../modules/files-legacy.nix
   ];
 
   networking.hostName = "nixos";
