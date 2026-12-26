@@ -1,6 +1,6 @@
 { pkgs, lib, ... }:
 {
-  home.packages = with pkgs; [ eza bat delta xdg-utils oh-my-posh python3 ];
+  home.packages = with pkgs; [ eza bat delta xdg-utils oh-my-posh python3 _7zz wl-clipboard ];
 
   programs.zsh = {
     enable = true;
@@ -34,6 +34,14 @@
       if [[ "$PWD" == "$HOME" && -d "/data/$USER" ]]; then
         cd -- "/data/$USER"
       fi
+
+      # Backup helpers and their scanner are versioned with this configuration.
+      export BACKUP_SCAN_SCRIPT="${../scripts/backup/scan.py}"
+      source ${./zsh/backup.zsh}
+
+      # File-object clipboard integration for Wayland (text/uri-list MIME type).
+      export FILE_CLIPBOARD_SCRIPT="${../scripts/clipboard/files.py}"
+      source ${./zsh/file-clipboard.zsh}
 
       # Linux-native provisional helpers. The original WSL functions are pending.
       opn() {
