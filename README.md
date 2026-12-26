@@ -12,24 +12,17 @@ Approved target: NixOS 26.11 stable, x86-64, Wayland/Sway, Waybar, Kitty, Yazi a
 
 ## Status
 
-The repository currently contains an earlier Xorg/i3/Polybar prototype. The approved Wayland/Sway/Waybar + Stylix design is recorded but not implemented yet. GitHub Actions run 50459936055 passed pinned-input resolution, Nix parsing, audit derivation evaluation, Python compilation and a dry-run build plan; this was not a full build or GUI test. Physical monitor profiles, the custom Simp1e One Dark cursor, persistent Vicinae window rules and the Wayland migration remain pending. Do not activate the prototype as the physical workstation configuration.
+The repository currently contains an earlier Xorg/i3/Polybar/WezTerm prototype. The approved Wayland/Sway/Waybar/Kitty + Stylix design is documented but not implemented. The last recorded CI run (50459936055) passed Python tests, pinned-input resolution, Nix parsing, evaluation of the audit derivation and a build-plan dry run; it did not perform a full build or GUI test. Important: the current `audit` output still imports the legacy i3/X11 modules, so its successful evaluation does not validate the approved Wayland target. The physical-workstation profile, Sway/Waybar migration, custom Simp1e One Dark cursor and persistent Vicinae window rules remain pending. Do not activate the prototype.
 
 ## Bootstrap (after NixOS installation)
 
-Install NixOS 26.11 with the user `ilumjin`. Keep the installer-generated configuration and a working login. The existing `hosts/vm` profile describes the legacy VM prototype; it is not a ready-made physical-host profile. Create and review a host-specific profile for the actual workstation before building or activating it. Clone this repository with your own SSH credentials (never commit them). If Git is absent, use `nix-shell -p git openssh` temporarily.
+The target is the actual physical workstation, not the old Hyper-V VM. Install NixOS 26.11 with the user `ilumjin`, keep the installer-generated configuration and a working login, and clone this repository with your own SSH credentials (never commit them). If Git is absent, use `nix-shell -p git openssh` temporarily.
 
-Copy the installer-generated `/etc/nixos/hardware-configuration.nix` into `hosts/vm/hardware-configuration.nix`. Create `hosts/vm/boot.nix` as a NixOS module containing the boot loader settings from the generated `configuration.nix` (and any host-specific settings needed to boot). Review both files before tracking them. Do not invent device identifiers or replace the installed system's boot configuration blindly.
+The current repository does **not** yet provide a deployable `workstation` flake output. `hosts/vm` is a legacy reference profile and `nixosConfigurations.audit` is an evaluation-only configuration based on the same legacy system modules. Do not copy the physical machine's hardware configuration into `hosts/vm`, and do not run `nixos-rebuild` against `.#vm` for the physical machine.
 
-From the repository root:
+Keep the installer-generated `/etc/nixos/hardware-configuration.nix` and boot settings on the target machine. During the host-migration stage, create a dedicated `hosts/workstation` profile and a matching `nixosConfigurations.workstation` output. Only then should the generated hardware and boot configuration be reviewed, added to the repository and used for a build. Do not invent device identifiers or replace the installed system's boot configuration blindly.
 
-```sh
-git add hosts/vm/hardware-configuration.nix hosts/vm/boot.nix
-nix --extra-experimental-features 'nix-command flakes' flake lock
-git add flake.lock
-sudo nixos-rebuild build --flake .#vm
-```
-
-Once the desktop is implemented and the build succeeds, test with `sudo nixos-rebuild test --flake .#vm`, then use `sudo nixos-rebuild switch --flake .#vm`. Retain a working previous generation and the installer configuration. Roll back with `sudo nixos-rebuild switch --rollback` if necessary.
+After the Wayland target has been implemented and its evaluation/build checks pass, build the explicit workstation output, test it with `nixos-rebuild test`, and only then activate it with `nixos-rebuild switch`. Retain a working previous generation and the installer configuration. Roll back with `nixos-rebuild switch --rollback` if necessary.
 
 Do not change stateVersion when updating Nixpkgs or Home Manager. Keep the lock file in Git. No credentials, private keys, authentication tokens, or personal files belong here.
 
