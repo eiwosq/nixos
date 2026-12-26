@@ -297,7 +297,39 @@
     "when": "terminalFocus"
   },
   {
-    "key": "ctrl+`",
+    "key": "ctrl+;",
     "command": "workbench.action.terminal.toggleTerminal"
+  },
+  {
+    "key": "ctrl+alt+shift+g",
+    "command": "type",
+    "args": {
+      "text": "`"
+    },
+    "when": "editorTextFocus && !editorReadonly"
+  },
+  {
+    "key": "ctrl+alt+shift+t",
+    "command": "type",
+    "args": {
+      "text": "~"
+    },
+    "when": "editorTextFocus && !editorReadonly"
+  },
+  {
+    "key": "ctrl+alt+shift+g",
+    "command": "workbench.action.terminal.sendSequence",
+    "args": {
+      "text": "`"
+    },
+    "when": "terminalFocus"
+  },
+  {
+    "key": "ctrl+alt+shift+t",
+    "command": "workbench.action.terminal.sendSequence",
+    "args": {
+      "text": "~"
+    },
+    "when": "terminalFocus"
   }
 ]
