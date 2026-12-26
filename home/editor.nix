@@ -68,6 +68,7 @@ in
         ])
         ++ (with marketplace; [
           chadalen.vscode-jetbrains-icon-theme
+          editorconfig.editorconfig
           bierner.markdown-checkbox
           mtxr.sqltools
           mtxr.sqltools-driver-pg
