@@ -16,10 +16,17 @@
     shellAliases = {
       ll = "eza -la --icons --git";
       gs = "git status";
+      ga = "git add";
+      gaa = "git add .";
+      gc = "git commit";
       gcm = "git commit -m";
+      gp = "git push";
+      gpl = "git pull";
+      gb = "git branch";
+      gco = "git checkout";
       gd = "git diff";
       gds = "git diff --staged";
-      gl = "git log";
+      gl = "git log --oneline --graph --decorate --all";
     };
     initContent = lib.mkOrder 1100 ''
       source ${./zsh/theme.zsh}
