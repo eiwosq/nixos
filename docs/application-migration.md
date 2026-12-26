@@ -372,20 +372,24 @@ The source `Apps/MusicBee/MusicBee3Settings.ini` was parsed in full as XML. The 
 - `PlayerSoundEnhancerLevel=2`: a level value is present, but no active DSP state is serialized; do not infer that an effect was enabled.
 - `PlayerBufferMs=0` and `PlayerLoadEntireFile=false`: player buffering/streaming internals are left to MPD's own defaults.
 
-**Hotkeys and input actions**
+**Queue actions and hotkeys**
 
-The numeric key field uses the Windows Forms `Keys` layout: the upper bits encode modifiers and the lower bits encode the key. The three entries marked `IsGlobal=true` are **Ctrl+Alt+Left** (previous track), **Ctrl+Alt+Down** (Play/Pause), and **Ctrl+Alt+Right** (next track). These are not `XF86Audio*` hardware media keys; the earlier suggestion to map them as such was incorrect.
-
+- `PlayerNowPlayingWhenStoppedAction=0` and `PlayerNowPlayingWhenStartedAction=0` select MusicBee's `Play Now` behavior both when stopped and when already playing. `PlayerNowPlayingPlayNowAction=0` selects the default "clear the list and play all tracks" behavior.
+- `FormNowPlayingClearList=false` means the Now Playing list is not cleared on MusicBee restart. MPD's state file likewise retains the current queue.
+- rmpc's default Enter action plays/adds the selected item according to its browser context; it is not an exact replacement for MusicBee's bulk "Play Now" action. This queue interaction has not been customized.
+- The numeric key field uses the Windows Forms `Keys` layout: the upper bits encode modifiers and the lower bits encode the key. The three entries marked `IsGlobal=true` are **Ctrl+Alt+Left** (previous track), **Ctrl+Alt+Down** (Play/Pause), and **Ctrl+Alt+Right** (next track). These are not `XF86Audio*` hardware media keys; the earlier suggestion to map them as such was incorrect.
 - These three global shortcuts are recorded for the future Sway configuration. They are not active yet because the Sway module has not been created.
-- Local MusicBee shortcuts include `Space` for Play/Pause, `F1`/ `F2` for previous/next, `Enter` for Play Now, `Ctrl+Enter` for Play Last, `Ctrl+Shift+Enter` for Play Next, `Ctrl+Alt+Up` for volume up and `Ctrl+Alt+V` for mute.
+- Local MusicBee shortcuts include `Space` for Play/Pause, `F1`/`F2` for previous/next, `Enter` for Play Now, `Ctrl+Enter` for Play Last, `Ctrl+Shift+Enter` for Play Next, `Ctrl+Alt+Up` for volume up and `Ctrl+Alt+V` for mute.
 - Mouse X1/X2 are assigned to previous/next track. These application-local actions are not yet recreated in rmpc.
 - Other bindings operate MusicBee-specific functions (ratings, library rescan, editing, tabs, file properties and Windows Jump List); they do not map one-to-one to MPD.
 - The rmpc interface currently uses its default keymap. No custom MusicBee-inspired rmpc keymap has been installed yet.
 
 **UI and runtime state**
 
-- MusicBee's dark slim skin, borderless window, tray icon, tray click actions and disabled track popups do not have a direct equivalent in the MPD daemon. The future Waybar/MPRIS integration is the target for system-level media status and controls; it is not yet implemented/verified.
-- The current song, Windows file URL, playlist origin, last playback position, player cache, MusicBee plugins and saved device synchronization records are mutable or machine-specific state and are not copied.
+- MusicBee's dark gray slim skin, borderless window, always-visible tray icon, tray single-/double-click actions and disabled track popups do not have a direct equivalent in the MPD daemon. rmpc is a terminal interface and currently uses its default theme. The future Waybar/MPRIS integration is the target for system-level media status and controls; it is not yet implemented/verified.
+- MusicBee's startup preference is "do nothing": `PlayerStartupResumePrevious=false` and `PlayerStartupResumePosition=false`. MPD is configured with `restore_paused "yes"` and a startup helper resets the restored current track to position zero, but keeps the queue. This prevents auto-resume while preserving the Now Playing list.
+- `PlayerPopupEnabled=false` is consistent with not introducing track popups. MusicBee's `SystemCheckForUpdates=true` is replaced by the Nix-managed update workflow, not an application auto-updater.
+- The current song, Windows file URL, playlist origin, saved volume, player cache, MusicBee plugins and saved device synchronization records are mutable or machine-specific state and are not copied.
 - MusicBee's Theater Mode and Windows Media Control plugins are not migrated as binaries. The MPD MPRIS bridge is already configured separately.
 
 Files:
