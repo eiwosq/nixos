@@ -1,3 +1,7 @@
+## Status clarification — 2026-12-26
+
+This file records approved design decisions and implementation notes from the earlier prototype. Wording such as "Added" describes existing prototype files or package declarations; it does **not** mean that the newly approved Sway/Waybar/Kitty/Yazi target has been implemented. The currently imported Home Manager modules still include i3, Polybar and WezTerm, and the current audit flake output still evaluates the legacy desktop. Treat `docs/requirements.md` as the source of truth for the approved target and `docs/audit.md` as the current migration/blocker checklist.
+
 ## Approved Waybar behavior updates — 2026-12-26
 
 - Show exactly one Waybar instance on the designated main physical monitor only. The second monitor receives no bar. Resolve the main output by stable make/model/serial identity after collecting EDID information from the actual machine.
