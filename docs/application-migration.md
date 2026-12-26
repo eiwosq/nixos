@@ -51,7 +51,7 @@ Never migrate cookies, browser sessions, account credentials, API keys, access t
 | Twinkle Tray `settings.json` and `known-displays.json` | Three Windows display records are present. Source preferences include startup brightness restore, a 10% hotkey step and 2% scroll adjustment. | Preserve the intent of per-monitor brightness control, but use the already approved NixOS interaction and 5% adjustment step. Do not copy Windows monitor IDs, EDID paths or brightness levels. Discover actual outputs and DDC support on the physical workstation before mapping controls. |
 | VLC `vlc-qt-interface.ini` | The captured file mainly stores toolbar layout, window geometry, playlist/status-bar visibility and Windows recent file paths. | VLC is replaced by mpv. No valuable codec/playback preference was found in this UI-only export. Configure mpv from the approved Linux baseline; do not import recent file paths or Qt window geometry. |
 | Parabolic `app.db` | Only a binary SQLite database was found; it was not treated as a portable preferences export. | Start with the approved default Parabolic configuration. Recreate user preferences manually after first launch; do not copy the opaque database or download history. |
-| GIMP `Apps/GIMP/3.0/` | GIMP 3 configuration includes tool defaults and a 42 KB shortcut file. Four explicit custom shortcuts were found: zoom 2:1, 1:16, 1:4 and 1:8. The captured `theme.css` refers to Windows installation paths. | Preserve the four zoom shortcuts and review portable tool defaults. Recreate the theme through Stylix/system theme integration; do not copy the Windows CSS, plug-in binaries or absolute paths. |
+| GIMP `Apps/GIMP/3.0/` | GIMP 3 configuration includes four active custom zoom shortcuts and portable fill/stroke defaults. The captured `theme.css` refers to Windows installation paths. | Migrated the four zoom shortcuts and portable fill/stroke options into writable first-run seeds under `home/gimp/`; the target config directory is derived from the installed GIMP major/minor version. Do not copy Windows CSS, plug-in paths, DPI/window geometry, named resource selections or plug-in binaries. |
 | HandBrake | Windows presets and settings exist, including Fast 1080p30. | **Exclude.** The user explicitly rejected HandBrake. Do not install it or migrate its presets. FFmpeg remains required for recording, previews and multimedia support. |
 
 ### Documents and knowledge management
@@ -160,7 +160,18 @@ Five hotkey records exist: Print Screen for full-screen capture, Alt+Print Scree
 
 #### GIMP
 
-The exported `shortcutsrc` has only four explicit custom actions: zoom to 2:1, 1:16, 1:4 and 1:8. Most other lines are comments listing stock actions, not custom bindings. `gimprc` stores a handful of default tool parameters and a Windows plug-in path. The dark `theme.css` imports CSS from Windows installation directories and is not portable. Preserve the four zoom shortcuts and portable tool options after a later GIMP-specific pass; use the shared One Dark appearance rather than this CSS file.
+The exported `shortcutsrc` contains exactly four active custom actions (the remaining action lines are comments documenting stock actions). These are now migrated into `home/gimp/shortcutsrc`:
+
+- `view-zoom-2-1` → `2`.
+- `view-zoom-1-16` → `Shift+Keypad 5`.
+- `view-zoom-1-4` → `Shift+Keypad 3`.
+- `view-zoom-1-8` → `Shift+Keypad 4`.
+
+The portable `fill-options` and `stroke-options` blocks from `gimprc` are curated into `home/gimp/gimprc`: foreground solid fill with antialiasing and no feather; foreground solid stroke, antialiasing, 6 px line width, butt caps and miter joins. Windows plug-in paths, version/update timestamps and monitor DPI are excluded.
+
+The context export selects the `z Pepper` brush, `Pressure Size` dynamics, `Pine` pattern, and other named resources, but no matching brush/dynamics/pattern asset files are present in the backup; those selections are therefore not seeded. Crop-tool aspect ratio and session/window geometry are treated as last-used or machine-specific state. The dark `theme.css` imports CSS from Windows installation directories and is not portable; use the shared One Dark system appearance instead.
+
+Home Manager seeds `shortcutsrc` and `gimprc` only when absent, so GIMP can update them normally after launch. The activation path uses the installed package's major/minor version because GIMP stores per-user configuration under the corresponding versioned directory.
 
 #### Obsidian
 
