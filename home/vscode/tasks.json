@@ -60,10 +60,7 @@
       "command": "if [ -x ./mvnw ]; then ./mvnw -B verify; else mvn -B verify; fi",
       "options": {
         "cwd": "${workspaceFolder}"
-      },
-      "problemMatcher": [
-        "$maven"
-      ]
+      }
     },
     {
       "label": "Maven: test",
@@ -71,10 +68,7 @@
       "command": "if [ -x ./mvnw ]; then ./mvnw -B test; else mvn -B test; fi",
       "options": {
         "cwd": "${workspaceFolder}"
-      },
-      "problemMatcher": [
-        "$maven"
-      ]
+      }
     },
     {
       "label": "Maven: Spotless current file",
@@ -82,8 +76,7 @@
       "command": "if [ -x ./mvnw ]; then ./mvnw spotless:apply -DspotlessIdeHook=\"${file}\"; else mvn spotless:apply -DspotlessIdeHook=\"${file}\"; fi",
       "options": {
         "cwd": "${workspaceFolder}"
-      },
-      "problemMatcher": []
+      }
     }
   ]
 }
