@@ -79,7 +79,8 @@ This document records design decisions, not implementation status.
 - After confirming a rectangular region, display a persistent high-contrast dashed outline with the selected dimensions while recording. The outline must be drawn outside the captured rectangle and must not appear in the resulting video. Whole-main-monitor recording uses the Waybar REC indicator and timer instead of an outline around the display edge.
 - Validate the selector and recorder on both the main and secondary monitors: full-screen capture of the main monitor, rectangular capture on the main monitor, and rectangular capture on the secondary monitor. Confirm the recording contains only the intended single monitor/region, with correct coordinates and no overlay/dimming artifacts.
 - Chrome primary, Firefox secondary, Telegram Desktop, AmneziaVPN, Bitwarden browser extensions only (manual installation in Chrome and Firefox), Crow Translate; no Discord, Happ, terminal Telegram, browser keyboard extension or Translate Shell for now.
-- MPD + rmpc, mpv, Parabolic + yt-dlp, HandBrake + FFmpeg, Flameshot + maim, OBS Studio, Shotcut, GIMP, nsxiv. No dedicated YouTube client, DaVinci Resolve, LosslessCut, Syncplay.
+- Crow Translate is a Qt 6 application. Use the native NixOS package and Stylix Qt integration (`qtct`/`qt6ct` palette) to match Atom One Dark. Do not assume an in-app theme editor exists; verify the main window, settings and tray menu. Prefer the native package over AppImage/Flatpak variants unless they demonstrably inherit the host Qt palette.
+- MPD + rmpc, mpv, Parabolic + yt-dlp, FFmpeg, Flameshot + maim, OBS Studio, Shotcut, GIMP, nsxiv. Do not install HandBrake. Keep FFmpeg for screen recording, video previews and multimedia support. No dedicated YouTube client, DaVinci Resolve, LosslessCut, Syncplay.
 - Test actual mpv terminal graphics support and performance; GUI playback remains available.
 
 ## Documents and storage
