@@ -1,4 +1,4 @@
-{ pkgs, config, ... }:
+{ lib, pkgs, config, ... }:
 let
   capture = pkgs.writeShellApplication {
     name = "capture-file";
@@ -48,6 +48,30 @@ in
     shotcut gimp nsxiv capture
   ];
   programs.obs-studio.enable = true;
+
+  # OBS owns and updates its working profile files. Seed the migrated config
+  # only when an individual file does not exist, so UI changes survive rebuilds.
+  home.activation.obsStudioConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    obs_config="${config.xdg.configHome}/obs-studio"
+
+    install_seed() {
+      source="$1"
+      destination="$2"
+      if [ ! -e "$destination" ]; then
+        $DRY_RUN_CMD install -D -m 600 "$source" "$destination"
+      fi
+    }
+
+    install_seed ${./obs-studio/global.ini} "$obs_config/global.ini"
+    install_seed ${./obs-studio/user.ini} "$obs_config/user.ini"
+    install_seed ${./obs-studio/basic/profiles/1610/basic.ini} "$obs_config/basic/profiles/1610/basic.ini"
+    install_seed ${./obs-studio/basic/profiles/169/basic.ini} "$obs_config/basic/profiles/169/basic.ini"
+    install_seed ${./obs-studio/basic/scenes/1610.json} "$obs_config/basic/scenes/1610.json"
+    install_seed ${./obs-studio/basic/scenes/169.json} "$obs_config/basic/scenes/169.json"
+    install_seed ${./obs-studio/plugin_config/obs-websocket/config.json} "$obs_config/plugin_config/obs-websocket/config.json"
+
+    $DRY_RUN_CMD mkdir -p "$HOME/Videos/Recordings"
+  '';
   programs.mpv = {
     enable = true;
     config = {
