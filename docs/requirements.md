@@ -66,9 +66,10 @@ This document records design decisions, not implementation status.
 - Adapt the existing WSL Zsh configuration to native Linux; no Windows/WSL interoperability. Keep autosuggestions, syntax highlighting, 100000-command shared history, prefix-aware arrow history search, fzf/completion, zoxide/eza/bat/delta and useful Git aliases. Port opn/reveal/cf/cc/pf/backup/backup_size with native behavior after inspecting their source; reveal targets Yazi. Preserve the Git SSH identity manager requirements. No secrets or private keys in Git.
 
 ## Editors and development
-- VS Code is the sole general-purpose code editor; IntelliJ IDEA is retained for Java. No Fresh or Neovim. Atom One Dark via Stylix, mouse, nonmodal, autosave, no minimap, completion on request, diagnostics and project tree. Codex CLI in an adjacent Sway window.
-- GCC, GDB, Clang, clangd, CMake, Ninja, Make, GoogleTest; JDK 25 LTS, Maven, Gradle, JDTLS; Python + uv; Node.js LTS + npm (project-local TypeScript); Docker Engine/Compose/Lazydocker; Git/OpenSSH client/Delta; Posting; nixfmt/nixd; Codex CLI.
-- Exclude Go/gopls/Delve, Valgrind, Ruff, Pyright, DBeaver, Harlequin, GitHub CLI, Lazygit, HTTPie, curl as explicit packages.
+- VS Code is the only installed graphical code editor. Do not install IntelliJ IDEA, Fresh, Neovim or another IDE/editor. Use VS Code for all languages, including Java, with the appropriate language extensions and language servers. Atom One Dark via Stylix, mouse-driven/nonmodal workflow, autosave, no minimap, completion on request, diagnostics and project tree. Codex CLI is mandatory and runs in a separate adjacent Kitty/Sway window, not as a second editor.
+- Language toolchains: Python interpreter + `uv`; JDK 25 LTS (including `javac`) + JDTLS + Maven/Gradle; GCC/G++ for C/C++ + GDB, Clang/clangd, CMake, Ninja and Make; GoogleTest is available for C++ projects and should be brought into project builds through devShell/dependencies where practical. Python is an interpreted language, so provide the interpreter and project environment manager rather than a separate compiler.
+- Keep Node.js LTS + npm as a small supporting runtime for JavaScript tooling, VS Code extensions and project-local TypeScript; do not install global TypeScript unnecessarily. Docker Engine in rootless mode + Docker Compose + Lazydocker. Git, OpenSSH client, Delta, Posting, nixfmt/nixd and Codex CLI.
+- Exclude Go/gopls/Delve, Valgrind, Ruff, Pyright, DBeaver, Harlequin, GitHub CLI, Lazygit, HTTPie and curl as explicit packages.
 
 ## Internet and media
 - KDE Connect for phone clipboard sync and device integration; pair manually.
