@@ -1,3 +1,13 @@
+## Approved terminal and shell decisions — 2026-12-26
+
+- WezTerm remains the selected terminal. Its cross-platform nature is not a requirement; the deciding factors are its tabs, panes, searchable scrollback and Lua customization. Under Sway, use the Wayland backend. Ghostty is not selected.
+- Keep the 4 px padding on all four internal edges, hide the scrollbar without disabling scrollback, and use a nonblinking vertical rectangular bar cursor (SteadyBar).
+- Keep Ctrl+N/W/F for WezTerm tab/search actions even though these intercept the corresponding default ZLE bindings. Ctrl+C/V and tab cycling retain their approved semantics; pass through keys to foreground TUIs where required.
+- Adapt the WSL Zsh and Oh My Posh configuration for native Linux. WSL/Windows interop is not carried over. Preserve the useful shell features, helpers and five prompt variants as specified in requirements.md.
+- Extend git key into a user-managed registry of SSH identity profiles with add/list/use/status/remove operations. Private key contents remain in the user's SSH directory; only paths and Git author metadata are registered in mutable user configuration.
+- The previous VM-specific software-rendering fallback is not the default for the physical Wayland workstation; use it only if hardware rendering proves problematic.
+
+These are approved design decisions. They have not yet been implemented or runtime-tested.
 ## Approved architecture update — 2026-12-26 (decision recorded; migration not implemented)
 
 The target desktop architecture has changed from the original Xorg/i3/Polybar VM prototype to a physical Wayland workstation:
@@ -36,7 +46,7 @@ Pending:
 - Super+Alt+C outside Yazi and additional ShareX-style capture bindings.
 - Alt+U/P currently resize width; verify vertical and floating resizing before finalising.
 - Physical X11 grave key (49) switches layout; Super+grave toggles fullscreen. Verify keyboard mapping and both languages; bare grave is reserved for layout switching.
-- WezTerm uses software rendering initially for the VM; evaluate OpenGL and video performance later. Ctrl+Shift+N/W/V/F pass original Ctrl sequences to apps; review these overrides with Yazi/Fresh.
+- The old VM prototype forced WezTerm to X11 and software rendering. For the physical Sway workstation, enable native Wayland; use software rendering only as a fallback. Keep the approved Ctrl+N/W/F WezTerm shortcuts, intentionally overriding those ZLE defaults; retain Yazi pass-through where needed.
 - Existing Zsh and Oh My Posh config files have not been supplied.
 - Hardware/boot modules and flake.lock must be generated on the target. No Nix evaluation, build or GUI tests performed yet. Inspect the exact locked Nixpkgs/Home Manager revision before claiming compatibility.
 
