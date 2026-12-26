@@ -2,7 +2,7 @@
 
 The earlier static audit focused on Xorg/i3/Polybar and a Hyper-V VM. The approved target is now a physical Wayland workstation using Sway, Waybar and Stylix. The old X11 implementation is a prototype/reference only. Future validation must include the actual graphics hardware and one/two monitor configurations, including mixed resolutions and pixel densities. Do not treat a VM test as proof of physical display behavior.
 
-The following remain unverified until implemented and tested: Sway session/app rules and zero-gap tiling (inner/outer 0), Waybar interactions/tray, Kitty's minimal custom keybindings, default tab/pane controls, default close confirmation for running commands, mouse PRIMARY-vs-CLIPBOARD behavior, built-in Shell Integration with Oh My Posh, scrollback/search, Yazi bookmarks shared across instances, on-demand directory sizing, archive/image previews, two simultaneous Yazi instances in separate Kitty windows, and Kitty/Yazi cross-window DnD, Kitty + Yazi native bidirectional drag-and-drop, Wayland clipboard and capture tools, swaylock/swayidle, per-monitor scale/hotplug, Stylix GTK/Qt coverage, generated Simp1e One Dark cursor and Vicinae persistent window-rule command.
+The following remain unverified until implemented and tested: Sway session/app rules and zero-gap tiling (inner/outer 0), Waybar interactions/tray, Kitty's minimal custom keybindings, default tab/pane controls, default close confirmation for running commands, mouse PRIMARY-vs-CLIPBOARD behavior, built-in Shell Integration with Oh My Posh, scrollback/search, and the finalized Yazi configuration (Home Manager plugin pins, One Dark theme/icons, MIME associations, XDG directory launcher, FreeDesktop trash, Wayland clipboard, native previews, Git status, bookmarks shared across instances, on-demand size calculation, archive/audio plugins, optional grid gallery, two Yazi instances and bidirectional Kitty DnD with native Wayland and XWayland apps), plus swaylock/swayidle, per-monitor scale/hotplug, Stylix GTK/Qt coverage, generated Simp1e One Dark cursor and Vicinae persistent window-rule command.
 
 # Technical audit — initial static review
 
@@ -13,7 +13,7 @@ No Nix evaluation or VM test has been performed. The audit target is evaluation-
 - IDEA package spelling fallback added; exact pinned package availability must be checked.
 - Verify Nixpkgs/Home Manager release refs and generate lock file.
 - Evaluate all package names and Home Manager options, including Fresh, Vicinae, Syncthing, KDE Connect, Ly, X11 utilities, and VS Code extensions.
-- Check Python syntax, legacy i3 configuration, Kitty configuration, Yazi schema, Kitty DnD protocol operation and MIME associations.
+- Check Python syntax, legacy i3 configuration, Kitty configuration, Yazi schema and pinned plugin compatibility, Kitty DnD protocol operation, Wayland clipboard, FreeDesktop trash, preview backends and MIME/XDG directory associations.
 - Verify audio menu device selection and slider behavior, DDC mapping, XRandR dimming, recording segment recovery and timestamp continuity.
 - Remaining requirements: selective tray, dynamic separators, combined hardware/software brightness, KDE Connect incoming clipboard/file events, camera blocking, input level meter, popup placement, Codex adjacent launcher.
 - Do not expose camera or clipboard data or install broad privileged helpers.
