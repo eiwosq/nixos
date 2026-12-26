@@ -18,6 +18,24 @@ let
       notify-send "Screenshot saved" "$file"
     '';
   };
+  # Apply the MusicBee playback defaults once. MPD then persists these
+  # mutable playback flags in its own state file.
+  initializeMpdPlayback = pkgs.writeShellApplication {
+    name = "initialize-mpd-playback";
+    runtimeInputs = with pkgs; [ mpc coreutils ];
+    text = ''
+      marker="${config.services.mpd.dataDir}/.musicbee-playback-defaults-applied"
+      if [ -e "$marker" ]; then
+        exit 0
+      fi
+
+      mpc random on
+      mpc repeat on
+      mpc single off
+      mpc crossfade 0
+      touch "$marker"
+    '';
+  };
 in
 {
   home.packages = with pkgs; [
@@ -41,11 +59,26 @@ in
       port = 6600;
     };
     extraConfig = ''
+      replaygain "album"
+
       audio_output {
         type "pipewire"
         name "PipeWire"
       }
     '';
+  };
+  systemd.user.services.workstation-mpd-initialize-playback = {
+    Unit = {
+      Description = "Initialize MPD playback options migrated from MusicBee";
+      Requires = [ "mpd.service" ];
+      After = [ "mpd.service" ];
+      ConditionPathExists = "!${config.services.mpd.dataDir}/.musicbee-playback-defaults-applied";
+    };
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${initializeMpdPlayback}/bin/initialize-mpd-playback";
+    };
+    Install.WantedBy = [ "default.target" ];
   };
   systemd.user.services.workstation-mpd-mpris = {
     Unit = {
