@@ -10,9 +10,9 @@ Implemented:
 
 The new Wayland desktop entry points are placeholders only. Stage 2 implements the actual Sway session and graphical foundation. CI validation of the new audit target is pending; no full build or GUI/runtime verification is claimed.
 
-## Status clarification — 2026-12-26
+## Historical status clarification — 2026-12-26
 
-This file records approved design decisions and implementation notes from the earlier prototype. Wording such as "Added" describes existing prototype files or package declarations; it does **not** mean that the newly approved Sway/Waybar/Kitty/Yazi target has been implemented. The currently imported Home Manager modules still include i3, Polybar and WezTerm, and the current audit flake output still evaluates the legacy desktop. Treat `docs/requirements.md` as the source of truth for the approved target and `docs/audit.md` as the current migration/blocker checklist.
+This note described the repository state before the host split on 2026-12-27. At that time, the audit output and Home Manager profile still imported the legacy i3/X11/Polybar/WezTerm stack. Stage 1 has since separated the evaluation-only target from that prototype; see the preceding "Host split" section. The Wayland entry points are still placeholders, so this does not imply that Sway, Waybar, Kitty or Stylix have been implemented.
 
 ## Approved Waybar behavior updates — 2026-12-26
 
