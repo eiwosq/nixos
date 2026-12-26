@@ -191,3 +191,12 @@ The output widget preserves exactly one device-type icon (speakers, HDMI/display
 Bluetooth headphones use the single Nerd Font glyph U+F0970; wired headphones retain U+F02CB. Actual font rendering remains to be checked.
 
 Software brightness dialog rejects non-finite or out-of-range slider values and clamps initial slider display to its supported range. Hardware/software unified scale and monitor mapping remain pending.
+
+
+## Zsh backup and file clipboard helpers — 2026-12-27
+
+- Ported the WSL `backup_size` / `backup-size` and `backup` commands to Linux. Their Zsh entry points live in `home/zsh/backup.zsh`; the standalone Python scanner is `scripts/backup/scan.py`.
+- Retained the original `.backupignore` matcher behavior, including ordered include/exclude rules, `#include`, custom escape characters and case-insensitive patterns. Backups retain empty directories and symbolic links; `backup_size` reports uncompressed size and does not create an archive.
+- Uses the pinned Nixpkgs `_7zz` package. `backup SOURCE [ARCHIVE.7z]` creates a 7z archive, offers optional password encryption (including header encryption), warns and asks before an unfiltered backup when `.backupignore` is absent, and asks before replacing an existing explicitly named archive.
+- Added `cf PATH [PATH ...]` and `pf` for file-object clipboard operations. They use Wayland `text/uri-list` through `wl-copy` / `wl-paste`; copied clipboard entries are file references, not file contents. `pf` pastes into the current working directory. Existing destination names are not overwritten.
+- Home Manager installs `_7zz` and `wl-clipboard`, and sources the helper definitions from `home/zsh.nix`. Runtime verification still requires a Wayland session; GitHub CI checks parsing/evaluation, not live clipboard or archive behavior.
