@@ -2,7 +2,7 @@
 
 The earlier static audit focused on Xorg/i3/Polybar and a Hyper-V VM. The approved target is now a physical Wayland workstation using Sway, Waybar and Stylix. The old X11 implementation is a prototype/reference only. Future validation must include the actual graphics hardware and one/two monitor configurations, including mixed resolutions and pixel densities. Do not treat a VM test as proof of physical display behavior.
 
-The following remain unverified until implemented and tested: Sway session and app rules, Waybar interactions/tray, Kitty + Yazi native bidirectional drag-and-drop, Wayland clipboard and capture tools, swaylock/swayidle, per-monitor scale/hotplug, Stylix GTK/Qt coverage, generated Simp1e One Dark cursor and Vicinae persistent window-rule command.
+The following remain unverified until implemented and tested: Sway session and app rules, Waybar interactions/tray, Kitty keybindings and Yazi pass-through mode, Kitty tabs/splits/search/scrollback/resize behavior, Kitty + Yazi native bidirectional drag-and-drop, Wayland clipboard and capture tools, swaylock/swayidle, per-monitor scale/hotplug, Stylix GTK/Qt coverage, generated Simp1e One Dark cursor and Vicinae persistent window-rule command.
 
 # Technical audit — initial static review
 

@@ -8,6 +8,15 @@
 - The current pinned package versions satisfy the documented DnD minimums, but this is a source-level version check, not proof of successful evaluation, build or runtime drag-and-drop.
 
 These are approved design decisions. They have not yet been implemented or runtime-tested.
+## Approved Kitty interaction and appearance settings — 2026-12-26
+
+- Approved direct keybindings: Ctrl+N new tab with current working directory; Ctrl+W close tab; Ctrl+Tab / Ctrl+Shift+Tab cycle tabs; Ctrl+C copy selection or SIGINT; Ctrl+V paste system clipboard; Ctrl+F search scrollback through Kitty's pager; Ctrl+= / Ctrl+- adjust font size by one point; Ctrl+0 reset font size.
+- Approved pane controls: start with the splits layout; Ctrl+Alt+V vertical split, Ctrl+Alt+H horizontal split, Ctrl+Alt+arrows focus neighboring panes, Ctrl+Shift+R interactive resize, Ctrl+Shift+W close pane, Ctrl+Shift+L next enabled layout. Keep tall, grid and stack available.
+- While Yazi is focused, pass Ctrl+C/V/N/W/F to Yazi. In Yazi mode Ctrl+Shift+N opens a new Kitty tab and Ctrl+Shift+W closes the current Kitty tab. Implement using Kitty conditional mappings keyed by a per-window variable such as in_yazi. Keep the state-setting mechanism narrowly scoped; do not enable unrestricted remote control only for key routing. Nested shells and external editor/preview processes must not leave stale state.
+- Approved appearance: native Wayland backend; Atom One Dark through Stylix; FiraCode Nerd Font Mono; ligatures disabled; opaque background; no titlebar; tab bar appears only with at least two tabs; scrollbar hidden while scrollback remains usable; approximately 4 px inner padding (Kitty's unit is points, so verify scaling); nonblinking beam cursor; scrollback 100000 lines.
+- Kitty's own config replaces WezTerm Lua. The selected mappings correspond to documented Kitty actions including copy_or_interrupt, search_scrollback, next_layout, neighboring_window and start_resizing_window. Kitty supports conditional mappings using focused-window criteria and user variables. This confirms the configuration approach, not its implementation.
+- These settings are approved design decisions. No Kitty config, Nix module or runtime test has been completed yet.
+
 ## Approved architecture update — 2026-12-26 (decision recorded; migration not implemented)
 
 The target desktop architecture has changed from the original Xorg/i3/Polybar VM prototype to a physical Wayland workstation:
