@@ -54,3 +54,13 @@ Run 50464169633 passed both jobs including the eight previous Python unit tests,
 - Verify global Ctrl+Alt+M toggles only the default PipeWire source mute, works over other applications and both keyboard layouts, and updates the Waybar microphone indicator.
 - Verify arbitrary tray icons can be moved from visible area to overflow and back, their applications remain running, and the preference survives session restart. Do not treat hiding an icon via Waybar `ignore-list` as satisfying overflow.
 - Verify Sway recording uses slurp + wf-recorder rather than OBS/X11 capture; test pause/resume segments, no-audio default, final FFmpeg merge and recovery of segments after failure.
+
+
+## Single-monitor recording selection — validation
+
+- With two outputs connected, pressing Enter in an empty selection selects the configured main output only.
+- Verify rectangular selection and recording independently on the main output and on a secondary output.
+- Verify no selection can produce a combined image spanning two outputs; cross-output rectangles are rejected or constrained to one output.
+- Verify the dimmed-outside/clear-inside selection overlay, Enter confirmation and Escape/Skip cancellation.
+- Verify the dashed area outline remains visible throughout area recording but is excluded from the captured frames; full-main-output mode has no perimeter overlay.
+- Repeat tests with different output positions, resolutions and scale factors; check that capture coordinates remain correct.
