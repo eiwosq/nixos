@@ -124,3 +124,18 @@ The WSL backup functions and file-object clipboard commands have been ported to 
 - Validate `cf` / `pf` round trips with Kitty, Yazi and GUI file managers using `text/uri-list`, including directories, Unicode/space-containing paths and existing-name conflicts.
 - Verify `backup_size` and `backup` against representative `.backupignore` rules, empty directories, symlinks, archive integrity and password-protected 7z archives.
 - CI parse/evaluation is not a substitute for these runtime checks.
+
+
+## Host separation — 2026-12-27
+
+Stage 1 is implemented in the repository:
+
+- Shared system services and settings are aggregated by `modules/common.nix`.
+- `modules/workstation.nix` is the reusable target system profile. It imports the shared base and the target Wayland desktop entry point. The future physical host must reuse this module rather than importing VM-specific settings.
+- `home/workstation.nix` is the target Home Manager profile. It imports the Wayland desktop entry point and the application groups that are currently independent of the old X11 desktop stack. The old `home/home.nix` profile remains a legacy reference.
+- `hosts/audit/configuration.nix` imports the reusable workstation profile. `hosts/audit/placeholder-hardware.nix` supplies only an invalid root device and disables GRUB for evaluation; the output is not bootable.
+- The audit output no longer imports `hosts/vm/configuration.nix`. The X11/i3 and Thunar modules were moved to explicitly named legacy modules and remain referenced only from `hosts/vm/configuration.nix`.
+- The old VM boot and hardware files are absent from the tracked tree. The broken `nixosConfigurations.vm` output was therefore removed instead of inventing device identifiers or boot settings. The legacy source profile remains preserved; a VM output can be restored only with real VM boot/hardware configuration.
+- The target Wayland system and Home Manager entry-point modules are deliberately placeholders. Implementing Sway, Ly, Stylix, fonts/cursor, locking and session services belongs to stage 2.
+
+Validation status: the repository's GitHub Actions workflow is triggered by the final host-split commit. Nix parsing, audit evaluation and build-plan inspection must pass before stage 1 can be considered CI-validated. A full build and all GUI/runtime tests remain out of scope for this stage.
