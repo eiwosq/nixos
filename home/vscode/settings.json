@@ -94,14 +94,13 @@
   },
   "terminal.integrated.sendKeybindingsToShell": false,
   "terminal.integrated.commandsToSkipShell": [
-    "chatgpt.openSidebar",
     "outline.focus",
     "workbench.action.toggleAuxiliaryBar"
   ],
   "redhat.telemetry.enabled": false,
   "extensions.ignoreRecommendations": true,
   "editor.unicodeHighlight.nonBasicASCII": false,
-  "update.mode": "none",
+  "update.mode": "manual",
   "extensions.autoUpdate": "off",
   "editor.unicodeHighlight.allowedLocales": {
     "ru": true
@@ -145,6 +144,7 @@
     "editor.formatOnSave": true
   },
   "clangd.arguments": [
+    "--compile-commands-dir=build",
     "--background-index",
     "--header-insertion=iwyu"
   ],
@@ -153,7 +153,13 @@
     "editor.foreground": "#ABB2BF",
     "sideBar.background": "#21252B",
     "activityBar.background": "#21252B",
-    "statusBar.background": "#21252B"
+    "activityBar.foreground": "#ABB2BF",
+    "statusBar.background": "#21252B",
+    "statusBar.foreground": "#ABB2BF",
+    "titleBar.activeBackground": "#21252B",
+    "titleBar.activeForeground": "#ABB2BF",
+    "titleBar.inactiveBackground": "#21252B",
+    "titleBar.inactiveForeground": "#5C6370"
   },
   "files.enableTrash": true,
   "window.titleBarStyle": "native",
@@ -167,5 +173,12 @@
   "[c]": {
     "editor.defaultFormatter": "llvm-vs-code-extensions.vscode-clangd",
     "editor.formatOnSave": true
-  }
+  },
+  "files.autoSaveDelay": 30000,
+  "workbench.externalBrowser": "chrome",
+  "projectManager.tags": [
+    "oop_3",
+    "osca_3",
+    "Work"
+  ]
 }
