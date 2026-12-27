@@ -1,5 +1,8 @@
 { ... }:
 {
+  # rclone uses unprivileged FUSE mounts through the NixOS fusermount3 wrapper.
+  programs.fuse.enable = true;
+
   hardware.bluetooth.enable = true;
   security.rtkit.enable = true;
   services.power-profiles-daemon.enable = true;

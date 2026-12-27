@@ -246,9 +246,30 @@ The user-managed tray uses one StatusNotifier registry with two presenters: Wayb
 Hardware/service-specific modules hide or report unavailable when their dependency is absent. Physical EDID selection and popup placement remain provisional until the actual displays are connected and configured. Python regression tests cover panel state/history, recording status, monitor selection, audio parsing, brightness command construction, tray state persistence and tray manager visibility. Nix evaluation/build and live Wayland, PipeWire, SNI, DDC, hardware and popup-fit testing have not been run.
 
 
+## Git/SSH identity manager — implemented declaratively 2026-12-27
+
+- Added the `git key` Git alias, backed by `scripts/git/key.py` and a Home Manager wrapper.
+- Commands: `add`, `list`, `use`, `status`, `remove`. The legacy `git key <profile>` syntax remains a shorthand for `git key use <profile>`; `git key` with no arguments displays status.
+- Profiles live in `$XDG_CONFIG_HOME/git-key/profiles.json`. The directory is mode 0700; profile and lock files are mode 0600. Updates use an exclusive lock and atomic replacement; symlinked profile files are rejected.
+- Profiles hold only an ID, Git author name/email and SSH private-key path. Key contents and passphrases are never copied. Switching changes global `user.name`, `user.email` and `core.sshCommand`; repository-local settings retain precedence.
+- Enabled the Home Manager OpenSSH agent. The selected key is added when the agent is available; otherwise the Git profile remains configured for direct SSH use.
+- Preserved `core.quotePath = false` and the GitHub SSH-over-443 URL rewrite. No personal profiles are preloaded.
+- Added nine Python regression tests covering storage permissions, symlink rejection, quoting, profile switching and the Git alias. They pass in the implementation environment.
+- Register personal profiles on the installed workstation after importing SSH keys. Home Manager activation and real SSH clone/push remain to be performed on the physical workstation.
+
+## Google Drive mount — implemented declaratively 2026-12-27
+
+- Added `home/google-drive.nix` to the active workstation Home Manager profile. It installs rclone and defines the user unit `google-drive-mount.service`.
+- The mount presents `gdrive:` as an ordinary FUSE filesystem directory at `~/Cloud/GoogleDrive`, accessible from Yazi, VS Code and other applications.
+- NixOS FUSE support is enabled in `modules/services.nix`; the service uses foreground rclone with `Type=notify`, restart-on-failure and a preflight check that refuses symlinked or non-empty mount points.
+- VFS cache is full mode (10 GiB limit, 24-hour age), with a 5-second write-back delay and a 5-minute directory cache / 1-minute Drive poll interval.
+- OAuth client, access/refresh tokens and the VFS cache are not part of the Nix configuration. The user creates a personal OAuth client and the `gdrive:` remote locally following `docs/google-drive.md`.
+- Per-file sync indicators in Yazi remain deferred. The FUSE mount is an on-demand remote filesystem, not a complete offline mirror.
+- Nix evaluation/build and actual OAuth, mount, upload/download and Yazi workflows remain unverified on physical hardware.
+
 ## Shell and file managers
 
-Added Home Manager Zsh with completion, autosuggestions, syntax highlighting, shared history, prefix-based arrow search, fzf/zoxide, eza/bat/delta and provisional two-line Oh My Posh prompt. Basic Git aliases and provisional Linux-native opn/reveal/cc helpers; cf/pf, backup/backup_size, git key and exact alias/prompt migration deferred until original files are supplied. No credentials or invented Git identities.
+Added Home Manager Zsh with completion, autosuggestions, syntax highlighting, shared history, prefix-based arrow search, fzf/zoxide, eza/bat/delta and provisional two-line Oh My Posh prompt. Linux-native opn/reveal/cc helpers and the Git/SSH identity manager (`git key`) are implemented; cf/pf, backup/backup_size and exact alias/prompt migration remain separately tracked. Git identities and private keys are never embedded in the Nix configuration.
 
 Yazi is implemented in `home/yazi.nix` as the sole file manager for the Wayland workstation. It retains the stock keymap and file operations, adds only Yazi-local `Ctrl+Shift+C` path copying and plugin actions, uses Kitty as the directory launch host, and keeps the standard preview settings. The six approved plugins are declared through Home Manager; Nixpkgs supplies `yamb`, `ouch`, `git` and `toggle-pane` from the locked package set, while `what-size` and `exifaudio` are vendored at immutable commits under `home/yazi-plugins`. No Thunar, Xarchiver, Chafa or second file manager is added by the target Yazi module.
 

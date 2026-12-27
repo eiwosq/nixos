@@ -28,7 +28,7 @@ Never migrate cookies, browser sessions, account credentials, API keys, access t
 | VS Code `tasks.json` | Maven verify/test, a Spotless task, and C/C++ create-build/build-active-file tasks. Some commands already have Linux variants, while others use `.cmd` or Windows paths. | Keep Linux C/C++ tasks and Maven verify/test using project wrappers and tool names from PATH. The Spotless task is intentionally omitted from the final target. Do not assume a global compiler path such as `/usr/bin/g++`; use the Nix-provided toolchain. |
 | VS Code `extensions.txt` | 42 listed extensions, including Java, Python, C/C++, CMake, Markdown, YAML/XML/TOML, spell-checking, Error Lens, Git Graph, Project Manager and draw.io. It also contains WSL/Dev Containers, SQLTools and AI-related extensions. | Curate rather than bulk-install. Keep extensions that support the approved languages and daily document/code workflows. Exclude Remote WSL; review Dev Containers and SQLTools against the deliberately minimal system and selected Docker/Posting tools. Verify marketplace availability and pinning strategy. The current Nix module now contains the final curated set of 33 extensions; see the final decision record below. |
 | `Apps/clangd/config.yaml` | Strict diagnostics for missing and unused includes. | Preserve both strict diagnostic settings in the native clangd configuration. |
-| `Apps/Git/Home/.gitconfig` | Includes a non-secret Git path-quoting preference and user-specific identity/SSH configuration. | Preserve portable aliases and `quotePath = false` after reviewing the full alias set. Rebuild SSH identity handling for Linux. Do not copy the Windows executable path, private-key path, or personal identity values into the shared Nix configuration. |
+| `Apps/Git/Home/.gitconfig` | Includes `quotePath = false`, GitHub SSH-over-443 URL rewrite, and a `git key` alias switching global Git name/email and SSH key among named identities. | The Linux `git key` manager is installed declaratively with `add/list/use/status/remove` and the compatible `git key <profile>` shorthand. Profiles live under XDG config as mutable user data. Keep private SSH key contents outside Nix/Git. |
 | `Apps/Docker Desktop/CLI/daemon.json` | Build cache garbage collection is enabled with a 20 GB retention target; Docker experimental mode is disabled. | Migrated to `virtualisation.docker.rootless.daemon.settings`: BuildKit GC enabled with `defaultKeepStorage = "20GB"`, and `experimental = false`. No Docker Desktop contexts, buildx state or Windows-specific paths are imported. |
 
 ### Internet and communication
@@ -40,6 +40,7 @@ Never migrate cookies, browser sessions, account credentials, API keys, access t
 | Telegram Desktop, Chrome | No portable per-application settings directory was found in `Apps/`. | Keep the approved packages. Configure accounts, browser profiles and extensions manually; no settings migration is needed. Keep credentials and mutable profiles outside Git. |
 | AmneziaVPN | No portable per-application settings need to be migrated. | Keep the approved package installed; skip settings migration and manual profile/credential transfer. |
 | KDE Connect / Phone Link | Phone Link data is not a transferable KDE Connect profile. KDE Connect is already enabled through Home Manager (`home/connect.nix`) with its indicator. | No settings transfer. Keep the existing service and indicator; pair the Android device manually and recreate trust. Do not import Windows pairing state. The NixOS firewall is enabled but currently does not allow KDE Connect's TCP/UDP port range; review this against the trusted LAN interface on the physical workstation before opening it. |
+| Google Drive | No account credentials or OAuth data are migrated from Windows. The user approved normal-folder access from Yazi. | `rclone mount` + FUSE is integrated at `~/Cloud/GoogleDrive` as a Home Manager user service. Create a personal OAuth client and the `gdrive:` remote on the actual machine. Keep tokens and cache outside Git/Nix Store. This is a remote filesystem, not a full offline mirror. Per-file Yazi indicators are deferred. |
 
 ### Multimedia and capture
 
@@ -128,7 +129,7 @@ The source tree contains 28 application directories. This inventory records an e
 | Obsidian | Adapt | Retain dark appearance and English spell checking; review eight present plugin scripts. Vault path, session, browser storage and plugin state are not portable exports. |
 | Parabolic | Recreate | Only an opaque `app.db` is supplied; do not import it. Configure the approved downloader after first launch. |
 | Phone Link | Replace | KDE Connect is the selected Linux/Android integration. Pair the device manually. |
-| PowerToys | Review selectively | Although 1,411 files are present, only ten features are enabled in the exported settings. They are mapped below; do not import the PowerToys profile or enable every feature on Linux. |
+| PowerToys | Baseline mappings only | PowerToys Run/Explorer helpers/PowerDisplay are represented by Vicinae/Yazi/Waybar. The user explicitly rejected all other uncovered functions; do not add analogues or import the Windows PowerToys profile. |
 | ShareX | Replace | Retain local screen/window/region capture behavior only. Uploaders and cloud destinations are not migrated. |
 | Snipping Tool | Unavailable | Its settings are opaque binary data; ShareX provides the reviewed workflow source. No import. |
 | Steam | Not approved | The directory includes runtime data, game-specific saves and account-scoped state. No Steam client or game data is added to the base NixOS configuration. |
@@ -146,14 +147,12 @@ The source tree contains 28 application directories. This inventory records an e
 
 #### PowerToys
 
-The exported settings show these enabled modules: Always on Top, Color Picker, File Explorer, File Locksmith, Find My Mouse, Image Resizer, Measure Tool, PowerDisplay, PowerRename and PowerToys Run. Other modules are disabled.
+The exported settings show ten enabled modules. The retained mappings are:
+- PowerToys Run → Vicinae (Super+Space).
+- File Explorer helpers → Yazi.
+- PowerDisplay → Waybar brightness controls.
 
-- PowerToys Run maps to Vicinae, with the existing approved Super+Space launcher shortcut; its source hotkey was Alt+Space and must not be copied.
-- PowerDisplay/Twinkle Tray maps to the approved per-monitor Waybar brightness controls.
-- File Explorer helpers are superseded by Yazi's native file operations and previews.
-- Image Resizer can be done with ImageMagick, already needed for Yazi previews; no GUI batch-resizer is added now.
-- Color Picker, Always on Top, File Locksmith, Find My Mouse, Measure Tool and PowerRename are not installed as separate utilities in the initial profile. They remain optional workflows rather than implicit package additions.
-- FancyZones, Workspaces and Keyboard Manager were disabled in the source. Do not enable them on Linux.
+The user explicitly rejected the remaining uncovered functions: Always on Top, Color Picker, File Locksmith, Find My Mouse, Image Resizer, Measure Tool and PowerRename. Do not implement equivalents, add packages or create shortcuts for them. FancyZones, Workspaces and Keyboard Manager were disabled in the source and remain excluded.
 
 #### ShareX
 

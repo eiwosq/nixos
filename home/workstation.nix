@@ -16,6 +16,7 @@ in
   imports = [
     ./desktop-wayland.nix
     ./yazi.nix
+    ./google-drive.nix
     ./waybar.nix
     ./zsh.nix
     ./editor.nix

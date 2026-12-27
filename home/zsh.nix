@@ -1,6 +1,15 @@
 { pkgs, lib, ... }:
+let
+  gitKey = pkgs.writeShellApplication {
+    name = "git-key";
+    runtimeInputs = with pkgs; [ git openssh python3 ];
+    text = ''
+      exec python3 ${../scripts/git/key.py} "$@"
+    '';
+  };
+in
 {
-  home.packages = with pkgs; [ eza bat delta xdg-utils oh-my-posh python3 _7zz wl-clipboard ];
+  home.packages = with pkgs; [ eza bat delta xdg-utils oh-my-posh python3 openssh _7zz wl-clipboard gitKey ];
 
   programs.zsh = {
     enable = true;
@@ -85,8 +94,16 @@
     '';
   };
 
+  # The selected identity and its SSH key are managed as mutable user data.
+  services.ssh-agent.enable = true;
+
   programs.git = {
     enable = true;
+    aliases.key = "!git-key";
+    extraConfig = {
+      core.quotePath = false;
+      url."ssh://git@ssh.github.com:443/".insteadOf = "git@github.com:";
+    };
   };
   programs.delta = {
     enable = true;
@@ -106,5 +123,5 @@
   home.file.".poshthemes/omp-wrap.zsh".source = ./zsh/omp-wrap.zsh;
   home.file.".poshthemes/omp-path-wrap.py".source = ./zsh/omp-path-wrap.py;
 
-  # Git identity and SSH credentials remain user-managed; do not overwrite them.
+  # Profiles are stored under XDG_CONFIG_HOME; private SSH key contents stay outside Nix and Git.
 }
