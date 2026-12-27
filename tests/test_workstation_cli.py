@@ -372,7 +372,7 @@ class CliTests(WorkstationFixture):
 class DispatchTests(WorkstationFixture):
     def test_each_command_routes_to_its_handler(self):
         cases = [
-            ("update", "git_update", None),
+            ("update", "git_update", "repo"),
             ("snapshot", "settings.snapshot", None),
             ("capture", "settings.capture", "settings.capture"),
             ("restore", "settings.restore", None),
@@ -395,8 +395,10 @@ class DispatchTests(WorkstationFixture):
                     attribute = target
                 with patch.object(owner, attribute) as handler:
                     self.assertEqual(dispatch(namespace, self.config), 0)
-                if marker:
+                if marker == "settings.capture":
                     handler.assert_called_once_with(self.config, "settings.ini")
+                elif marker == "repo":
+                    handler.assert_called_once_with(self.config.repo)
                 else:
                     handler.assert_called_once_with(self.config)
 
