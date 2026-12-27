@@ -1,8 +1,107 @@
-# Deferred plan — workstation configuration management
+# Workstation configuration management
 
-**Status:** Deferred. This is not part of the active desktop/application migration sequence. Resume only when the user explicitly returns to this task or the current main migration work is complete.
+**Status:** Active workstream. Phase 1 (repository audit and preparation) completed on 2026-12-28. Phase 2 (tool integration) is next. This is separate from the desktop/application migration sequence, but it has been explicitly resumed by the user.
 
-**Purpose:** Add a safe, convenient workflow for applying approved NixOS changes, importing selected GUI-edited application settings into Git, restoring those settings, and rolling back system generations without reinstalling NixOS.
+**Purpose:** Provide one safe interface for applying approved NixOS changes, importing selected GUI-edited application settings into Git, restoring those settings, and rolling back system generations.
+
+## Phase 1 — audit results (completed)
+
+### Repository and active configuration
+
+- Repository: `eiwosq/nixos`, branch `main`.
+- Audited HEAD: `a22c73205a66c2358556c9b24256d63b4ab0e946`.
+- `PROJECT_STATUS.md` had verified source revision `71fea9919f60173466fc45ab72e8bd18539126a4`; the only newer commit at audit time updated status/documentation and did not change implementation code.
+- The only Flake output is `nixosConfigurations.audit`. There is no `nixosConfigurations.workstation` yet. The audit output is evaluation-only and must never be activated.
+- Active import path: `flake.nix` → `hosts/audit/configuration.nix` → `modules/workstation.nix` → `home/workstation.nix`.
+- Home Manager is already integrated as a NixOS module. Do not add a separate Home Manager Flake output or standalone `home-manager switch` path.
+- Home Manager currently declares user `ilumjin`, home `/home/ilumjin`; `xdg.configHome` is not overridden, so the normal configuration root is `~/.config`.
+- The local clone's absolute path is not recorded in the repository and must not be guessed. The CLI will discover it from the current Git worktree or accept an explicit path.
+
+### Exact pinned package and module support
+
+The repository's locked Nixpkgs revision is:
+
+```text
+d33083e70a19ddc785e800fe616d5458c4651efb
+```
+
+At that exact revision:
+
+| Package / module | Verified result | Integration decision |
+|---|---|---|
+| `pkgs.nh` | `nh` 4.5.2 | Install through the native NixOS module `programs.nh` |
+| `pkgs.chezmoi` | `chezmoi` 2.74.2 | Install through Home Manager `home.packages`; no dedicated chezmoi module exists in the pinned Home Manager tree |
+| `pkgs.python3Packages.tomlkit` | `tomlkit` 0.15.2 | Use for safe, style-preserving updates to the workstation TOML manifest |
+
+The pinned NixOS module `programs.nh` exposes `enable`, `package`, `flake`, and `clean.enable/dates/extraArgs`. Enabling it installs nh system-wide. Its `flake` option exports `NH_FLAKE`. Leave this unset until the real workstation host and repository path are known.
+
+Home Manager also contains a `programs.nh` module, but do not enable it: using the native NixOS module gives nh one system-wide owner and avoids duplicate package/environment configuration.
+
+Do not enable `programs.nh.clean`. The project already configures automatic Nix garbage collection through `nix.gc.automatic`; enabling nh cleanup as well would duplicate cleanup ownership and produce a warning.
+
+### Verified nh command interface
+
+The pinned nh 4.5.2 source supports:
+
+- `nh os dry-activate FLAKE --hostname workstation`
+- `nh os test FLAKE --hostname workstation`
+- `nh os switch FLAKE --hostname workstation`
+- `nh os rollback`
+- `nh os info --json`
+
+The Flake installable can be passed positionally and `--hostname` explicitly selects the `nixosConfigurations` entry. The CLI must always pass the repository Flake path and `--hostname workstation`; it must not rely on the machine's current hostname (the shared profile currently declares `nixos`).
+
+Even though rollback does not need a Flake installable, `workstation rollback` must first verify that the repository contains `nixosConfigurations.workstation`. No system-changing command may use `audit` as a fallback.
+
+### Verified chezmoi interface and source layout
+
+The pinned chezmoi 2.74.2 supports the global flags:
+
+- `--source DIR` — choose the source-state directory.
+- `--working-tree DIR` — explicitly choose the Git worktree.
+- `--config FILE` — optional separate user configuration file.
+
+Use these flags on every invocation:
+
+```bash
+chezmoi --source "$REPO/local-state/chezmoi" --working-tree "$REPO" ...
+```
+
+This is preferable to storing an absolute repository path in a committed chezmoi config file. The normal chezmoi configuration/state database remains in the user's XDG configuration area. The source state is a subdirectory of the existing NixOS repository; Git history remains at the repository root.
+
+Verified command behavior:
+
+- `chezmoi re-add TARGET...` updates only already-managed targets; with explicit target arguments it does not need to recurse through the home directory.
+- `chezmoi add TARGET...` can add a new target or replace an existing source entry. Its `--secrets=error` option is available for the explicit capture path.
+- `chezmoi diff TARGET...` previews differences.
+- `chezmoi apply TARGET...` applies selected targets and prompts on modified destination files unless forced.
+
+Never use chezmoi's `--exact` on a broad home or `.config` directory. All operations must use explicit allowlisted files, not recursive home-directory synchronization.
+
+### Existing application-settings ownership
+
+The active Home Manager profile already owns Sway, Waybar, Kitty, Yazi, Zsh, VS Code, and the other declared Nix/Home Manager configuration. These must not be captured by chezmoi.
+
+Two existing first-launch seeds were inspected in `home/documents.nix`:
+
+| Application | Destination | Current behavior | chezmoi decision |
+|---|---|---|---|
+| Okular | `~/.config/okularpartrc` | Home Manager copies the seed only if the file does not exist; Okular then owns and can modify the file | Initial candidate, but inspect the actual target file before adding it to the allowlist |
+| Obsidian | `~/.config/obsidian/Preferences` | Home Manager copies the seed only if the file does not exist | Exclude initially: global preferences may contain vault registrations, paths or other mutable state. Reconsider only after inspecting and sanitizing the actual file |
+
+No whole application profile, vault, browser profile, database, cache, identity, token or credential is eligible for capture. Obsidian vault contents remain user data under `~/Data/Notes`, not configuration.
+
+### Implementation map established by the audit
+
+- NixOS module: add a focused `modules/configuration-management.nix` and import it from `modules/workstation.nix`; enable native `programs.nh`, but do not set `programs.nh.flake` until the real path/host exists.
+- Home Manager module: add `home/configuration-management.nix`, import it from `home/workstation.nix`, install `pkgs.chezmoi`, `tomlkit` and the `workstation` launcher.
+- CLI source: `scripts/workstation/`, split into CLI, config, Git, NixOS/nh, chezmoi/settings, safety and output modules.
+- Repository manifest: `workstation.toml` at the repository root. It will define the explicit host name, source-state directory and exact managed-file allowlist. Use `tomlkit` to update it when `capture` approves a new entry.
+- Chezmoi source state: `local-state/chezmoi/`. Do not put a machine-specific absolute path or credentials in this directory.
+- Repository discovery: accept `--repo PATH`, then `WORKSTATION_REPO`; otherwise search parent directories from the current working directory for the Git root containing `flake.nix` and `workstation.toml`. Fail clearly if no matching repository is found. Do not guess a clone location.
+- Wrapper: expose `workstation` through Home Manager, using a Python entry point and explicit runtime dependencies. Use subprocess argument arrays, never shell interpolation.
+
+**Phase 1 exit condition:** exact package/module support, active ownership boundaries, source paths and implementation locations have been checked against the pinned repository sources. Completed. No application code, Nix configuration or package declarations were changed during this audit.
 
 ## Design
 
@@ -14,37 +113,28 @@ Use three complementary mechanisms:
 
 A single Python CLI named `workstation` will provide the user-facing commands. Home Manager remains integrated as a NixOS module; do not create a second standalone Home Manager activation path.
 
-## Phase 1 — repository audit and preparation
-
-1. Re-read `PROJECT_STATUS.md`, `AGENTS.md`, the active import graph and the current Flake/lock state.
-2. Check the pinned Nixpkgs revision for the exact `nh` and `chezmoi` package attributes and the native `programs.nh` module options.
-3. Confirm the source directory, configuration paths and command layout against the current repository architecture.
-4. Define explicit ownership boundaries between Nix/Home Manager and chezmoi.
-
-**Exit condition:** a concrete implementation map that does not duplicate declarative configuration or capture secrets.
-
 ## Phase 2 — install the tools
 
-- Add `nh` through the NixOS configuration and `chezmoi` through Home Manager.
-- Configure `programs.nh.enable` and set its Flake path only when the real workstation target/path is known.
-- Do not enable `programs.nh.clean`: automatic Nix GC is already configured through `nix.gc.automatic`.
-- Do not add standalone `nh home switch` or a separate Home Manager Flake output while Home Manager is managed as a NixOS module.
+- Add `programs.nh.enable = true` through the native NixOS module.
+- Keep `programs.nh.clean.enable = false`; do not set `programs.nh.flake` until the physical host and actual clone path are known.
+- Add `pkgs.chezmoi` through Home Manager `home.packages`.
+- Do not enable Home Manager's separate `programs.nh` module.
+- Do not create a separate Home Manager Flake output or standalone activation path.
 
-**Exit condition:** both tools are available in the generated system configuration and there is one activation owner.
+**Exit condition:** both tools are available from the generated system configuration, with one activation owner and no duplicate garbage-collection service.
 
 ## Phase 3 — selected application-settings store
 
-Create a dedicated source directory, initially:
+Create:
 
 ```text
 local-state/
 └── chezmoi/
-    └── .chezmoi.toml
 ```
 
-Configure chezmoi to use this source directory while keeping its working tree at the repository root.
+Configure every chezmoi invocation with the repository-local source directory and repository root as the Git working tree. Keep the normal chezmoi state/configuration outside Git.
 
-Define a reviewed allowlist of files only. Initial candidates may include mutable settings seeded on first launch for Okular and Obsidian, but the exact files must be checked against the applications' actual paths and formats on the target system.
+Define a reviewed exact-file allowlist in `workstation.toml`. Initial candidate: `~/.config/okularpartrc`, after inspecting the real file on the target system. Do not add Obsidian Preferences by default; first determine whether its live contents can be safely reduced to portable preferences.
 
 Ownership rules:
 
@@ -52,34 +142,40 @@ Ownership rules:
 - chezmoi owns only selected, mutable application-owned files that users are expected to edit through application GUIs.
 - Never recursively import the whole home directory, `~/.config`, or `/etc`.
 - Keep passwords, tokens, SSH keys, OAuth data, VPN profiles, browser profiles/sessions, Syncthing identity/certificates, databases, caches and other secrets or mutable state out of Git.
+- Use chezmoi's secret detection in error mode for explicit capture, while still requiring exact path approval and a human-reviewed diff. Secret detection is a safeguard, not a guarantee.
 - Do not enable encryption or secret capture by default. Consider age encryption only for a separately approved, explicitly selected use case.
 
 **Exit condition:** a small, documented allowlist and no overlap with Nix/Home Manager ownership.
 
 ## Phase 4 — unified `workstation` CLI
 
-Implement a Python CLI that discovers the repository root through Git and provides:
+Implement a Python CLI that discovers the repository root and provides:
 
 | Command | Intended behavior |
 |---|---|
 | `workstation status` | Show Git state, managed application-setting changes and current NixOS generation information |
-| `workstation snapshot` | Run `chezmoi re-add` for already-managed allowlisted files and show the resulting Git diff |
-| `workstation capture PATH` | Explicitly add one new path after checking it against the allowlist and rejecting unsafe paths |
-| `workstation restore` | Show `chezmoi diff`, then apply the captured settings |
-| `workstation preview` | Run `nh os dry-activate` for the physical workstation target |
-| `workstation test` | Run `nh os test` for a temporary activation |
-| `workstation apply` | Run `nh os switch` for persistent activation |
-| `workstation rollback` | Roll back the active NixOS generation |
+| `workstation doctor` | Check required executables, repository layout, manifest, Flake output and path safety |
+| `workstation update` | Fetch and fast-forward the repository only when the worktree is clean; never update Flake inputs or apply configuration automatically |
+| `workstation snapshot` | Re-add only exact already-managed allowlisted files and show the resulting Git diff |
+| `workstation capture PATH` | Validate and explicitly approve one new file, add it with secret detection in error mode, and record it in the allowlist |
+| `workstation restore` | Show `chezmoi diff` for allowlisted files, then ask before applying them |
+| `workstation preview` | Run `nh os dry-activate` for explicit `workstation` Flake output |
+| `workstation test` | Run `nh os test` for explicit `workstation` Flake output |
+| `workstation apply` | Validate, preview and then run `nh os switch` for explicit `workstation` Flake output |
+| `workstation rollback` | Verify the deployable workstation output exists, then roll back the active NixOS generation |
 
 Safety requirements:
 
 1. Every system-changing command must verify that `nixosConfigurations.workstation` exists. The current `nixosConfigurations.audit` output is evaluation-only and must never be activated.
 2. The CLI must never fall back from `workstation` to `audit`.
-3. Before Flake evaluation/build/apply, detect untracked Nix source files and warn or fail with a clear instruction to add them to the Git index. Do not automatically stage arbitrary files.
-4. `snapshot` must never add arbitrary new files; new files require explicit `capture PATH`.
-5. Show diffs before applying captured settings. Do not auto-commit or push.
-6. Run subprocesses with argument arrays (not shell interpolation), propagate exit codes and provide actionable error messages.
-7. Protect allowlisted paths against traversal and symlink escapes.
+3. Pass the Flake path and `--hostname workstation` explicitly to nh; do not rely on the local hostname.
+4. Before Flake evaluation/build/apply, detect untracked Nix source files and warn or fail with a clear instruction to add them to the Git index. Do not automatically stage arbitrary files.
+5. `snapshot` must never add arbitrary new files; new files require explicit `capture PATH`.
+6. `capture` must reject paths outside the home directory, traversal, symlink escapes, directories, unsupported file types and known sensitive locations. It must ask before adding a file.
+7. `restore` must show diffs before applying captured settings. Do not auto-commit or push.
+8. Run subprocesses with argument arrays (not shell interpolation), propagate exit codes and provide actionable error messages.
+9. Do not silently stash, reset, clean or overwrite Git changes. The update command must use fast-forward-only behavior.
+10. Guard against concurrent `workstation` operations with a repository-local lock and clean up safely on interruption.
 
 **Exit condition:** commands work against a mocked/test environment, and system mutations are impossible while only the audit output exists.
 
@@ -87,14 +183,19 @@ Safety requirements:
 
 Add unit/static tests for:
 
-- Git-based repository-root discovery.
-- Missing `nh` or `chezmoi` executables.
+- Git-based repository-root discovery and invalid repository layouts.
+- Missing `nh`, `chezmoi`, `git` or `nix` executables.
 - Refusal to apply when `nixosConfigurations.workstation` is absent.
 - Explicit refusal to target `audit`.
+- Explicit nh hostname and Flake argument construction.
 - Allowlist enforcement for `capture`.
 - Path traversal and symlink escape rejection.
+- Secret-detection error handling.
 - `snapshot` limited to already-managed files and no implicit commit/push.
+- `restore` diff-before-apply and confirmation handling.
 - Detection of untracked `.nix` files.
+- Fast-forward-only update behavior and refusal on dirty/diverged worktrees.
+- Concurrent invocation lock and cleanup after failures.
 - Correct subprocess argument construction and exit-code propagation.
 
 Run the project's existing Python and Nix checks at the agreed final integration stage. Keep the GitHub Actions workflow manual-dispatch-only during incremental work.
@@ -108,6 +209,7 @@ Document:
 - Tool responsibilities and ownership boundaries.
 - GUI edit → `snapshot` → review diff → Git commit workflow.
 - Repository change → `restore` workflow.
+- Repository update → preview → test → apply workflow.
 - NixOS preview/test/apply/rollback workflow.
 - The distinction between Git source history, NixOS generations and user-data backups.
 - Bootstrap requirements and the reason that `audit` cannot be activated.
@@ -121,9 +223,9 @@ Update `README.md`, `PROJECT_STATUS.md` and relevant project instructions. Do no
 This phase is blocked until the real hardware and boot configuration are available and `nixosConfigurations.workstation` exists.
 
 1. Generate and review the real hardware configuration on the physical computer.
-2. Configure the actual repository path for `nh`.
-3. Run `workstation preview`, then `workstation test`.
-4. Verify that the test activation works and that reboot returns to the prior boot generation.
+2. Configure the actual repository path for nh.
+3. Run `workstation doctor` and `workstation preview`.
+4. Run `workstation test`; verify the temporary activation and reboot recovery to the prior boot generation.
 5. Run `workstation apply` only after successful testing.
 6. Edit one allowlisted application preference through its GUI, run `workstation snapshot`, and review the Git diff.
 7. Change the repository copy, run `workstation restore`, and verify the application receives the restored preference.
