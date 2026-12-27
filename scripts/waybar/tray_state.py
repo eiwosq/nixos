@@ -88,7 +88,7 @@ def save_overflow_count(count: int) -> None:
     try:
         os.fchmod(fd, 0o600)
         with os.fdopen(fd, "w", encoding="ascii") as stream:
-            stream.write(f"{count}\\n")
+            stream.write(f"{count}\n")
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary, path)
