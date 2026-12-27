@@ -31,6 +31,36 @@ let
     text = "printf '~' | wtype -";
   };
 
+  # Start the locked-session idle observer only after swaylock confirms that
+  # the compositor has committed the session lock.
+  lockSession = pkgs.writeShellApplication {
+    name = "workstation-lock-session";
+    runtimeInputs = [
+      pkgs.python3
+      pkgs.swaylock
+      pkgs.swayidle
+      pkgs.sway
+    ];
+    text = ''
+      exec python3 ${../scripts/sway/lock_session.py} \
+        --color "${lib.removePrefix "#" theme.background}"
+    '';
+  };
+
+  idleManager = pkgs.writeShellApplication {
+    name = "workstation-idle-manager";
+    runtimeInputs = [
+      pkgs.swayidle
+      pkgs.systemd
+    ];
+    text = ''
+      exec swayidle -w \
+        timeout 300 "systemctl --user start workstation-lock.service" \
+        before-sleep "systemctl --user start workstation-lock.service" \
+        lock "systemctl --user start workstation-lock.service"
+    '';
+  };
+
   # Home Manager supplies these by default. Disable shortcuts that are not
   # part of the approved Alt-based workflow rather than leaving hidden
   # i3-compatible bindings active.
@@ -249,7 +279,7 @@ in
           "Ctrl+Mod1+m" = "exec workstation-microphone-toggle";
           "Mod4+space" = "exec vicinae toggle";
           "Mod4+v" = "exec vicinae deeplink vicinae://extensions/vicinae/clipboard/history";
-          "Mod4+l" = "exec swaylock --color ${lib.removePrefix "#" theme.background}";
+          "Mod4+l" = "exec ${pkgs.systemd}/bin/systemctl --user start workstation-lock.service";
           "Mod4+Shift+s" = "exec workstation-screenshot-region";
           "Mod4+e" = "exec kitty -- yazi";
 
@@ -281,6 +311,39 @@ in
         { command = "vicinae server"; }
         { command = "lxqt-policykit-agent"; }
       ];
+    };
+  };
+
+  systemd.user.services = {
+    workstation-lock = {
+      Unit = {
+        Description = "Lock the Sway session and manage display power while locked";
+        PartOf = [ "sway-session.target" ];
+        After = [ "sway-session.target" ];
+      };
+      Service = {
+        Type = "notify";
+        NotifyAccess = "main";
+        TimeoutStartSec = "20s";
+        TimeoutStopSec = "10s";
+        KillMode = "control-group";
+        ExecStart = "${lockSession}/bin/workstation-lock-session";
+        ExecStopPost = "${pkgs.sway}/bin/swaymsg 'output * power on'";
+      };
+    };
+
+    workstation-idle = {
+      Unit = {
+        Description = "Automatic and pre-suspend Sway session locking";
+        PartOf = [ "sway-session.target" ];
+        After = [ "sway-session.target" ];
+      };
+      Service = {
+        ExecStart = "${idleManager}/bin/workstation-idle-manager";
+        Restart = "on-failure";
+        RestartSec = "2s";
+      };
+      Install.WantedBy = [ "sway-session.target" ];
     };
   };
 }

@@ -11,10 +11,10 @@
 - The approved Alt navigation, move, split, tab, resize and floating shortcuts are installed. Unwanted Home Manager/i3-compatible default bindings are explicitly suppressed.
 - The unmodified physical grave key (keycode 49 on a standard PC keyboard) switches US/RU layouts. Ctrl+Esc types a literal grave and Ctrl+Alt+Shift+T types a literal tilde via wtype. Super+grave toggles fullscreen for the focused window, including floating windows without converting them to tiled windows. These bindings still need runtime verification in native Wayland and XWayland applications.
 - Initial global actions are wired for Kitty, Yazi, Vicinae, microphone mute, screen lock and region screenshot-to-clipboard. Dunst and the LXQt PolicyKit agent are started for the session.
+- Screen locking and display power management are implemented declaratively: one systemd user lock service handles manual, 300-second idle, logind-requested and pre-suspend locking; it reports readiness only after swaylock confirms the compositor lock. A separate swayidle instance starts at that transition, powers every connected output off after 60 seconds without input, powers them on after any input or system resume, and leaves swaylock active until authentication.
 
 ## Still pending within the broader desktop migration
 
-- The full post-lock 60-second display-power policy and all lock paths.
 - The persistent Vicinae per-application tile/float rules and Sway IPC event service.
 - The monitor-local Alt+Tab switcher (Alt+Tab remains explicitly unbound until it is implemented); this is a Sway/compositor feature, not part of the system input controls panel.
 - The system input behaviors: Right Alt → Left Ctrl remapping, Fn-like Menu/Help navigation, and held scrolling through Super+A/Super+Z and XButton2/XButton1, including the independent Super+Alt+A speed toggle.
@@ -31,4 +31,4 @@ The panel must not manage or duplicate Sway bindings. In particular, Super+grave
 
 ## Validation status
 
-The NixOS 26.11 Sway, Ly and Home Manager option/source interfaces were inspected. The config has not yet been evaluated or built, and no GUI, input, session or hardware behavior has been tested. The repository's automated checks remain deferred until final integration. The audit Flake output is evaluation-only and must never be booted or activated.
+The NixOS 26.11 Sway, Ly, swaylock, swayidle and Home Manager interfaces were inspected against the locked sources. The lock/display-power path is implemented declaratively and has six hardware-independent Python tests, but it has not yet been evaluated, built or runtime-tested in a Sway session. Manual/idle/logind/pre-suspend entry, wake-on-input while remaining locked, output hotplug during lock and resume from suspend still require runtime verification. Other GUI, input, session and hardware behavior is also untested. Repository-wide automated checks remain deferred until final integration. The audit Flake output is evaluation-only and must never be booted or activated.

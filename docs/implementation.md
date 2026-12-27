@@ -1,3 +1,17 @@
+## Sway lock and display power policy — implemented declaratively 2026-12-27
+
+- Added one `workstation-lock.service`. The Sway lock shortcut, idle timeout, logind lock request and pre-suspend hook all start this service, avoiding duplicate locker processes.
+- The lock helper starts swaylock in the foreground with `--ready-fd`. It sends systemd `READY=1` only after swaylock reports that the compositor has committed the lock. The service uses `Type=notify`, so `systemctl start` and the pre-suspend hook wait for the actual lock transition rather than mere process launch.
+- A fresh swayidle monitor is started for each locked session. Its 60-second idle timer therefore begins at lock readiness, not at the previous input event. Any new keyboard/pointer activity runs the resume action immediately, powering every current output back on while swaylock remains active.
+- The display monitor also powers outputs on after system resume. When authentication closes swaylock, the helper stops the monitor and performs a final best-effort power-on. `ExecStopPost` provides an additional cleanup attempt if the helper is stopped unexpectedly.
+- Automatic lock timeout is initially 300 seconds of compositor-observed inactivity. The value is explicit in the generated idle-manager command and can be adjusted centrally.
+- The idle monitor is supervised while locked; if it exits unexpectedly, the helper attempts to restore display power and restart it. Locking itself remains in force even if the display-power helper has a problem.
+
+Validation:
+- The locked Nixpkgs package definitions provide swaylock 1.8.6 and swayidle 1.9.1. The swaylock readiness FD signals that the session is locked; swayidle supports the Wayland idle-notify protocol, pre-suspend/logind lock hooks and resume commands on activity.
+- Added six unit tests for the ready-FD command, 60-second timeout/resume wiring, invalid timeout rejection, systemd readiness notification and Sway output power commands.
+- Nix evaluation/build, Sway session tests and physical display/suspend tests have not been run. CI remains deferred until final integration.
+
 ## Stage 2.1 — Stylix and Atom One Dark — implemented 2026-12-27
 
 Implemented:
