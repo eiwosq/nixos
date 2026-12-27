@@ -92,7 +92,7 @@ Browser and communication packages are already declared. Do not create a duplica
 
 ## 5. Multimedia: what is active and what is not
 
-The legacy home/media.nix is **not imported**. Its old package list includes rmpc, mpd-mpris, parabolic, yt-dlp, handbrake, ffmpeg, flameshot, maim, shotcut, gimp, nsxiv and an X11 capture script. Do not use the file as an active module.
+The legacy home/media.nix is **not imported**. Its old declarations include MPD/rmpc, mpd-mpris, Parabolic, yt-dlp, OBS Studio, HandBrake, FFmpeg, Flameshot, maim, Shotcut, GIMP, nsxiv and an X11 capture script. Do not use the file as an active module.
 
 Current active/runtime ownership:
 - mpv and nsxiv are included as optional Yazi dependencies/openers, not necessarily standalone global packages.
