@@ -9,7 +9,6 @@ let
     runtimeInputs = [
       pkgs.git
       pkgs.nix
-      pkgs.nh
       pkgs.chezmoi
     ];
     text = ''
