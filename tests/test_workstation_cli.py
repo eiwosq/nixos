@@ -17,6 +17,7 @@ from scripts.workstation.config import (
     load_config,
 )
 from scripts.workstation.process import CommandError
+from scripts.workstation import process
 from scripts.workstation.cli import build_parser
 
 
@@ -195,6 +196,22 @@ class SystemTests(WorkstationFixture):
         with patch.object(system.socket, "gethostname", return_value="workstation"):
             system.require_runtime_host(self.config)
 
+    def test_test_command_refuses_wrong_host_before_flake_evaluation(self):
+        with patch.object(system.socket, "gethostname", return_value="nixos"), \
+             patch.object(system, "available_outputs") as outputs:
+            with self.assertRaises(CommandError):
+                system.test(self.config)
+        outputs.assert_not_called()
+
+    def test_apply_refuses_wrong_host_before_any_nh_command(self):
+        with patch.object(system.socket, "gethostname", return_value="nixos"), \
+             patch.object(system, "available_outputs") as outputs, \
+             patch.object(system, "run") as run:
+            with self.assertRaises(CommandError):
+                system.apply(self.config)
+        outputs.assert_not_called()
+        run.assert_not_called()
+
     def test_untracked_nix_sources_are_rejected(self):
         with patch.object(system, "run", return_value=completed("modules/new.nix\n")) as run:
             with self.assertRaisesRegex(CommandError, "Untracked Nix source files"):
@@ -232,6 +249,25 @@ class SettingsTests(WorkstationFixture):
             settings.snapshot(self.config)
         run.assert_not_called()
 
+    def test_snapshot_readds_only_allowlisted_targets(self):
+        target = self.create_config_file()
+        self.config = WorkstationConfig(
+            repo=self.repo, home=self.home, hostname="workstation",
+            flake_output="nixosConfigurations.workstation",
+            source_dir=self.config.source_dir,
+            managed_files=(".config/okularpartrc",),
+        )
+        with patch.object(settings, "_target_paths", return_value=[str(target)]), \
+             patch.object(settings, "_assert_manifest_is_managed"), \
+             patch.object(settings, "_prefix", return_value=["chezmoi"]), \
+             patch.object(settings, "run", return_value=completed()) as run:
+            settings.snapshot(self.config)
+        self.assertEqual(
+            run.call_args_list[0].args[0],
+            ["chezmoi", "re-add", str(target)],
+        )
+        self.assertEqual(run.call_count, 3)
+
     def test_capture_adds_secret_error_flag_and_updates_manifest(self):
         target = self.create_config_file()
         with patch.object(settings, "require_program"), \
@@ -263,6 +299,22 @@ class SettingsTests(WorkstationFixture):
              patch.object(settings, "run", return_value=completed(str(target) + "\n")):
             with self.assertRaisesRegex(CommandError, "already managed by chezmoi"):
                 settings.capture(self.config, str(target))
+
+    def test_restore_cancellation_never_runs_apply(self):
+        self.config = WorkstationConfig(
+            repo=self.repo, home=self.home, hostname="workstation",
+            flake_output="nixosConfigurations.workstation",
+            source_dir=self.config.source_dir,
+            managed_files=(".config/okularpartrc",),
+        )
+        with patch.object(settings, "_prefix", return_value=["chezmoi"]), \
+             patch.object(settings, "_target_paths", return_value=[str(self.home / ".config/okularpartrc")]), \
+             patch.object(settings, "_assert_manifest_is_managed"), \
+             patch.object(settings, "confirm", return_value=False), \
+             patch.object(settings, "run", return_value=completed("settings diff\\n")) as run:
+            settings.restore(self.config)
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(run.call_args.args[0][1], "diff")
 
     def test_restore_applies_only_after_diff_and_confirmation(self):
         self.config = WorkstationConfig(
@@ -296,3 +348,22 @@ class CliTests(WorkstationFixture):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ProcessTests(unittest.TestCase):
+    def test_run_propagates_nonzero_exit_code(self):
+        with patch.object(process.subprocess, "run", return_value=completed(returncode=42, stderr="failure")):
+            with self.assertRaises(CommandError) as raised:
+                process.run(["example", "--flag"])
+        self.assertEqual(raised.exception.returncode, 42)
+        self.assertIn("failure", str(raised.exception))
+
+    def test_run_can_return_nonzero_result_when_check_is_disabled(self):
+        with patch.object(process.subprocess, "run", return_value=completed(returncode=42)):
+            result = process.run(["example"], check=False)
+        self.assertEqual(result.returncode, 42)
+
+    def test_missing_program_is_reported(self):
+        with patch.object(process.shutil, "which", return_value=None):
+            with self.assertRaisesRegex(CommandError, "not found in PATH"):
+                process.require_program("nh")
