@@ -15,16 +15,17 @@ Approved target: NixOS 26.11 stable, x86-64, Wayland/Sway, Waybar, Kitty, Yazi a
 - [Remaining application migration plan](docs/application-migration-plan.md)
 - [Technical audit](docs/audit.md)
 
-## Status
+## Current project state
 
-The host split is in place.
+**Start with [PROJECT_STATUS.md](PROJECT_STATUS.md).** It is the single current-state summary for new chats and contributors. Follow [AGENTS.md](AGENTS.md) before making changes. The implementation and audit documents contain detailed and sometimes historical notes; they are not substitutes for the current status file.
 
-- `nixosConfigurations.audit` is evaluation-only and imports the target system profile from `modules/workstation.nix` plus `home/workstation.nix`. Stage 2.1 is implemented: Stylix is pinned to the matching 26.11 release, Atom One Dark is defined centrally in `home/theme.nix`, and VS Code/GTK/Qt targets consume it. Stage 2.2 now also includes pointer-aware window-switching code, mutable display/EDID configuration, independent wallpaper management, a generated Simp1e One Dark cursor, the approved Waybar module order/interactions and a Kitty shortcut that opens Codex in a separate Sway-managed window. Sway, Waybar, Kitty, Yazi, screenshot/recording and tray components are represented declaratively. Final Nix evaluation/build and live Wayland/hardware validation are still pending. The audit output is evaluation-only and must never be booted or activated.
-- The audit target no longer imports the old i3/X11 desktop, Polybar, WezTerm or Thunar stack. Legacy application groups that still contain X11-specific settings remain withheld until their migration stages.
-- `hosts/vm/configuration.nix`, `home/home.nix`, `modules/desktop-x11.nix` and `modules/files-legacy.nix` preserve the previous X11 prototype as an isolated reference. It is not exposed as a Flake output: its former boot and hardware files are absent, and no device or boot parameters have been fabricated.
-- There is still no deployable physical `workstation` output. Add it only after collecting the actual machine's generated hardware and boot settings. The audit output has a deliberately invalid root device and must never be booted or activated.
+The active target is NixOS 26.11 x86-64 with Sway, Waybar, Kitty, Yazi, Home Manager and Stylix/Atom One Dark. nixosConfigurations.audit is evaluation-only; there is no deployable physical workstation output yet.
 
-The host split, theme foundation and declarative Wayland workflows are committed. Stage-specific Python tests are present for desktop configuration, pointer switching, display identity/modes and cursor recoloring, but the expanded test suite has not yet been executed. Final automated checks, full system build and physical GUI/runtime validation remain pending until integration.
+The active Home Manager profile imports the Wayland desktop, Yazi, Google Drive, Waybar, Zsh, VS Code, development tools, internet/communication apps, KDE Connect and documents. Git Key is included through the active Zsh/Git configuration. Google Drive's rclone/FUSE service is declared, but its personal OAuth remote still requires local setup. Git profiles require local SSH keys and profile registration.
+
+The old home/media.nix and home/storage.nix are not imported into the active profile. Do not import either wholesale. The remaining order is: close desktop checks, account for selected multimedia packages, then integrate documents/storage items as described in [the migration plan](docs/application-migration-plan.md).
+
+Nix evaluation, full audit build, the expanded Python test suite and live Wayland/hardware acceptance remain unverified. The manual workflow is [.github/workflows/check.yml](.github/workflows/check.yml); its full-build option is opt-in. Never boot or activate the audit configuration.
 
 ## Bootstrap (after NixOS installation)
 
