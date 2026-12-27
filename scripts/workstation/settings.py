@@ -55,6 +55,10 @@ def snapshot(config: WorkstationConfig) -> None:
         if not Path(target).is_file():
             raise CommandError(f"Managed settings file is missing: {target}")
     run(_prefix(config) + ["re-add", *targets], cwd=str(config.repo))
+    run(
+        ["git", "-C", str(config.repo), "status", "--short", "--", "local-state/chezmoi"],
+        cwd=str(config.repo),
+    )
     run(["git", "-C", str(config.repo), "diff", "--", "local-state/chezmoi"], cwd=str(config.repo))
 
 
