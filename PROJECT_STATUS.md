@@ -179,10 +179,8 @@ Use each file only for its defined role:
 
 If two documents disagree, inspect the active source/import graph and CI evidence, then update this file and the affected document. Do not carry conflicting statements forward.
 
-## 9. Deferred infrastructure plan
+## 9. Active infrastructure work — configuration management
 
-A separate, approved plan exists for a future configuration-management workflow based on `nh`, `chezmoi`, Git and a unified `workstation` CLI: [deferred configuration-management plan](docs/deferred-configuration-management.md).
+The user explicitly resumed the separate configuration-management workstream on 2026-12-28. Phase 1 (repository audit and preparation) is complete; Phase 2 (tool integration) has not started. The implementation plan and verified pinned-package findings are in [workstation configuration management](docs/deferred-configuration-management.md).
 
-**This work is deferred and is not part of the active desktop/application migration sequence.** Do not start implementing it while continuing the main migration work. The physical acceptance stage is also blocked until the real `hosts/workstation` and `nixosConfigurations.workstation` are created.
-
-The plan is preserved here for later execution. It does not change the current migration order or imply that any of its tools/features are already installed or implemented.
+This workstream is separate from the desktop/application migration order. No `nh`, `chezmoi` or `workstation` feature should be described as installed or implemented yet. The repository still exposes only the evaluation-only `nixosConfigurations.audit`; no system-changing command may target it. Physical acceptance remains blocked until the real `hosts/workstation` and `nixosConfigurations.workstation` are created.
