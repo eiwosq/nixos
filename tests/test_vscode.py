@@ -60,7 +60,14 @@ class VSCodeIntegrationTests(unittest.TestCase):
             SETTINGS["clangd.arguments"],
             ["--background-index", "--header-insertion=iwyu"],
         )
-        self.assertNotIn("cmake.copyCompileCommands", SETTINGS)
+        self.assertEqual(
+            SETTINGS["cmake.copyCompileCommands"],
+            "${workspaceFolder}/compile_commands.json",
+        )
+        self.assertEqual(
+            SETTINGS["cmake.configureSettings"]["CMAKE_EXPORT_COMPILE_COMMANDS"],
+            "ON",
+        )
         self.assertEqual(SETTINGS["C_Cpp.intelliSenseEngine"], "disabled")
 
     def test_global_tasks_use_c17_cpp17_and_maven(self):
@@ -97,14 +104,12 @@ class VSCodeIntegrationTests(unittest.TestCase):
         self.assertIn("/compile_commands.json", ignore)
         self.assertNotIn("compile_commands-dir=build", makefile)
 
-    def test_cmake_template_uses_its_project_local_compilation_database(self):
-        settings = json.loads((TEMPLATES / "cmake/.vscode/settings.json").read_text())
-        clangd = (TEMPLATES / "cmake/.clangd").read_text(encoding="utf-8")
+    def test_cmake_template_needs_no_project_level_vscode_or_clangd_config(self):
         cmake = (TEMPLATES / "cmake/CMakeLists.txt").read_text(encoding="utf-8")
-        self.assertEqual(settings["cmake.generator"], "Ninja")
-        self.assertEqual(settings["cmake.buildDirectory"], "$" + "{workspaceFolder}/build")
-        self.assertIn("CompilationDatabase: build", clangd)
+        self.assertFalse((TEMPLATES / "cmake/.clangd").exists())
+        self.assertFalse((TEMPLATES / "cmake/.vscode").exists())
         self.assertIn("CMAKE_CXX_STANDARD 17", cmake)
+        self.assertIn("CMAKE_EXPORT_COMPILE_COMMANDS ON", cmake)
         self.assertIn("add_test(", cmake)
 
     def test_templates_do_not_add_launch_json(self):

@@ -1,12 +1,11 @@
 # CMake + C++17 starter
 
-This project uses CMake Tools, Ninja and CTest. The workspace settings select Ninja, configure into `build/` and enable compile database generation. The accompanying `.clangd` file points clangd at that project-local database.
+A minimal C++17 CMake project with Ninja and CTest.
 
-CMake Tools can configure the project when it opens. The included tasks also provide explicit CLI equivalents:
+The workstation's global VS Code settings already:
+- pass `CMAKE_EXPORT_COMPILE_COMMANDS=ON` to CMake Tools;
+- ask CMake Tools to copy the generated database to the workspace root as `compile_commands.json`.
 
-- `CMake: Configure` — configure with Ninja and export `compile_commands.json`.
-- `CMake: Build` — build the configured project.
-- `CMake: Test` — build, then run CTest.
-- `CMake: Run` — build, then run the example.
+After opening this directory, run **CMake: Configure** once from the Command Palette. CMake Tools creates the build directory and exports the compilation database. It then copies the database to the project root, where clangd discovers it automatically. No project-level `.vscode/settings.json` or `.clangd` file is needed.
 
-Generated build output is ignored by Git. No global clangd compilation-database path is needed.
+Use CMake Tools to configure/build and the VS Code Testing view to discover and run CTest tests. CMake Tools can launch or debug the selected CMake target; no custom `launch.json` is required.

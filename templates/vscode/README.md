@@ -13,6 +13,6 @@ Available templates:
 - `c17` — one-file C17 project with build/run tasks.
 - `cpp17` — one-file C++17 project with build/run tasks.
 - `make` — C++17 Make project, Makefile Tools integration and Bear-generated `compile_commands.json`.
-- `cmake` — C++17 CMake project using Ninja, CTest and a project-local compilation database.
+- `cmake` — C++17 CMake project using Ninja and CTest; global CMake Tools settings export the compilation database for clangd without project-level editor configuration.
 
 They use the toolchain already declared by the workstation profile: GCC/G++, Make, Bear, CMake, Ninja and clangd. They intentionally contain no `launch.json`; add debugger-specific configuration only inside a project that needs it.

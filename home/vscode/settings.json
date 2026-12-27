@@ -163,5 +163,6 @@
     "osca_3",
     "Work"
   ],
-  "workbench.iconTheme": "vscode-jetbrains-icon-theme-2023-dark"
+  "workbench.iconTheme": "vscode-jetbrains-icon-theme-2023-dark",
+  "cmake.copyCompileCommands": "${workspaceFolder}/compile_commands.json"
 }
