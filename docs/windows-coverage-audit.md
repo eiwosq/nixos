@@ -16,7 +16,7 @@
 
 В NixOS проверялся именно активный профиль workstation: flake → hosts/audit → modules/workstation.nix → home/workstation.nix и импортируемые им Home Manager-модули. Наличие файла в репозитории не считается наличием функции в проектируемой системе: например, home/media.nix и home/storage.nix существуют, но не импортированы активным профилем.
 
-Также разделяются три состояния:
+Для сверки используются пять статусов:
 - **Есть в активном профиле** — конфигурация подключена к целевому workstation-профилю.
 - **Частично** — реализована часть поведения или перенесены только некоторые настройки.
 - **Есть в репозитории, но не активировано** — код/настройки находятся в неимпортируемом модуле.
@@ -296,7 +296,7 @@ Packages-Lock содержит больше программ, чем профи�
 
 - IntelliJ IDEA, DBeaver, DaVinci Resolve, FreeFileSync, HandBrake и Steam — не входят в выбранный базовый набор.
 - Thunar, Dolphin, Xarchiver, Double Commander и другие файловые менеджеры — запрещены требованием оставить только Yazi.
-- Windows sessions, cookies, browser profile IDs, VPN credentials, OBS stream keys, Syncthing IDs, account tokens, application caches and Windows-specific paths — не копируются в Nix store или Git.
+- Сессии Windows-приложений, cookies, идентификаторы профилей браузеров, VPN credentials, OBS stream keys, Syncthing IDs, account tokens, application caches и Windows-specific paths — не копируются в Nix store или Git.
 - Windows monitor IDs, display geometry, device IDs and hardware-specific encoder choices — нужно определить на реальной машине.
 - Отключенные Windows PowerToys/Windhawk features и отвергнутые shortcut remappings не нужно возвращать в проект только ради формального совпадения.
 
