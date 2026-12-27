@@ -75,7 +75,12 @@ class DocumentViewerCacheTests(unittest.TestCase):
         path = self.pdf()
         with patch.object(viewer.subprocess, "run", return_value=Mock(returncode=2)) as run:
             self.assertTrue(viewer.in_use(path))
-        self.assertEqual(run.call_args.args[0][:3], ["fuser", "-s", "--"])
+        self.assertEqual(run.call_args.args[0][:2], ["fuser", "-s"])
+
+    def test_fuser_detects_a_file_open_in_the_current_process(self):
+        path = self.pdf()
+        with path.open("rb"):
+            self.assertTrue(viewer.in_use(path))
 
     def test_fuser_no_process_allows_pruning(self):
         path = self.pdf()

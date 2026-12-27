@@ -47,7 +47,7 @@ def in_use(path):
     """
     try:
         result = subprocess.run(
-            ["fuser", "-s", "--", str(path)],
+            ["fuser", "-s", str(path)],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             check=False,
