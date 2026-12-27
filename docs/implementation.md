@@ -307,7 +307,7 @@ References:
 
 ## Internet and communications
 
-The active workstation Home Manager profile imports `home/internet.nix` and `home/connect.nix`. Declared packages are Google Chrome, Firefox, Telegram Desktop, AmneziaVPN, Crow Translate and KDE Connect. Firefox's reviewed portable preferences and Crow Translate's settings seed are declarative. Accounts, browser sessions, VPN profiles, KDE Connect pairing and OAuth credentials remain local user setup; no credentials or sessions are stored in Git.
+The active workstation Home Manager profile imports `home/internet.nix` and `home/connect.nix`. Declared packages are Google Chrome, Firefox, Telegram Desktop, AmneziaVPN, Crow Translate and KDE Connect. Firefox's reviewed portable preferences and Crow Translate's settings seed are declarative. Accounts, browser sessions, VPN profiles and KDE Connect pairing remain local user setup; no credentials or sessions are stored in Git.
 
 Google Drive is separate from browser/communication migration: `home/google-drive.nix` is active and its rclone/FUSE service is configured declaratively. Only the personal OAuth client and `gdrive:` remote remain to be configured on the target machine. Git Key is also implemented; personal profiles are added after SSH keys are imported.
 
