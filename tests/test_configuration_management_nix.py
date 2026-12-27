@@ -30,7 +30,10 @@ class ConfigurationManagementNixTests(unittest.TestCase):
 
     def test_chezmoi_and_tomlkit_are_in_a_dedicated_home_module(self):
         self.assertIn("pkgs.chezmoi", HOME)
-        self.assertIn("pkgs.python3Packages.tomlkit", HOME)
+        self.assertIn("pkgs.python3.withPackages", HOME)
+        self.assertIn("pythonPackages.tomlkit", HOME)
+        self.assertIn("pkgs.writeShellApplication", HOME)
+        self.assertIn("name = \"workstation\"", HOME)
         self.assertNotIn("programs.nh", HOME)
 
     def test_tool_module_is_imported_by_active_home_profile(self):
