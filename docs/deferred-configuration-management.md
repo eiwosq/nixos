@@ -1,6 +1,6 @@
 # Workstation configuration management
 
-**Status:** Active workstream. Phases 1–4 (audit, tool integration, settings-store setup and CLI source implementation) are complete. Phase 5 regression tests are added; repository-level validation is still pending. This is separate from the desktop/application migration sequence.
+**Status:** Phases 1–4 source implementation and Phase 6 documentation are complete. Phase 5 regression tests are added; repository-level validation is still pending. Phase 7 physical acceptance is blocked until the real workstation host exists. This is separate from the desktop/application migration sequence.
 
 **Purpose:** Provide one safe interface for applying approved NixOS changes, importing selected GUI-edited application settings into Git, restoring those settings, and rolling back system generations.
 
@@ -209,21 +209,23 @@ Updated `tests/test_configuration_management_nix.py` to verify the actual Python
 
 **Exit condition:** the complete repository Python suite passes and the current Flake parses/evaluates. Not yet met.
 
-## Phase 6 — documentation and status
+## Phase 6 — documentation and status (complete)
 
-Document:
+Added [`docs/workstation-cli.md`](workstation-cli.md), the user-facing operating guide. It documents:
 
-- Tool responsibilities and ownership boundaries.
-- GUI edit → `snapshot` → review diff → Git commit workflow.
-- Repository change → `restore` workflow.
-- Repository update → preview → test → apply workflow.
-- NixOS preview/test/apply/rollback workflow.
-- The distinction between Git source history, NixOS generations and user-data backups.
-- Bootstrap requirements and the reason that `audit` cannot be activated.
+- Ownership boundaries between NixOS/Home Manager + nh, chezmoi and Git.
+- Current bootstrap limitation and why the evaluation-only `audit` output must never be activated.
+- Repository discovery and all ten CLI commands, including state-changing behavior.
+- Safe Git update and review workflow.
+- Explicit application-settings capture, GUI edit → `snapshot` → diff review → manual commit, and diff-before-confirmed `restore`.
+- NixOS `doctor` → `preview` → `test` → `apply` and rollback procedures.
+- Path, symlink, secret, allowlist, untracked-Nix, host and concurrency safeguards.
+- The distinction between source history, NixOS generations, selected settings and actual user-data backups.
+- Current validation and physical-acceptance limitations.
 
-Update `README.md`, `PROJECT_STATUS.md` and relevant project instructions. Do not describe runtime acceptance as complete before physical testing.
+Updated `README.md` with a direct guide link, and updated `PROJECT_STATUS.md` to record Phase 6 as complete while preserving the partial-only test status. This implementation plan remains the engineering history; the new guide is the operational entry point.
 
-**Exit condition:** the feature is documented and its implementation/validation state is recorded accurately.
+**Exit condition:** operating procedures and ownership boundaries are documented, and implementation/validation/physical-acceptance states are recorded without overstating them. Complete.
 
 ## Phase 7 — physical workstation acceptance
 
