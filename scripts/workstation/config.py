@@ -80,14 +80,14 @@ def load_config(repo: Path) -> WorkstationConfig:
         raise CommandError("Only hostname=workstation and nixosConfigurations.workstation are permitted.")
 
     source_value = chezmoi.get("source_dir")
-    if not isinstance(source_value, str) or not source_value:
-        raise CommandError("chezmoi.source_dir must be a non-empty repository-relative path.")
-    source_rel = PurePosixPath(source_value)
-    if source_rel.is_absolute() or any(part in {"", ".", ".."} for part in source_rel.parts):
-        raise CommandError("chezmoi.source_dir must stay inside the repository.")
-    source_dir = (repo / Path(*source_rel.parts)).resolve()
-    if not source_dir.is_relative_to(repo.resolve()):
-        raise CommandError("chezmoi source directory escapes the repository.")
+    if source_value != "local-state/chezmoi":
+        raise CommandError("chezmoi.source_dir must be exactly local-state/chezmoi.")
+    source_dir = repo / "local-state" / "chezmoi"
+    if (repo / "local-state").is_symlink() or source_dir.is_symlink():
+        raise CommandError("The repository-local chezmoi source path cannot contain symlinks.")
+    source_dir = source_dir.resolve()
+    if not source_dir.is_relative_to(repo.resolve()) or source_dir == repo.resolve():
+        raise CommandError("chezmoi source directory must remain a dedicated directory inside the repository.")
 
     managed = chezmoi.get("managed_files", [])
     if not isinstance(managed, list):
