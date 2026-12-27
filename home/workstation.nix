@@ -15,6 +15,7 @@ in
 {
   imports = [
     ./desktop-wayland.nix
+    ./configuration-management.nix
     ./yazi.nix
     ./google-drive.nix
     ./waybar.nix
