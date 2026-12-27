@@ -133,7 +133,11 @@ class MainDisplayRestrictionTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "not connected or is ambiguous"):
                     recording.choose_main_output(self.outputs[:1])
                 with self.assertRaisesRegex(RuntimeError, "not connected or is ambiguous"):
+                    selector.choose_main_output(self.outputs[:1])
+                with self.assertRaisesRegex(RuntimeError, "not connected or is ambiguous"):
                     recording.choose_main_output(duplicate)
+                with self.assertRaisesRegex(RuntimeError, "not connected or is ambiguous"):
+                    selector.choose_main_output(duplicate)
 
     def test_region_capture_rejects_secondary_display(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -149,6 +153,8 @@ class MainDisplayRestrictionTests(unittest.TestCase):
                 )
                 with self.assertRaisesRegex(ValueError, "restricted to the configured main display"):
                     recording.validate_main_output((100, 100, 800, 600), self.outputs)
+                with self.assertRaisesRegex(ValueError, "exactly one connected output"):
+                    recording.validate_main_output((1800, 100, 400, 600), self.outputs)
 
 
 if __name__ == "__main__":
