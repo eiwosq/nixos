@@ -265,6 +265,7 @@ let
       format = "{text}";
       tooltip = true;
       "on-click" = "kitty --title Docker -- lazydocker";
+      "hide-empty-text" = true;
     };
 
     "custom/gpu" = {
@@ -273,6 +274,7 @@ let
       interval = 3;
       format = "{text}";
       tooltip = true;
+      "hide-empty-text" = true;
     };
 
     "custom/camera" = {
@@ -282,6 +284,7 @@ let
       format = "{text}";
       tooltip = true;
       "on-click-right" = "\${status}/bin/workstation-waybar-status camera details";
+      "hide-empty-text" = true;
     };
 
     "custom/recording" = {
@@ -331,6 +334,7 @@ let
       "on-click" = "\${brightness}/bin/workstation-brightness menu";
       "on-scroll-up" = "\${brightness}/bin/workstation-brightness up";
       "on-scroll-down" = "\${brightness}/bin/workstation-brightness down";
+      "hide-empty-text" = true;
     };
 
     network = {
@@ -366,7 +370,7 @@ let
       interval = 10;
       format = "{text}";
       tooltip = true;
-      "on-click" = "${status}/bin/workstation-waybar-status power-profile menu";
+      "hide-empty-text" = true;
     };
 
     "custom/power-profile" = {
@@ -376,6 +380,7 @@ let
       format = "{text}";
       tooltip = true;
       "on-click" = "\${status}/bin/workstation-waybar-status power-profile menu";
+      "hide-empty-text" = true;
     };
 
     tray = {
