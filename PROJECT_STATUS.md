@@ -134,7 +134,9 @@ Yazi is still the only file manager/archive UI. The existing RAR-capable 7-Zip i
 
 See `docs/storage.md` for pairing, folder and acceptance procedures.
 
-## 6.1 Newly approved system utilities and GUI requirements (documentation only)
+## 6. Immediate known gaps
+
+### Newly approved system utilities and GUI requirements (documentation only)
 
 The following decisions were approved at HEAD `177dda5e06a98bfe6efddf242d51f80ac3797ae8`. They are requirements, not active Nix declarations; no package installation or runtime acceptance is implied.
 
@@ -145,7 +147,6 @@ The following decisions were approved at HEAD `177dda5e06a98bfe6efddf242d51f80ac
 - **Advanced audio:** Qpwgraph is only an optional candidate if normal PipeWire control through Waybar and pavucontrol proves insufficient.
 - **Display settings:** a Windows-like GUI with draggable monitor rectangles is approved for a later phase. It must control relative logical positions (and thus pointer transitions), resolution/refresh, scale, rotation and enable/disable, with preview/confirmation and automatic rollback. It must integrate with the existing EDID-based `workstation-display` state/backend; `nwg-displays` must not be dropped in unchanged if it creates a parallel connector-based config source.
 
-## 6. Immediate known gaps
 
 - UDisks2 and udiskie are not active; the selected future behavior is explicit manual mount/unmount/safe eject through a tray menu, with Yazi remaining the only file manager.
 - KDE Kamoso and Audacity are approved package-only additions for camera use and microphone recording, respectively; neither is currently declared in the active profile.
