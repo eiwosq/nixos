@@ -16,8 +16,8 @@ No further package declarations are needed for these applications. The remaining
 
 1. Open a PDF and confirm Okular's inverted page colors, Fit Page default, tabs and per-document reading position; press `Shift+I` to turn inversion off and on.
 2. Open representative DOCX, XLSX and PPTX files from Yazi and the desktop. Check conversion fidelity, repeated opens, cache reuse, 30-day pruning, the 256 MiB limit and LibreOffice fallback.
-3. Open representative documents in LibreOffice and confirm fonts/layout on the Linux system.
-4. Launch Qalculate through both the desktop entry and CLI.
+3. LibreOffice needs no separate profile/configuration migration; its normal use is covered by representative document conversion checks.
+4. Qalculate is installed with GUI and CLI packages but left at defaults. No settings migration, additional configuration or calculator-specific acceptance task is required.
 5. After the real vault contents have been safely copied/recovered into `~/Data/Notes`, open that existing folder in Obsidian using **Manage Vaults → Open folder as vault** (not **Create new vault**). Check notes, relative links, attachments and plugins on a disposable copy before live synchronization. The backup contains only compiled plugin `main.js` files, not manifests or plugin data; reinstall any desired community plugins through Obsidian rather than copying those scripts.
 
 ## Syncthing
