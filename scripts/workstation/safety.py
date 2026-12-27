@@ -80,7 +80,7 @@ def validate_target(config: WorkstationConfig, value: str, *, must_exist: bool =
             raise CommandError("Hard-linked files are not eligible for capture.")
         if metadata.st_size > 5 * 1024 * 1024:
             raise CommandError("Files larger than 5 MiB are not eligible for capture.")
-        if b"\\0" in lexical.read_bytes():
+        if b"\0" in lexical.read_bytes():
             raise CommandError("Binary files are not eligible for application-settings capture.")
     return relative, lexical
 
