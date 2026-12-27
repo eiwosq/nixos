@@ -307,17 +307,11 @@ References:
 
 ## Internet and communications
 
-Added Chrome (default HTTP/HTTPS and HTML handler), Firefox, Telegram Desktop, AmneziaVPN and Crow Translate. No Discord, extra VPN client, terminal Telegram or keyboard-navigation extensions. Browser profiles and credentials remain mutable and outside Git. No forced browser policies or automatic VPN connection. Bitwarden Desktop is intentionally excluded; the user will install the Bitwarden extensions manually in Chrome and Firefox. Crow Translate should use the native Qt 6 NixOS package and Stylix Qt integration (`qtct`/`qt6ct`) for the Atom One Dark palette; verify that the main window, settings and tray menu inherit the theme, and avoid AppImage/Flatpak variants if they bypass host Qt styling. Other browser extension installation, Crow Translate selection shortcuts, Telegram URL handler and tray behavior remain to be tested/configured. AmneziaVPN package availability and privileged networking helper integration must be checked on the locked Nixpkgs revision and target; no broad sudo or device permissions added. Package names and desktop IDs are provisional until evaluation and runtime checks. No Nix build performed.
+The active workstation Home Manager profile imports `home/internet.nix` and `home/connect.nix`. Declared packages are Google Chrome, Firefox, Telegram Desktop, AmneziaVPN, Crow Translate and KDE Connect. Firefox's reviewed portable preferences and Crow Translate's settings seed are declarative. Accounts, browser sessions, VPN profiles, KDE Connect pairing and OAuth credentials remain local user setup; no credentials or sessions are stored in Git.
 
-## Multimedia
+Google Drive is separate from browser/communication migration: `home/google-drive.nix` is active and its rclone/FUSE service is configured declaratively. Only the personal OAuth client and `gdrive:` remote remain to be configured on the target machine. Git Key is also implemented; personal profiles are added after SSH keys are imported.
 
-Added MPD with local-only TCP listener and PipeWire output, rmpc, mpd-mpris bridge started by i3 for Polybar, mpv, Parabolic, yt-dlp, FFmpeg, OBS Studio, Shotcut, GIMP, nsxiv and Flameshot. HandBrake was considered but is excluded from the approved package set; FFmpeg remains required for recording, previews and multimedia support. Music directory defaults to ~/Music; create/populate it and run mpc-equivalent library update in rmpc. No automatic playback. Yazi media opener uses mpv; GUI playback is the baseline, terminal video rendering deferred. MIME associations provisional until desktop IDs are checked.
-
-Print saves the whole screen, Alt+Print saves the active window, Super+Shift+E opens Flameshot region annotation, Super+Shift+X opens OBS (does not start recording automatically). Existing Super+Shift+S clipboard capture retained. Bare Shift+E/X not intercepted to preserve typing. Screenshot directory ~/Pictures/Screenshots chosen provisionally; unique filenames and cleanup on capture failure. Both OBS recording profiles, scene collections and initial recording hotkeys are now seeded by Home Manager. Screen/window portal permission, webcam selection, audio sources, actual recording and profile switching still require target-session checks; no automatic recording. rmpc theme/keymap, MPD bridge behavior, audio output, actual screenshot bindings and package availability require runtime checks. Fixed Polybar script path from home/ to repository scripts/. No Nix evaluation or build performed.
-
-## Phone integration and region recording
-
-KDE Connect Home Manager service and indicator enabled; pair manually. Firewall ports TCP/UDP 1714-1764 are not opened globally; allow on a trusted interface after identifying it. Android clipboard restrictions apply. Legacy X11 recording: `slop` selects a region and a transient user service runs FFmpeg with `x11grab`; this is not OBS. The Wayland target will use `slurp` + `wf-recorder` and FFmpeg for segment concatenation; no audio is enabled by default. OBS remains separate.
+Windhawk's saved settings and shortcut ownership were reconciled earlier. Do not repeat that audit.
 
 ## Documents
 
