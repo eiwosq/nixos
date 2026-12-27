@@ -13,6 +13,29 @@
 
   # The NixOS Sway module includes the shared Wayland session module, which
   # configures Polkit, swaylock PAM, XWayland and GTK/WLR portal integration.
+  # Hardware-agnostic keyboard remapping. Device IDs remain wildcard until
+  # the actual keyboard inventory is available; no physical identifiers guessed.
+  services.keyd = {
+    enable = true;
+    keyboards.default = {
+      ids = [ "*" ];
+      settings = {
+        main = {
+          rightalt = "leftcontrol";
+          menu = "layer(nav)";
+          help = "layer(nav)";
+        };
+        nav = {
+          left = "home";
+          right = "end";
+          up = "pageup";
+          down = "pagedown";
+          backspace = "delete";
+        };
+      };
+    };
+  };
+
   services.displayManager = {
     defaultSession = "sway";
     ly = {

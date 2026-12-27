@@ -18,7 +18,7 @@
   programs.zsh.enable = true;
   users.users.ilumjin = {
     isNormalUser = true;
-    extraGroups = [ "wheel" "networkmanager" ];
+    extraGroups = [ "wheel" "networkmanager" "uinput" ];
     shell = pkgs.zsh;
   };
 

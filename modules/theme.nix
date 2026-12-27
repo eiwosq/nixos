@@ -27,6 +27,8 @@ in
     };
   };
 
+  fonts.packages = [ pkgs.noto-fonts-color-emoji ];
+
   # Expose the active profile ID to future theme-management tools.
   environment.etc."workstation/theme".text = "${theme.id}\n";
 }

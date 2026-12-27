@@ -61,6 +61,39 @@ let
     '';
   };
 
+  windowRules = pkgs.writeShellApplication {
+    name = "workstation-window-rules";
+    runtimeInputs = [ pkgs.python3 pkgs.sway pkgs.vicinae ];
+    text = "exec python3 ${../scripts/sway/window_rules.py} \"$@\"";
+  };
+
+  windowSwitcher = pkgs.writeShellApplication {
+    name = "workstation-window-switcher";
+    runtimeInputs = [ pkgs.python3 pkgs.sway ];
+    text = "exec python3 ${../scripts/sway/window_switcher.py} \"$@\"";
+  };
+
+  scrollAction = pkgs.writeShellApplication {
+    name = "workstation-scroll";
+    runtimeInputs = [ pkgs.python3 ];
+    text = "exec python3 ${../scripts/sway/scroll_action.py} \"$@\"";
+  };
+
+  capture = pkgs.writeShellApplication {
+    name = "workstation-capture";
+    runtimeInputs = [ pkgs.python3 pkgs.sway pkgs.grim pkgs.slurp pkgs.wl-clipboard pkgs.libnotify ];
+    text = "exec python3 ${../scripts/wayland/capture.py} \"$@\"";
+  };
+
+  recording = pkgs.writeShellApplication {
+    name = "workstation-recording";
+    runtimeInputs = [
+      pkgs.python3 pkgs.wf-recorder pkgs.sway pkgs.slurp
+      pkgs.systemd pkgs.ffmpeg pkgs.yad pkgs.libnotify
+    ];
+    text = "exec python3 ${../scripts/wayland/recording.py} \"$@\"";
+  };
+
   # Home Manager supplies these by default. Disable shortcuts that are not
   # part of the approved Alt-based workflow rather than leaving hidden
   # i3-compatible bindings active.
@@ -130,6 +163,11 @@ in
     microphoneToggle
     typeBacktick
     typeTilde
+    windowRules
+    windowSwitcher
+    scrollAction
+    capture
+    recording
   ];
 
   services.dunst = {
@@ -169,6 +207,17 @@ in
     # directory. Home Manager's generated config must include it explicitly.
     extraConfigEarly = ''
       include /etc/sway/config.d/*
+    '';
+
+    # Release bindings are required for hold-to-scroll; the generated keymap
+    # above owns the key-down event and these stop the matching worker.
+    extraConfig = ''
+      bindsym --release Mod4+a exec workstation-scroll stop super-a
+      bindsym --release Mod4+z exec workstation-scroll stop super-z
+      bindsym button8 exec workstation-scroll start xbutton1
+      bindsym --release button8 exec workstation-scroll stop xbutton1
+      bindsym button9 exec workstation-scroll start xbutton2
+      bindsym --release button9 exec workstation-scroll stop xbutton2
     '';
 
     config = {
@@ -282,6 +331,16 @@ in
           "Mod4+l" = "exec ${pkgs.systemd}/bin/systemctl --user start workstation-lock.service";
           "Mod4+Shift+s" = "exec workstation-screenshot-region";
           "Mod4+e" = "exec kitty -- yazi";
+          # Application switching uses the focused window's output as the
+          # available Sway-IPC scope; pointer-output scoping is not exposed by IPC.
+          "Mod1+Tab" = "exec workstation-window-switcher";
+          "Mod1+Shift+Tab" = "exec workstation-window-switcher --backward";
+          "Mod4+a" = "exec workstation-scroll start super-a";
+          "Mod4+z" = "exec workstation-scroll start super-z";
+          "Mod4+Mod1+a" = "exec workstation-scroll speed";
+          "Mod4+Shift+x" = "exec workstation-recording menu";
+          "Print" = "exec workstation-capture screen";
+          "Mod1+Print" = "exec workstation-capture window";
 
           # Type literal characters independently of the active keyboard layout.
           "Ctrl+Escape" = "exec workstation-type-backtick";
@@ -310,6 +369,7 @@ in
       startup = [
         { command = "vicinae server"; }
         { command = "lxqt-policykit-agent"; }
+        { command = "workstation-scroll session-start"; }
       ];
     };
   };
@@ -345,5 +405,24 @@ in
       };
       Install.WantedBy = [ "sway-session.target" ];
     };
+
+    workstation-window-rules = {
+      Unit = {
+        Description = "Apply persistent Sway application floating rules";
+        PartOf = [ "sway-session.target" ];
+        After = [ "sway-session.target" ];
+      };
+      Service = {
+        ExecStart = "${windowRules}/bin/workstation-window-rules watch";
+        Restart = "on-failure";
+        RestartSec = "2s";
+      };
+      Install.WantedBy = [ "sway-session.target" ];
+    };
+  };
+
+  home.file.".local/share/vicinae/scripts/window-behavior.py" = {
+    source = ../scripts/vicinae/window-behavior.py;
+    executable = true;
   };
 }
