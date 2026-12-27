@@ -43,7 +43,7 @@ class WaybarNixInterpolationTests(unittest.TestCase):
 
     def test_empty_hardware_modules_are_hidden(self):
         config_start = SOURCE.index("  config = {")
-        config_end = SOURCE.index("\\nin\\n{", config_start)
+        config_end = SOURCE.index("\nin\n{", config_start)
         config = SOURCE[config_start:config_end]
 
         for name in (
@@ -56,15 +56,15 @@ class WaybarNixInterpolationTests(unittest.TestCase):
         ):
             with self.subTest(module=name):
                 start = config.index('"' + name + '" = {')
-                end = config.index("\\n    };", start)
+                end = config.index("\n    };", start)
                 self.assertIn('"hide-empty-text" = true;', config[start:end])
 
     def test_battery_widget_has_no_unrelated_power_profile_action(self):
         config_start = SOURCE.index("  config = {")
-        config_end = SOURCE.index("\\nin\\n{", config_start)
+        config_end = SOURCE.index("\nin\n{", config_start)
         config = SOURCE[config_start:config_end]
         start = config.index('"custom/battery" = {')
-        end = config.index("\\n    };", start)
+        end = config.index("\n    };", start)
 
         self.assertNotIn("power-profile menu", config[start:end])
 
