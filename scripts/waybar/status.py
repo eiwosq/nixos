@@ -14,6 +14,8 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from typing import Any
 
+from tray_state import load_overflow_count
+
 
 def run(*args: str, timeout: float = 2.0) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
@@ -329,12 +331,7 @@ def power_profile(menu: bool = False) -> None:
 
 
 def tray() -> None:
-    runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
-    count_path = runtime / "workstation-waybar" / "overflow-count"
-    try:
-        count = max(0, int(count_path.read_text(encoding="ascii").strip()))
-    except (OSError, ValueError):
-        count = 0
+    count = load_overflow_count()
     state = "active" if count else "idle"
     emit("›", f"Manage tray icons; {count} currently hidden", state)
 
