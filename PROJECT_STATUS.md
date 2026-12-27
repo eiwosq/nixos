@@ -138,7 +138,7 @@ See `docs/storage.md` for pairing, folder and acceptance procedures.
 
 ### Newly approved system utilities and GUI requirements (documentation only)
 
-The following decisions were approved at HEAD `177dda5e06a98bfe6efddf242d51f80ac3797ae8`. They are requirements, not active Nix declarations; no package installation or runtime acceptance is implied.
+The following decisions are recorded in the approved requirements and migration plan. They are not active Nix declarations; no package installation or runtime acceptance is implied.
 
 - **Bluetooth:** BlueZ is enabled, but no Blueman manager or Waybar Bluetooth module is active. Planned design: enable Blueman, add Waybar's native Bluetooth module, use one Nerd Font glyph per state, place the connected-device count and names in the tooltip only, and open `blueman-manager` on click.
 - **Removable storage:** UDisks2 and udiskie are not active. Planned design: a tray menu and notifications for manual mount/unmount/safe eject, with automount disabled initially. Browse mounted volumes in Yazi; do not add another file manager.
