@@ -1,12 +1,12 @@
 # Documents and storage migration
 
-This document records the active package/service configuration and the remaining machine-specific setup. It does not contain device IDs, credentials, real user data or assumed filesystem paths.
+This document records the active package/service configuration and the remaining machine-specific setup. It excludes device IDs, credentials and real user data, and distinguishes approved target paths from changes not yet applied to active modules.
 
 ## Documents
 
 The active `home/documents.nix` module provides:
 
-- **Obsidian** with a one-time global preference seed. The actual vault path and vault-local themes/plugins are deliberately not set until the filesystem layout is fixed. Keep the existing vault untouched; test migration and synchronization against a copy.
+- **Obsidian** with a one-time global preference seed. The planned vault directory is `~/Data/Notes`; the application must still be pointed at the existing vault. Keep the original vault untouched and test migration/settings and synchronization against a copy.
 - **Okular** with a first-run reading-preference seed. After first launch, Okular owns its writable settings.
 - **LibreOffice** for editing and converting DOCX/XLSX/PPTX files.
 - **Qalculate** as both GUI and CLI.

@@ -117,7 +117,7 @@ Package attribute names were checked against the repository's pinned Nixpkgs rev
 
 ## 6. Documents and storage
 
-The active document module is `home/documents.nix`. It declares Obsidian, Okular, LibreOffice, Qalculate and the `document-viewer` conversion wrapper. Global preference seeds are first-run only; the actual Obsidian vault and vault-local plugins/settings remain pending the final directory layout. No package work is outstanding for this group; PDF/Office conversion, reading preferences and representative document workflows require target runtime acceptance.
+The active document module is `home/documents.nix`. It declares Obsidian, Okular, LibreOffice, Qalculate and the `document-viewer` conversion wrapper. Global preference seeds are first-run only; the planned Obsidian vault path is `~/Data/Notes`, but the application still needs to be pointed at the vault and its existing content checked on a copy before live synchronization. No package work is outstanding for this group; PDF/Office conversion, reading preferences and representative document workflows require target runtime acceptance.
 
 The active storage module is `home/storage.nix`. It declares:
 - Syncthing user service, local Web UI at `127.0.0.1:8384`, no tray, filesystem watcher enabled, 10-second watcher delay and 3,600-second rescan defaults for newly added folders. `overrideDevices` and `overrideFolders` are false; the phone and complete folder definitions remain GUI-managed.
