@@ -13,15 +13,18 @@ from .config import WorkstationConfig
 from .process import CommandError
 
 
+# Never capture identity stores, browser profiles, caches or application state.
 BLOCKED_PARTS = {
-    ".ssh", ".gnupg", ".pki", ".mozilla", ".config/google-chrome",
-    ".config/chromium", ".config/microsoft-edge", ".local/share/keyrings",
-    ".local/share/syncthing", ".config/syncthing", ".config/AmneziaVPN",
-    ".config/Nextcloud", ".cache",
+    ".ssh", ".gnupg", ".pki", ".mozilla", ".cache",
 }
 BLOCKED_PREFIXES = (
     ".config/sway", ".config/waybar", ".config/kitty", ".config/yazi",
-    ".config/zsh", ".config/Code", ".vscode", ".local/share",
+    ".config/zsh", ".config/Code", ".config/gtk-3.0", ".config/gtk-4.0",
+    ".config/qt5ct", ".config/qt6ct", ".config/obsidian",
+    ".config/google-chrome", ".config/chromium", ".config/microsoft-edge",
+    ".config/BraveSoftware", ".config/syncthing", ".config/AmneziaVPN",
+    ".config/Nextcloud", ".config/TelegramDesktop", ".vscode",
+    ".local/share",
 )
 BLOCKED_NAMES = {
     "cookies", "cookies-journal", "login data", "login data for account",
@@ -40,10 +43,7 @@ def _reject_symlink_components(path: Path, boundary: Path) -> None:
 
 def validate_target(config: WorkstationConfig, value: str, *, must_exist: bool = True) -> tuple[str, Path]:
     raw = Path(value).expanduser()
-    if raw.is_absolute():
-        candidate = raw
-    else:
-        candidate = config.home / raw
+    candidate = raw if raw.is_absolute() else config.home / raw
 
     try:
         lexical = Path(os.path.abspath(candidate))
@@ -61,7 +61,10 @@ def validate_target(config: WorkstationConfig, value: str, *, must_exist: bool =
         raise CommandError("The home directory itself cannot be captured.")
     parts = set(Path(relative).parts)
     lowered = relative.lower()
-    if parts & BLOCKED_PARTS or any(lowered == item or lowered.startswith(item + "/") for item in BLOCKED_PREFIXES):
+    blocked_prefixes = tuple(item.lower() for item in BLOCKED_PREFIXES)
+    if parts & BLOCKED_PARTS or any(
+        lowered == item or lowered.startswith(item + "/") for item in blocked_prefixes
+    ):
         raise CommandError(f"This path is reserved for system-managed or sensitive state: {relative}")
     if Path(relative).name.lower() in BLOCKED_NAMES:
         raise CommandError(f"This filename is not eligible for capture: {relative}")
