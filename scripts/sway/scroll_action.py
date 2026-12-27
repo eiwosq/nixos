@@ -105,41 +105,99 @@ def pid_path(name: str) -> Path:
     return runtime_dir() / f"{name}.pid"
 
 
+def worker_lock(name: str):
+    if name not in DIRECTIONS:
+        raise ValueError("unknown input action")
+    return (runtime_dir() / f"{name}.lock").open("a")
+
+
+def read_worker_pid(path: Path) -> int | None:
+    try:
+        pid = int(path.read_text(encoding="ascii").strip())
+    except (OSError, ValueError):
+        return None
+    return pid if pid > 1 else None
+
+
+def worker_process_matches(pid: int, name: str) -> bool:
+    """Avoid signalling an unrelated process if a stale PID was reused."""
+    try:
+        argv = [
+            item.decode(errors="replace")
+            for item in Path(f"/proc/{pid}/cmdline").read_bytes().split(bytes((0,)))
+            if item
+        ]
+    except OSError:
+        return False
+    try:
+        script_index = argv.index(str(Path(__file__).resolve()))
+    except ValueError:
+        return False
+    return argv[script_index + 1:script_index + 3] == ["worker", name]
+
+
+def worker_command(name: str) -> list[str]:
+    if name not in DIRECTIONS:
+        raise ValueError("unknown scroll action")
+    return [sys.executable, str(Path(__file__).resolve()), "worker", name]
+
+
 def start(name: str) -> None:
     if name not in DIRECTIONS:
         raise ValueError("unknown scroll action")
     if not enabled(name):
         return
+
     path = pid_path(name)
-    if path.exists():
-        try:
-            pid = int(path.read_text())
-            os.kill(pid, 0)
+    with worker_lock(name) as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        previous_pid = read_worker_pid(path)
+        if previous_pid is not None and worker_process_matches(previous_pid, name):
             return
-        except (OSError, ValueError):
+        path.unlink(missing_ok=True)
+        process = subprocess.Popen(
+            worker_command(name),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+            close_fds=True,
+        )
+        temporary = path.with_suffix(".tmp")
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="ascii") as stream:
+            stream.write(str(process.pid))
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+
+
+def clear_worker_pid(name: str) -> None:
+    """Remove the PID file only when it still belongs to this worker."""
+    path = pid_path(name)
+    with worker_lock(name) as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if read_worker_pid(path) == os.getpid():
             path.unlink(missing_ok=True)
-    command = [sys.executable, str(Path(__file__).resolve()), "--worker", name, DIRECTIONS[name]]
-    process = subprocess.Popen(
-        command,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        start_new_session=True,
-        close_fds=True,
-    )
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(str(process.pid))
-    os.replace(temporary, path)
 
 
 def stop(name: str) -> None:
+    if name not in DIRECTIONS:
+        raise ValueError("unknown input action")
     path = pid_path(name)
-    try:
-        pid = int(path.read_text())
-        os.kill(pid, signal.SIGTERM)
-    except (OSError, ValueError):
-        pass
-    path.unlink(missing_ok=True)
+    with worker_lock(name) as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        pid = read_worker_pid(path)
+        if pid is None:
+            path.unlink(missing_ok=True)
+            return
+        if not worker_process_matches(pid, name):
+            path.unlink(missing_ok=True)
+            return
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            path.unlink(missing_ok=True)
 
 
 def iowr(letter: str, number: int, size: int) -> int:
@@ -187,22 +245,26 @@ def worker(name: str, direction: str) -> int:
             fcntl.ioctl(fd, 0x5502)  # UI_DEV_DESTROY
         finally:
             os.close(fd)
-            pid_path(name).unlink(missing_ok=True)
+            clear_worker_pid(name)
     return 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["start", "stop", "speed", "enable", "disable", "status", "session-start"])
+    parser.add_argument(
+        "command",
+        choices=["start", "stop", "speed", "enable", "disable", "status", "session-start", "worker"],
+    )
     parser.add_argument("action", nargs="?", choices=ACTIONS)
-    parser.add_argument("--worker", nargs=2, metavar=("ACTION", "DIRECTION"))
     args = parser.parse_args()
 
     try:
-        if args.worker:
-            return worker(args.worker[0], args.worker[1])
+        if args.command == "worker":
+            if args.action not in DIRECTIONS:
+                parser.error("worker requires one of the four scroll directions")
+            return worker(args.action, DIRECTIONS[args.action])
         if args.command == "session-start":
-            speed_path().write_text("slow\\n")
+            speed_path().write_text("slow\n", encoding="ascii")
             return 0
         if args.command == "speed":
             if enabled("speed-toggle"):

@@ -1,3 +1,15 @@
+## Sway system input and window behavior — implemented declaratively 2026-12-27
+
+- keyd provides Right Alt → Left Ctrl and the held Menu/Help navigation layer.
+- Held scrolling for Super+A/Super+Z and XButton1/XButton2 uses a dedicated uinput wheel device. The four directions and the speed toggle keep independent mutable state outside the Nix store. NixOS `hardware.uinput.enable` and user group access are configured.
+- Fixed the held-scroll worker CLI: background processes now use the explicit `worker <action>` subcommand instead of an invalid `--worker` option. Per-direction locks, PID ownership checks and worker-owned cleanup avoid stale-PID signalling and cleanup races.
+- Added the Vicinae script command "Window behavior for this application". Wayland identities use `app_id`; XWayland defaults to `class` and uses `instance` only where simultaneous same-class instances require disambiguation. Per-app rules are persisted atomically and applied to new windows through one Sway IPC event subscription.
+- Alt+Tab / Alt+Shift+Tab cycle normal application windows on the focused window's output. This remains an explicit fallback, not pointer-local behavior: Sway IPC does not expose pointer coordinates.
+
+Validation:
+- Added hardware-independent unit tests for worker CLI dispatch and lifecycle, XWayland identity/rule matching, and output-scoped window cycling.
+- Tests, Nix evaluation and build have not been run in this incremental slice. No physical keyboard, mouse, uinput, Wayland or monitor tests have been performed. Full automated checks remain deferred until final integration.
+
 ## Sway lock and display power policy — implemented declaratively 2026-12-27
 
 - Added one `workstation-lock.service`. The Sway lock shortcut, idle timeout, logind lock request and pre-suspend hook all start this service, avoiding duplicate locker processes.

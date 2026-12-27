@@ -81,7 +81,9 @@ def focused_container(tree: dict[str, Any]) -> dict[str, Any] | None:
     return next((node for node in walk(tree) if node.get("focused")), None)
 
 
-def identity(container: dict[str, Any]) -> tuple[str, dict[str, str]] | None:
+def identity(
+    container: dict[str, Any], *, include_instance: bool = False
+) -> tuple[str, dict[str, str]] | None:
     app_id = container.get("app_id")
     if isinstance(app_id, str) and app_id.strip():
         return "wayland:" + app_id, {"kind": "wayland", "app_id": app_id}
@@ -90,10 +92,52 @@ def identity(container: dict[str, Any]) -> tuple[str, dict[str, str]] | None:
     klass = properties.get("class")
     instance = properties.get("instance") or ""
     if isinstance(klass, str) and klass.strip():
-        return (
-            "xwayland:" + klass + ":" + str(instance),
-            {"kind": "xwayland", "class": klass, "instance": str(instance)},
-        )
+        key = "xwayland:" + klass
+        descriptor = {"kind": "xwayland", "class": klass}
+        if include_instance and str(instance).strip():
+            instance = str(instance)
+            key += ":" + instance
+            descriptor["instance"] = instance
+        return key, descriptor
+    return None
+
+
+def needs_instance_disambiguation(
+    tree: dict[str, Any], container: dict[str, Any]
+) -> bool:
+    matched = identity(container)
+    if not matched or matched[1]["kind"] != "xwayland":
+        return False
+    properties = container.get("window_properties") or {}
+    current_instance = str(properties.get("instance") or "").strip()
+    if not current_instance:
+        return False
+    klass = matched[1]["class"]
+    instances = set()
+    for candidate in walk(tree):
+        if not eligible(candidate):
+            continue
+        candidate_properties = candidate.get("window_properties") or {}
+        if candidate_properties.get("class") == klass:
+            instance = str(candidate_properties.get("instance") or "").strip()
+            if instance:
+                instances.add(instance)
+    return len(instances) > 1
+
+
+def matching_rule(
+    container: dict[str, Any], rules: dict[str, Any]
+) -> dict[str, Any] | None:
+    specific = identity(container, include_instance=True)
+    if specific:
+        rule = rules.get(specific[0])
+        if isinstance(rule, dict):
+            return rule
+    base = identity(container)
+    if base:
+        rule = rules.get(base[0])
+        if isinstance(rule, dict):
+            return rule
     return None
 
 
@@ -130,8 +174,10 @@ def apply(container_id: int, mode: str) -> None:
     swaymsg("-q", f"[con_id={int(container_id)}] floating {command}")
 
 
-def store_rule(container: dict[str, Any], action: str) -> str:
-    matched = identity(container)
+def store_rule(
+    container: dict[str, Any], action: str, *, include_instance: bool = False
+) -> str:
+    matched = identity(container, include_instance=include_instance)
     if not matched:
         raise RuntimeError("The focused window has no stable app_id or XWayland class")
     key, descriptor = matched
@@ -157,11 +203,13 @@ def store_rule(container: dict[str, Any], action: str) -> str:
 
 
 def menu() -> int:
-    container = focused_container(get_tree())
+    tree = get_tree()
+    container = focused_container(tree)
     if container is None or not eligible(container):
         print("Focused container is not a normal application window", file=sys.stderr)
         return 2
-    matched = identity(container)
+    include_instance = needs_instance_disambiguation(tree, container)
+    matched = identity(container, include_instance=include_instance)
     assert matched is not None
     _, descriptor = matched
     if descriptor["kind"] == "wayland":
@@ -181,19 +229,15 @@ def menu() -> int:
     action = result.stdout.strip()
     if result.returncode or action not in ACTIONS:
         return 0
-    print(store_rule(container, action))
+    print(store_rule(container, action, include_instance=include_instance))
     return 0
 
 
 def apply_event(container: dict[str, Any]) -> None:
     if not eligible(container):
         return
-    matched = identity(container)
-    if not matched:
-        return
-    key, _ = matched
-    rule = load_rules()["rules"].get(key)
-    if not isinstance(rule, dict):
+    rule = matching_rule(container, load_rules()["rules"])
+    if rule is None:
         return
     mode = rule.get("mode")
     if mode in {"tile", "float"}:

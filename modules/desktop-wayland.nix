@@ -13,6 +13,9 @@
 
   # The NixOS Sway module includes the shared Wayland session module, which
   # configures Polkit, swaylock PAM, XWayland and GTK/WLR portal integration.
+  # The held-scroll backend creates a narrowly scoped virtual wheel with uinput.
+  hardware.uinput.enable = true;
+
   # Hardware-agnostic keyboard remapping. Device IDs remain wildcard until
   # the actual keyboard inventory is available; no physical identifiers guessed.
   services.keyd = {
