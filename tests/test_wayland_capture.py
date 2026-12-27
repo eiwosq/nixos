@@ -1,8 +1,12 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+import os
 from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -67,6 +71,84 @@ class SelectionGeometryTests(unittest.TestCase):
             selector.entire_output(output),
             {"output": "DP-1", "x": 0, "y": 0, "width": 1920, "height": 1080},
         )
+
+
+
+class MainDisplayRestrictionTests(unittest.TestCase):
+    outputs = [
+        {
+            "name": "DP-1", "make": "PanelCo", "model": "Side", "serial": "SIDE-01",
+            "rect": {"x": 0, "y": 0, "width": 1920, "height": 1080},
+        },
+        {
+            "name": "DP-2", "make": "PanelCo", "model": "Primary", "serial": "MAIN-02",
+            "rect": {"x": 1920, "y": 0, "width": 2560, "height": 1440},
+        },
+    ]
+
+    def set_main(self, root: Path, main: dict[str, object]) -> None:
+        directory = root / "workstation"
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / "displays.json").write_text(
+            json.dumps({"version": 1, "main": main, "outputs": []}),
+            encoding="utf-8",
+        )
+
+    def test_edid_identity_selects_configured_main_not_first_connector(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.set_main(root, {
+                "kind": "edid",
+                "identity": {"make": "PanelCo", "model": "Primary", "serial": "MAIN-02"},
+            })
+            with patch.dict(os.environ, {"XDG_CONFIG_HOME": str(root)}):
+                self.assertEqual(recording.choose_main_output(self.outputs)["name"], "DP-2")
+                self.assertEqual(selector.choose_main_output(self.outputs)["name"], "DP-2")
+
+    def test_explicit_connector_fallback_selects_only_that_connector(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.set_main(root, {"kind": "connector", "connector": "DP-2"})
+            with patch.dict(os.environ, {"XDG_CONFIG_HOME": str(root)}):
+                self.assertEqual(recording.choose_main_output(self.outputs)["name"], "DP-2")
+                self.assertEqual(selector.choose_main_output(self.outputs)["name"], "DP-2")
+
+    def test_missing_main_display_configuration_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            with patch.dict(os.environ, {"XDG_CONFIG_HOME": temporary}):
+                with self.assertRaisesRegex(RuntimeError, "workstation-display select-main"):
+                    recording.choose_main_output(self.outputs)
+                with self.assertRaisesRegex(RuntimeError, "workstation-display select-main"):
+                    selector.choose_main_output(self.outputs)
+
+    def test_disconnected_or_ambiguous_edid_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.set_main(root, {
+                "kind": "edid",
+                "identity": {"make": "PanelCo", "model": "Primary", "serial": "MAIN-02"},
+            })
+            duplicate = self.outputs + [dict(self.outputs[1])]
+            with patch.dict(os.environ, {"XDG_CONFIG_HOME": str(root)}):
+                with self.assertRaisesRegex(RuntimeError, "not connected or is ambiguous"):
+                    recording.choose_main_output(self.outputs[:1])
+                with self.assertRaisesRegex(RuntimeError, "not connected or is ambiguous"):
+                    recording.choose_main_output(duplicate)
+
+    def test_region_capture_rejects_secondary_display(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.set_main(root, {
+                "kind": "edid",
+                "identity": {"make": "PanelCo", "model": "Primary", "serial": "MAIN-02"},
+            })
+            with patch.dict(os.environ, {"XDG_CONFIG_HOME": str(root)}):
+                self.assertEqual(
+                    recording.validate_main_output((2000, 100, 800, 600), self.outputs),
+                    "DP-2",
+                )
+                with self.assertRaisesRegex(ValueError, "restricted to the configured main display"):
+                    recording.validate_main_output((100, 100, 800, 600), self.outputs)
 
 
 if __name__ == "__main__":
