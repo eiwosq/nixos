@@ -120,16 +120,20 @@ def wait_for_lock_ready(process: subprocess.Popen, read_fd: int, timeout: float)
 
 def start_swaylock(color: str) -> subprocess.Popen:
     read_fd, write_fd = os.pipe()
-    process: Optional[subprocess.Popen] = None
     try:
-        process = subprocess.Popen(
-            swaylock_arguments(write_fd, color),
-            pass_fds=(write_fd,),
-            close_fds=True,
-        )
-        _ACTIVE_PROCESSES["lock"] = process
+        try:
+            process = subprocess.Popen(
+                swaylock_arguments(write_fd, color),
+                pass_fds=(write_fd,),
+                close_fds=True,
+            )
+            _ACTIVE_PROCESSES["lock"] = process
+        except Exception:
+            os.close(read_fd)
+            raise
     finally:
         os.close(write_fd)
+
     try:
         wait_for_lock_ready(process, read_fd, LOCK_READY_TIMEOUT_SECONDS)
     except Exception:
@@ -137,6 +141,7 @@ def start_swaylock(color: str) -> subprocess.Popen:
         raise
     finally:
         os.close(read_fd)
+
     LOG.info("swaylock confirmed that the session is locked")
     return process
 
@@ -172,8 +177,19 @@ def run(color: str) -> int:
 
     try:
         lock_process = start_swaylock(color)
-        # systemctl start and the pre-suspend hook return only after the actual
-        # compositor lock, not merely after the service process was launched.
+
+        # Start the lock-scoped idle observer before reporting READY. This is
+        # important for a pre-suspend request: systemctl must not return to
+        # swayidle until the post-lock 60-second timer is listening for input.
+        try:
+            idle_process = start_display_idle_manager()
+            _ACTIVE_PROCESSES["idle"] = idle_process
+        except (OSError, RuntimeError) as error:
+            LOG.error("Could not start swayidle display observer: %s", error)
+            retry_at = time.monotonic() + DISPLAY_IDLE_RETRY_SECONDS
+
+        # Keep the lock fail-safe even if the optional display observer failed:
+        # retry it in the loop, but do not unlock the session or block forever.
         notify_systemd_ready()
 
         while lock_process.poll() is None and not _STOP_REQUESTED:
@@ -205,6 +221,8 @@ def run(color: str) -> int:
         return lock_process.wait()
     finally:
         terminate_process(idle_process, "swayidle")
+        if lock_process is not None and lock_process.poll() is None:
+            terminate_process(lock_process, "swaylock")
         _ACTIVE_PROCESSES["idle"] = None
         _ACTIVE_PROCESSES["lock"] = None
         # The final on command also covers logout or an unexpected service stop.
