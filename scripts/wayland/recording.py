@@ -110,6 +110,11 @@ def is_active() -> bool:
 def start(mode: str) -> None:
     if is_active():
         raise RuntimeError("A screen recording is already active")
+    geometry = ""
+    if mode == "region":
+        rectangle = select_region()
+        x, y, width, height = rectangle
+        geometry = f"{x},{y} {width}x{height}"
     command = [
         "systemd-run", "--user", "--collect", "--unit=" + UNIT,
         "--property=KillSignal=SIGINT",
@@ -120,7 +125,7 @@ def start(mode: str) -> None:
         "--setenv=WAYLAND_DISPLAY=" + os.environ["WAYLAND_DISPLAY"],
         "--setenv=SWAYSOCK=" + os.environ["SWAYSOCK"],
         "--setenv=XDG_RUNTIME_DIR=" + os.environ["XDG_RUNTIME_DIR"],
-        sys.executable, str(Path(__file__).resolve()), "worker", mode,
+        sys.executable, str(Path(__file__).resolve()), "worker", mode, geometry,
     ]
     run(*command, timeout=10)
 
@@ -129,7 +134,7 @@ def toggle_pause() -> None:
     if not is_active():
         menu()
         return
-    run("systemctl", "--user", "kill", "--signal=SIGUSR1", UNIT + ".service", check=False)
+    run("systemctl", "--user", "kill", "--kill-whom=main", "--signal=SIGUSR1", UNIT + ".service", check=False)
 
 
 def stop() -> None:
@@ -150,22 +155,22 @@ def publish(elapsed: float, started: float | None, paused: bool, saving: bool = 
     os.replace(temporary, STAMP)
 
 
-def start_segment(mode: str, work: Path, index: int) -> subprocess.Popen:
+def start_segment(mode: str, work: Path, index: int, geometry: str = "") -> subprocess.Popen:
     part = work / f"{index:06d}.mkv"
     command = ["wf-recorder", "-f", str(part)]
     if mode == "screen":
         output = choose_main_output(outputs())
         command.extend(["-o", str(output["name"])])
     elif mode == "region":
-        rectangle = select_region()
-        x, y, width, height = rectangle
-        command.extend(["-g", f"{x},{y} {width}x{height}"])
+        if not geometry:
+            raise ValueError("the original region geometry is missing")
+        command.extend(["-g", geometry])
     else:
         raise ValueError("unknown recording mode")
     return subprocess.Popen(command, stdin=subprocess.DEVNULL, close_fds=True)
 
 
-def record_worker(mode: str) -> int:
+def record_worker(mode: str, geometry: str = "") -> int:
     global STOP, PAUSE_TOGGLE
     STOP = False
     PAUSE_TOGGLE = False
@@ -219,7 +224,7 @@ def record_worker(mode: str) -> int:
 
             if desired and process is None:
                 try:
-                    process = start_segment(mode, work, len(segments))
+                    process = start_segment(mode, work, len(segments), geometry)
                     segments.append(work / f"{len(segments):06d}.mkv")
                     started = time.monotonic()
                 except (OSError, RuntimeError, ValueError, InterruptedError) as failure:
@@ -329,7 +334,7 @@ def menu() -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["menu", "start", "pause", "resume", "stop", "status", "worker"])
-    parser.add_argument("mode", nargs="?", choices=["region", "screen"])
+    parser.add_argument("mode", nargs="?", choices=["region", "screen"])\n    parser.add_argument("geometry", nargs="?")
     args = parser.parse_args()
     if args.action == "menu":
         menu()
@@ -347,7 +352,7 @@ def main() -> int:
     else:
         if not args.mode:
             parser.error("worker requires region or screen")
-        return record_worker(args.mode)
+        return record_worker(args.mode, args.geometry or "")
     return 0
 
 

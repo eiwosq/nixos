@@ -98,9 +98,14 @@ def screenshot(mode: str) -> None:
         result = run("grim", "-g", geometry, str(save_path()))
     elif mode == "clipboard":
         geometry, _ = region()
-        result = run("grim", "-g", geometry, "-", check=True)
+        result = subprocess.run(
+            ["grim", "-g", geometry, "-"],
+            capture_output=True, check=False, timeout=30,
+        )
+        if result.returncode:
+            raise RuntimeError(result.stderr.decode(errors="replace").strip() or "grim failed")
         copy = subprocess.run(
-            ["wl-copy", "--type", "image/png"], input=result.stdout.encode(),
+            ["wl-copy", "--type", "image/png"], input=result.stdout,
             check=False, timeout=10,
         )
         if copy.returncode:

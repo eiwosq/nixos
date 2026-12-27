@@ -72,7 +72,7 @@ def set_enabled(name: str, value: bool) -> None:
         data = read_state()
         data["enabled"][name] = value
         write_state(data)
-    if not value:
+    if not value and name in DIRECTIONS:
         stop(name)
 
 
@@ -193,7 +193,7 @@ def worker(name: str, direction: str) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["start", "stop", "speed", "enable", "disable", "status"])
+    parser.add_argument("command", choices=["start", "stop", "speed", "enable", "disable", "status", "session-start"])
     parser.add_argument("action", nargs="?", choices=ACTIONS)
     parser.add_argument("--worker", nargs=2, metavar=("ACTION", "DIRECTION"))
     args = parser.parse_args()
@@ -201,8 +201,14 @@ def main() -> int:
     try:
         if args.worker:
             return worker(args.worker[0], args.worker[1])
+        if args.command == "session-start":
+            speed_path().write_text("slow\\n")
+            return 0
         if args.command == "speed":
-            print(toggle_speed())
+            if enabled("speed-toggle"):
+                print(toggle_speed())
+            else:
+                print(current_speed())
         elif args.command == "status":
             print(json.dumps({"enabled": read_state()["enabled"], "speed": current_speed()}, indent=2))
         else:
