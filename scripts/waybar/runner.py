@@ -54,7 +54,8 @@ def choose_output(outputs: list[dict[str, Any]]) -> str | None:
 def main() -> int:
     base_config = config_home() / "waybar" / "config"
     style = config_home() / "waybar" / "style.css"
-    runtime = Path(os.environ["XDG_RUNTIME_DIR"]) / "workstation-waybar"
+    runtime_root = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+    runtime = runtime_root / "workstation-waybar"
     runtime.mkdir(mode=0o700, parents=True, exist_ok=True)
     runtime_config = runtime / "config.json"
 

@@ -203,6 +203,14 @@ References:
 - https://polybar.readthedocs.io/en/stable/user/modules/tray.html
 - https://github.com/polybar/polybar/wiki/Module%3A-script
 
+## Wayland Waybar foundation — 2026-12-27
+
+Added a Home Manager Waybar module with a single 25 px bottom bar, Atom One Dark styling and a Sway-session systemd user service. The runner selects the configured display by make/model/serial when available, otherwise uses a deterministic active-output fallback; it watches Sway output events and restarts one bar instance on output changes. Current modules are Sway workspaces, timer, stopwatch, screen recording, default microphone and clock. No secondary-output bar is started.
+
+Timer and stopwatch state live under `$XDG_STATE_HOME/workstation-panel` with per-widget locks, atomic state replacement and an append-only event history. The timer supports duration selection and minute adjustment; the stopwatch supports one-second adjustment and copying its value to the Wayland clipboard. The recording indicator remains visible when idle, distinguishes startup/recording/paused/saving, and exposes start-or-pause/resume on left click and stop/save on right click. Its elapsed display excludes paused time. The microphone widget reads the current default PipeWire source and toggles only its mute state.
+
+The stock Waybar tray is deliberately not enabled: it cannot provide the approved arbitrary visible/overflow reassignment without restarting tray applications. Remaining modules and the custom tray controller are pending. The monitor identity remains provisional until actual display EDIDs are collected. Eleven new hardware-independent Waybar tests and Python compilation passed; Nix evaluation/build and live Wayland/hotplug tests have not been run.
+
 ## Shell and file managers
 
 Added Home Manager Zsh with completion, autosuggestions, syntax highlighting, shared history, prefix-based arrow search, fzf/zoxide, eza/bat/delta and provisional two-line Oh My Posh prompt. Basic Git aliases and provisional Linux-native opn/reveal/cc helpers; cf/pf, backup/backup_size, git key and exact alias/prompt migration deferred until original files are supplied. No credentials or invented Git identities.

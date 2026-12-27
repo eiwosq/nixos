@@ -102,13 +102,23 @@ def update(kind: str, action: str, value: int | None = None) -> None:
 
         if action == "toggle":
             if running:
-                data.update(value=current, started_at=None)
-                append_history(kind, "pause", current)
+                if kind == "timer" and current <= 0:
+                    data.update(value=0, started_at=None)
+                    append_history(kind, "complete", 0)
+                    subprocess.Popen(
+                        ["notify-send", "-u", "critical", "Timer", "Time is up"],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    )
+                else:
+                    data.update(value=current, started_at=None)
+                    append_history(kind, "pause", current)
             else:
                 if kind == "timer" and current <= 0:
                     current = float(data.get("preset", TIMER_DEFAULT))
                 data.update(value=current, started_at=now)
-                append_history(kind, "resume" if current != data.get("preset", TIMER_DEFAULT) else "start", current)
+                preset = float(data.get("preset", TIMER_DEFAULT)) if kind == "timer" else 0
+                action_name = "start" if current == preset else "resume"
+                append_history(kind, action_name, current)
         elif action == "reset":
             new_value = float(data.get("preset", TIMER_DEFAULT) if kind == "timer" else 0)
             data.update(value=new_value, started_at=None)
@@ -164,6 +174,37 @@ def show(kind: str, waybar: bool = False) -> None:
         print(text)
 
 
+
+def set_timer_dialog() -> None:
+    result = subprocess.run(
+        [
+            "yad", "--entry", "--title=Set timer",
+            "--text=Duration in minutes (1–1440)", "--entry-text=35",
+        ],
+        capture_output=True, text=True, check=False, timeout=60,
+    )
+    if result.returncode:
+        return
+    try:
+        minutes = int(result.stdout.strip())
+    except ValueError:
+        raise ValueError("timer duration must be an integer number of minutes") from None
+    update("timer", "set", minutes)
+
+
+def copy_stopwatch() -> None:
+    with (state_root() / "stopwatch.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        data = load_state("stopwatch")
+        current = effective_value("stopwatch", data, time.time())
+    value = format_duration(current, stopwatch=True)
+    result = subprocess.run(
+        ["wl-copy"], input=value, text=True, capture_output=True, check=False, timeout=5,
+    )
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip() or "could not copy stopwatch value")
+
+
 def history() -> None:
     path = history_path()
     try:
@@ -204,7 +245,7 @@ def main() -> int:
     sub = parser.add_subparsers(dest="target", required=True)
     for kind in ("timer", "stopwatch"):
         command = sub.add_parser(kind)
-        command.add_argument("action", choices=["show", "waybar", "toggle", "reset", "up", "down", "set"])
+        command.add_argument("action", choices=["show", "waybar", "toggle", "reset", "up", "down", "set", "copy"])
         command.add_argument("minutes", nargs="?", type=int)
     sub.add_parser("history")
     sub.add_parser("microphone")
@@ -217,9 +258,16 @@ def main() -> int:
     elif args.action in {"show", "waybar"}:
         show(args.target, waybar=(args.action == "waybar"))
     elif args.action == "set":
+        if args.target != "timer":
+            parser.error("set is only available for the timer")
         if args.minutes is None:
-            parser.error("timer set requires minutes")
-        update(args.target, "set", args.minutes)
+            set_timer_dialog()
+        else:
+            update(args.target, "set", args.minutes)
+    elif args.action == "copy":
+        if args.target != "stopwatch":
+            parser.error("copy is only available for the stopwatch")
+        copy_stopwatch()
     else:
         update(args.target, args.action)
     return 0

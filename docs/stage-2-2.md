@@ -43,10 +43,24 @@ Implemented declaratively for the Sway session:
 
 The main output is selected by the configured make/model/serial tuple when available. Until the real monitor identity is recorded, the existing deterministic output-name fallback remains in effect.
 
+## 2.2.4 — Waybar foundation
+
+Implemented declaratively in Home Manager:
+
+- Added `home/waybar.nix`, the 25 px bottom panel, Atom One Dark styling, and a Sway-session user service. The runner keeps one Waybar process and retargets it when the selected output changes or outputs are hotplugged.
+- Added Sway workspaces, timer, stopwatch, recording, microphone and clock modules. The bar is restricted to the selected output; other connected outputs do not receive a second panel.
+- Timer and stopwatch use locked, atomically replaced state under `$XDG_STATE_HOME/workstation-panel`. Their append-only event history is kept in `history.log`; timer duration can be set from the panel and stopwatch values can be copied to the Wayland clipboard.
+- The recording indicator is visible while idle and distinguishes startup, recording, pause and finalization. Left click starts a region capture or toggles pause/resume; right click stops and saves. The displayed elapsed time excludes pauses.
+- The microphone module reads only the current default PipeWire source. Clicking it toggles that source's mute state without switching devices.
+
+This is the first usable panel slice, not the full legacy Polybar migration. Resource, network, output-volume, brightness, music, camera and device indicators remain to be ported. The custom user-managed tray overflow is intentionally not replaced by Waybar's stock tray, because the stock module does not provide the approved move-any-icon-between-visible-and-overflow behavior.
+
+Validation: 11 hardware-independent Waybar tests passed locally, covering timer history/state, display formatting, stopwatch clipboard invocation, recording states and monitor selection. Python compilation passed. Nix evaluation/build and live Sway/Waybar, multi-monitor hotplug, tray and PipeWire GUI testing have not been run.
+
 ## Still pending within the broader desktop migration
 
 - The pointer-local Alt+Tab scope; this needs a reliable pointer-position source beyond the currently available Sway IPC data.
-- Waybar modules and recording-status integration, tray overflow and hotplug behavior.
+- Remaining Waybar modules (resource, network, output volume, brightness, media, camera and device status), custom user-managed tray overflow, and physical monitor identity/hotplug validation.
 - Simp1e One Dark cursor generation, final font package/size configuration, output identity and scale configuration, and physical monitor tests.
 - Complete Windhawk mod-by-mod migration audit and Waybar/desktop adaptations for reviewed useful behaviors. The saved backup identifies 16 mod records but does not encode whether each one was enabled at backup time.
 
