@@ -125,13 +125,40 @@ class WindowSwitcherTests(unittest.TestCase):
         tree = {"type": "root", "nodes": [{
             "type": "output", "name": "DP-1", "nodes": [], "floating_nodes": [floating]
         }], "floating_nodes": []}
-        entries = list(switcher.walk(tree))
+        entries = list(switcher.walk_focus_order(tree))
         self.assertEqual([n["id"] for n in switcher.application_windows(entries, "DP-1")], [9])
 
     def test_transient_dialogs_are_excluded(self):
         dialog = {"type": "con", "id": 1, "app_id": "editor",
                   "window_properties": {"window_type": "dialog"}}
         self.assertFalse(switcher.is_application_window(dialog))
+
+    def test_pointer_coordinates_select_output_with_negative_origin(self):
+        outputs = [
+            {"name": "DP-1", "active": True, "rect": {"x": 0, "y": 0, "width": 1920, "height": 1080}},
+            {"name": "HDMI-A-1", "active": True, "rect": {"x": -2560, "y": -200, "width": 2560, "height": 1440}},
+        ]
+        self.assertEqual(switcher.output_at_position(outputs, -100, 0), "HDMI-A-1")
+        self.assertEqual(switcher.output_at_position(outputs, 1919, 1079), "DP-1")
+
+    def test_pointer_outside_outputs_is_rejected(self):
+        with self.assertRaises(RuntimeError):
+            switcher.output_at_position(
+                [{"name": "DP-1", "active": True, "rect": {"x": 0, "y": 0, "width": 100, "height": 100}}],
+                110, 110,
+            )
+
+    def test_pointer_coordinate_parser_accepts_negative_values(self):
+        with patch.object(
+            switcher.subprocess,
+            "run",
+            return_value=type("Result", (), {"returncode": 0, "stdout": "-1920 120\n", "stderr": ""})(),
+        ):
+            self.assertEqual(switcher.pointer_position(), (-1920, 120))
+
+    def test_no_current_window_on_pointer_output_uses_frontmost_candidate(self):
+        self.assertEqual(switcher.next_window_id([90, 80, 70], None, 1), 90)
+        self.assertEqual(switcher.next_window_id([90, 80, 70], None, -1), 90)
 
 
 if __name__ == "__main__":

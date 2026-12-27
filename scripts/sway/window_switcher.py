@@ -1,14 +1,10 @@
 #!/usr/bin/env python3
-"""Cycle application windows on the output containing the focused window.
-
-Sway IPC does not expose pointer coordinates in GET_SEATS or GET_TREE. Until a
-separate, compositor-supported pointer-position source is selected, this uses
-the focused application's output as an explicit fallback.
-"""
+"""Cycle application windows on the output currently under the Wayland pointer."""
 
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from typing import Any, Iterable, Iterator
@@ -17,22 +13,73 @@ TRANSIENT_TYPES = {
     "dialog", "utility", "toolbar", "splash", "tooltip", "notification",
     "menu", "dropdown_menu", "popup_menu", "combo", "dnd",
 }
+POSITION_RE = re.compile(r"^\s*(-?\d+)\s+(-?\d+)\s*$")
 
 
-def swaymsg(*args: str) -> str:
-    result = subprocess.run(["swaymsg", *args], capture_output=True, text=True, check=False, timeout=5)
+def run(*args: str, timeout: float = 5.0) -> str:
+    result = subprocess.run(args, capture_output=True, text=True, check=False, timeout=timeout)
     if result.returncode:
-        raise RuntimeError(result.stderr.strip() or "swaymsg failed")
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip() or f"{args[0]} failed")
     return result.stdout.strip()
 
 
-def walk(node: dict[str, Any], output: str | None = None) -> Iterator[tuple[str | None, dict[str, Any]]]:
+def pointer_position() -> tuple[int, int]:
+    result = subprocess.run(
+        ["wl-find-cursor", "-p"],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=3,
+    )
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip() or "wl-find-cursor could not query the pointer")
+    match = POSITION_RE.fullmatch(result.stdout)
+    if not match:
+        raise RuntimeError(f"Unexpected wl-find-cursor output: {result.stdout!r}")
+    return int(match.group(1)), int(match.group(2))
+
+
+def output_at_position(outputs: Iterable[dict[str, Any]], x: int, y: int) -> str:
+    matches: list[str] = []
+    for output in outputs:
+        if not output.get("active") or not output.get("name"):
+            continue
+        rect = output.get("rect") or {}
+        left = int(rect.get("x", 0))
+        top = int(rect.get("y", 0))
+        width = int(rect.get("width", 0))
+        height = int(rect.get("height", 0))
+        if width > 0 and height > 0 and left <= x < left + width and top <= y < top + height:
+            matches.append(str(output["name"]))
+    if not matches:
+        raise RuntimeError(f"Pointer at ({x},{y}) is not inside an active output")
+    if len(matches) != 1:
+        raise RuntimeError(f"Pointer overlaps multiple outputs: {', '.join(matches)}")
+    return matches[0]
+
+
+def walk_focus_order(
+    node: dict[str, Any],
+    output: str | None = None,
+) -> Iterator[tuple[str | None, dict[str, Any]]]:
     if node.get("type") == "output":
         output = node.get("name")
     yield output, node
-    for child in node.get("nodes", []) + node.get("floating_nodes", []):
-        if isinstance(child, dict):
-            yield from walk(child, output)
+    children = [
+        child for child in node.get("nodes", []) + node.get("floating_nodes", [])
+        if isinstance(child, dict)
+    ]
+    by_id = {child.get("id"): child for child in children}
+    seen: set[int] = set()
+    for child_id in node.get("focus", []) or []:
+        child = by_id.get(child_id)
+        if child is not None:
+            seen.add(int(child_id))
+            yield from walk_focus_order(child, output)
+    for child in children:
+        child_id = child.get("id")
+        if child_id is not None and int(child_id) not in seen:
+            yield from walk_focus_order(child, output)
 
 
 def is_application_window(node: dict[str, Any]) -> bool:
@@ -55,44 +102,61 @@ def is_application_window(node: dict[str, Any]) -> bool:
     return not transient and bool(node.get("app_id") or properties.get("class"))
 
 
-def application_windows(entries: Iterable[tuple[str | None, dict[str, Any]]], output_name: str) -> list[dict[str, Any]]:
-    return [node for output, node in entries if output == output_name and is_application_window(node)]
+def application_windows(
+    entries: Iterable[tuple[str | None, dict[str, Any]]],
+    output_name: str,
+) -> list[dict[str, Any]]:
+    return [
+        node for output, node in entries
+        if output == output_name and is_application_window(node)
+    ]
 
 
-def next_window_id(container_ids: Iterable[int], current_id: int, direction: int = 1) -> int | None:
+def next_window_id(
+    container_ids: Iterable[int],
+    current_id: int | None,
+    direction: int = 1,
+) -> int | None:
     if direction not in (-1, 1):
         raise ValueError("direction must be -1 or 1")
     ids = list(dict.fromkeys(int(item) for item in container_ids))
-    if current_id not in ids or len(ids) < 2:
+    if not ids:
+        return None
+    if current_id not in ids:
+        return ids[0]
+    if len(ids) < 2:
         return None
     index = ids.index(current_id)
     return ids[(index + direction) % len(ids)]
 
 
 def switch(direction: int) -> int:
-    tree = json.loads(swaymsg("-t", "get_tree", "-r"))
-    entries = list(walk(tree))
+    x, y = pointer_position()
+    outputs = json.loads(run("swaymsg", "-t", "get_outputs", "-r"))
+    output_name = output_at_position(outputs, x, y)
+    tree = json.loads(run("swaymsg", "-t", "get_tree", "-r"))
+    entries = list(walk_focus_order(tree))
+    candidates = application_windows(entries, output_name)
+    ids = list(dict.fromkeys(int(node["id"]) for node in candidates))
     focused = next(
-        ((output, node) for output, node in entries
-         if node.get("focused") and is_application_window(node)),
+        (
+            int(node["id"])
+            for output, node in entries
+            if output == output_name and node.get("focused") and is_application_window(node)
+        ),
         None,
     )
-    if focused is None:
-        return 0
-    output_name, focused_node = focused
-    candidates = application_windows(entries, str(output_name))
-    ids = list(dict.fromkeys(int(node["id"]) for node in candidates))
-    target = next_window_id(ids, int(focused_node["id"]), direction)
+    target = next_window_id(ids, focused, direction)
     if target is None:
         return 0
-    swaymsg("-q", f"[con_id={target}] focus")
+    run("swaymsg", "-q", f"[con_id={target}] focus")
     return 0
 
 
 def main() -> int:
     try:
         return switch(-1 if "--backward" in sys.argv[1:] else 1)
-    except (OSError, RuntimeError, ValueError, json.JSONDecodeError) as error:
+    except (OSError, RuntimeError, ValueError, json.JSONDecodeError, subprocess.TimeoutExpired) as error:
         print(f"window switcher: {error}", file=sys.stderr)
         return 1
 
