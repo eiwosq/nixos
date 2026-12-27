@@ -1,6 +1,6 @@
 # Workstation configuration management
 
-**Status:** Active workstream. Phase 1 (repository audit and preparation) completed on 2026-12-28. Phase 2 (tool integration) is next. This is separate from the desktop/application migration sequence, but it has been explicitly resumed by the user.
+**Status:** Active workstream. Phases 1–4 (audit, tool integration, settings-store setup and CLI source implementation) are complete. Phase 5 regression tests are added; repository-level validation is still pending. This is separate from the desktop/application migration sequence.
 
 **Purpose:** Provide one safe interface for applying approved NixOS changes, importing selected GUI-edited application settings into Git, restoring those settings, and rolling back system generations.
 
@@ -187,28 +187,27 @@ Behavioral details:
 
 **Validation state:** tests, Python compilation, Nix parsing/evaluation and package builds have not yet been run. These are the next phase; source presence is not runtime proof.
 
-## Phase 5 — automated tests
+## Phase 5 — automated tests (suite added; repository-level validation pending)
 
-Add unit/static tests for:
+Added `tests/test_workstation_cli.py` with 40 unit tests covering:
 
-- Git-based repository-root discovery and invalid repository layouts.
-- Missing `nh`, `chezmoi`, `git` or `nix` executables.
-- Refusal to apply when `nixosConfigurations.workstation` is absent.
-- Explicit refusal to target `audit`.
-- Explicit nh hostname and Flake argument construction.
-- Allowlist enforcement for `capture`.
-- Path traversal and symlink escape rejection.
-- Secret-detection error handling.
-- `snapshot` limited to already-managed files and no implicit commit/push.
-- `restore` diff-before-apply and confirmation handling.
-- Detection of untracked `.nix` files.
-- Fast-forward-only update behavior and refusal on dirty/diverged worktrees.
-- Concurrent invocation lock and cleanup after failures.
-- Correct subprocess argument construction and exit-code propagation.
+- Git-based repository discovery, invalid repository layouts, manifest validation and symlinked source directories.
+- Strict host/output selection and rejection of `audit` as an activation target.
+- Runtime-host checks before `nh os test`, `switch` and rollback operations.
+- Explicit Flake and hostname arguments for nh.
+- Home-directory containment, traversal, symlink, binary-file, hard-link and size checks for captured settings.
+- Explicit capture, secret-detection failure handling, manifest updates and refusal to take over unmanaged chezmoi entries.
+- Allowlist-only snapshots, diff-before-restore, confirmation and cancellation behavior.
+- Untracked Nix-file detection, fast-forward-only Git updates, dirty-tree refusal, operation-lock contention and lock release after failure.
+- Subprocess exit-code propagation, missing executables and all ten CLI subcommands.
 
-Run the project's existing Python and Nix checks at the agreed final integration stage. Keep the GitHub Actions workflow manual-dispatch-only during incremental work.
+Updated `tests/test_configuration_management_nix.py` to verify the actual Python wrapper and its TOML dependency. The manual GitHub Actions workflow now installs the pinned `tomlkit==0.15.2` test dependency before Python validation; the workflow remains manual-dispatch-only.
 
-**Exit condition:** the new tests pass alongside the existing test suite and the current Flake parses/evaluates.
+**Partial isolated validation:** 45 tests (40 CLI tests and 5 Nix integration static tests) passed in a temporary validation harness populated from the reviewed source snapshot. Python compilation also passed for the isolated workstation package. This did not execute the repository's complete test suite against a fresh checkout and is not a substitute for the actual CI run.
+
+**Still pending:** run `python3 -m compileall -q scripts` and `python3 -m unittest discover -s tests -v` against the repository checkout; parse all Nix files; evaluate `nixosConfigurations.audit`; inspect its build plan. The current execution environment has no Nix executable or network access for cloning the repository, and no workflow run exists for the current HEAD. The workflow is intentionally manual and was not triggered during incremental work.
+
+**Exit condition:** the complete repository Python suite passes and the current Flake parses/evaluates. Not yet met.
 
 ## Phase 6 — documentation and status
 
