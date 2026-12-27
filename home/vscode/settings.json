@@ -106,7 +106,7 @@
   "editor.unicodeHighlight.allowedLocales": {
     "ru": true
   },
-  "chat.disableAIFeatures": false,
+  "chat.disableAIFeatures": true,
   "git.confirmSync": false,
   "terminal.integrated.defaultLocation": "view",
   "terminal.integrated.initialHint": false,

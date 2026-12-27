@@ -69,14 +69,6 @@
       "options": {
         "cwd": "${workspaceFolder}"
       }
-    },
-    {
-      "label": "Maven: Spotless current file",
-      "type": "shell",
-      "command": "if [ -x ./mvnw ]; then ./mvnw spotless:apply -DspotlessIdeHook=\"${file}\"; else mvn spotless:apply -DspotlessIdeHook=\"${file}\"; fi",
-      "options": {
-        "cwd": "${workspaceFolder}"
-      }
     }
   ]
 }

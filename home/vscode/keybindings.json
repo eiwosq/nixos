@@ -331,5 +331,10 @@
       "text": "~"
     },
     "when": "terminalFocus"
+  },
+  {
+    "key": "f5",
+    "command": "-workbench.action.reloadWindow",
+    "when": "isDevelopment"
   }
 ]

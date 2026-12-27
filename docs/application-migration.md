@@ -25,7 +25,7 @@ Never migrate cookies, browser sessions, account credentials, API keys, access t
 | --- | --- | --- |
 | VS Code `Apps/VSCode/User/settings.json` | User preferences include disabled automatic suggestions and parameter hints, compact layout, FiraCode without ligatures, no minimap, autosave, spell checking in English/Russian, Error Lens, indentation colors, Git blame, terminal profile, CMake/clangd, Java and Python settings, and editor behavior. | Port the portable preferences. Keep Linux Zsh as the integrated terminal; discard Windows PowerShell, Command Prompt, Git Bash and WSL paths/profiles. Keep Java 25/JDTLS and the installed Nix toolchain paths. Reconcile every setting against the current `home/vscode/settings.json`, which is a partial port: the Windows source is about 15 KB while the current Linux settings file is about 5.5 KB. Do not assume the current file contains every useful preference. |
 | VS Code `keybindings.json` | 89 keybinding entries, including terminal copy/paste, editor navigation, window behavior, task invocation and WSL-specific reopen commands. | Review and port only useful bindings. Remove WSL/Windows actions, preserve relevant editor and terminal behavior, and resolve conflicts with Sway and Kitty. Do not copy all 89 entries blindly. |
-| VS Code `tasks.json` | Maven verify/test, a Spotless task, and C/C++ create-build/build-active-file tasks. Some commands already have Linux variants, while others use `.cmd` or Windows paths. | Rebuild Linux tasks using project wrappers and tool names from PATH. Keep project-local Maven wrappers where present; do not assume a global compiler path such as `/usr/bin/g++`. Use the Nix-provided toolchain and current project folder. |
+| VS Code `tasks.json` | Maven verify/test, a Spotless task, and C/C++ create-build/build-active-file tasks. Some commands already have Linux variants, while others use `.cmd` or Windows paths. | Keep Linux C/C++ tasks and Maven verify/test using project wrappers and tool names from PATH. The Spotless task is intentionally omitted from the final target. Do not assume a global compiler path such as `/usr/bin/g++`; use the Nix-provided toolchain. |
 | VS Code `extensions.txt` | 42 listed extensions, including Java, Python, C/C++, CMake, Markdown, YAML/XML/TOML, spell-checking, Error Lens, Git Graph, Project Manager and draw.io. It also contains WSL/Dev Containers, SQLTools and AI-related extensions. | Curate rather than bulk-install. Keep extensions that support the approved languages and daily document/code workflows. Exclude Remote WSL; review Dev Containers and SQLTools against the deliberately minimal system and selected Docker/Posting tools. Verify marketplace availability and pinning strategy. The current Nix module now contains the final curated set of 33 extensions; see the final decision record below. |
 | `Apps/clangd/config.yaml` | Strict diagnostics for missing and unused includes. | Preserve both strict diagnostic settings in the native clangd configuration. |
 | `Apps/Git/Home/.gitconfig` | Includes a non-secret Git path-quoting preference and user-specific identity/SSH configuration. | Preserve portable aliases and `quotePath = false` after reviewing the full alias set. Rebuild SSH identity handling for Linux. Do not copy the Windows executable path, private-key path, or personal identity values into the shared Nix configuration. |
@@ -248,7 +248,7 @@ The first Linux application config pass is now in Git. It deliberately ports beh
 - Preserve file formatting, workspace restore, file exclusions, safe workspace trust prompt and disabled telemetry.
 - C/C++ uses clangd for completion/diagnostics/formatting; its arguments include the build compile-commands directory, background indexing and include insertion policy. Microsoft's C/C++ extension is retained for its GDB debugging adapter, while its IntelliSense engine remains disabled.
 - Java 25/JDTLS with Maven and Gradle support; Python interpreter/uv with Python environment and debug extensions.
-- Ported generic tasks: create build directory, compile the active C++ file with C++20 warnings/debug flags, compile C with C17 warnings/debug flags, Maven verify/test and Spotless on the current file. Maven wrapper `./mvnw` is preferred, with installed `mvn` fallback.
+- Ported generic tasks: create build directory, compile the active C++ file with C++20 warnings/debug flags, compile C with C17 warnings/debug flags, and Maven verify/test. Maven wrapper `./mvnw` is preferred, with installed `mvn` fallback. The Spotless task was removed from the target VS Code task list by the final user decision.
 
 ### Curated extensions
 
@@ -257,9 +257,9 @@ The source extension inventory contains 42 entries. The final Nix profile declar
 The following are not installed from the Windows list:
 - Remote WSL and WSL-related commands: not relevant to native Linux.
 - Pylance: excluded because it uses the Pyright language-server route, while Pyright was explicitly excluded.
-- ChatGPT VS Code extensions: Codex CLI is the approved separate interface.
-- Atom One Dark remains intentionally excluded. The shared Atom One Dark palette is applied as explicit color overrides until Stylix is wired into the flake. JetBrains Icon Theme is now included from the pinned Marketplace extension set.
-- SQLTools, Containers, MagicPython and CSV plugin: omitted from the minimal base set; add only when a real project/workflow requires them.
+- GitHub Copilot: not used; built-in VS Code AI features and Copilot extensions are disabled with `chat.disableAIFeatures = true`. OpenAI ChatGPT and Codex Audio remain separately selected extensions.
+- The standalone Atom One Dark extension remains excluded because Stylix now generates the VS Code theme from the central Base16 profile. JetBrains Icon Theme is included from the pinned Marketplace extension set.
+- Containers and MagicPython: omitted from the minimal base set. SQLTools and ReprEng.csv are retained in the final extension list.
 - Russian Code Spell Checker is now included from the pinned Marketplace extension set; its dictionary version is fixed alongside the other extensions.
 
 ### Not ported literally
@@ -268,14 +268,14 @@ The following are not installed from the Windows list:
 - The source `launch` object was nested in `settings.json`; VS Code launch configurations are workspace-specific, so it was not copied as a user setting. Recreate a proper `.vscode/launch.json` only for projects that need it.
 - The source set untrusted workspace files to `open`; target retains `prompt` rather than weakening workspace trust.
 - The source's ChatGPT-specific terminal key skip and remote commands were removed.
-- The Atom One Dark theme extension is not bundled in the pinned Nixpkgs. Current colors are applied through the shared palette; Stylix target integration still needs to be enabled as part of desktop theming.
+- The standalone Atom One Dark extension is not installed: Stylix supplies the theme using the shared Base16 palette and is enabled in the target profile.
 
 Files changed:
 - `home/editor.nix` — declarative extension set, JDK 25/JDTLS and clangd paths, global tasks source.
 - `home/vscode/settings.json` — portable settings, Linux terminal, 30-second autosave, shared palette and language settings.
 - `home/vscode/tasks.json` — Linux C/C++/Maven tasks.
 
-The profile now uses a pinned nix-vscode-extensions overlay for the additional Marketplace packages and a custom, hash-pinned ReprEng.csv derivation. CI evaluation and actual VS Code runtime behavior are being checked for this expanded profile. The optional full audit build remains a separate check. Existing Polybar Python test failures are unrelated to VS Code.
+The profile uses a pinned nix-vscode-extensions overlay for additional Marketplace packages and a custom, hash-pinned ReprEng.csv derivation. Automated checks are deferred until final integration, and actual VS Code runtime behavior has not yet been verified.
 
 
 ### Follow-up: required extensions and keyboard layout
@@ -285,7 +285,7 @@ The VS Code profile has been finalized after reviewing the original 42-item expo
 - Additional Marketplace extensions: Java Extension Pack, PDF Viewer (`tomoki1207.pdf`), Russian Code Spell Checker, Codex Audio, OpenAI ChatGPT, SQLTools, SQLTools PostgreSQL driver, JetBrains Icon Theme, Markdown Checkboxes (`bierner.markdown-checkbox`) and EditorConfig (`editorconfig.editorconfig`).
 - Additional CSV extension: ReprEng.csv 1.5.2 from Open VSX, built from a pinned VSIX.
 
-The flake pins `nix-community/nix-vscode-extensions` at `14fb3b69a2d05dc4bfe8ba2ef394e9d5170ae62a`; the overlay selects release packages compatible with the exact Nixpkgs VS Code version (1.150.0). OpenAI ChatGPT and Codex Audio are enabled as actual VS Code extensions, not merely installed as CLI tools. `chat.disableAIFeatures` is false so the editor's AI/chat UI is not suppressed. The JetBrains icon theme selects `vscode-jetbrains-icon-theme-2023-dark`. The separate Atom One Dark extension remains excluded; color overrides continue to provide the Atom One Dark palette until Stylix is integrated.
+The flake pins `nix-community/nix-vscode-extensions` at `14fb3b69a2d05dc4bfe8ba2ef394e9d5170ae62a`; the overlay selects release packages compatible with the exact Nixpkgs VS Code version (1.150.0). OpenAI ChatGPT and Codex Audio are enabled as actual VS Code extensions, not merely installed as CLI tools. `chat.disableAIFeatures` is true to hide/disable VS Code's built-in AI features and GitHub Copilot extensions. OpenAI ChatGPT and Codex Audio remain separate entries in the declarative extension set. The JetBrains icon theme selects `vscode-jetbrains-icon-theme-2023-dark`. The separate Atom One Dark extension remains excluded; color overrides continue to provide the Atom One Dark palette until Stylix is integrated.
 
 ReprEng.csv does not exist in either generated extension cache at the pinned NVE revision, so it is built separately. Its VSIX and PapaParse archive are hash-pinned. The extension's bundled PapaParse dependency is replaced during the derivation with 5.7.2 to include the fix for CVE-2026-127056; the derivation asserts the installed package version after replacement.
 
@@ -293,8 +293,8 @@ Keyboard changes:
 - `Ctrl+D` no longer toggles the integrated terminal; the combination is available to the shell for EOF.
 - `Ctrl+;` toggles the integrated terminal.
 - `Alt+D` toggles the left sidebar both with editor focus and with terminal focus. The command is added to `terminal.integrated.commandsToSkipShell`.
-- Custom bindings for `Ctrl+J`, `Ctrl+Shift+9`, `Ctrl+Shift+=`, `Ctrl+Shift+-`, and `F5` have been removed, including the previous F5 default-binding overrides.
-- `Ctrl+Alt+Shift+G` inserts a backtick and `Ctrl+Alt+Shift+T` inserts a tilde, in both the editor and integrated terminal. The unmodified backtick remains the user's keyboard-layout switch and is not assigned by VS Code.
+- Custom bindings for `Ctrl+J`, `Ctrl+Shift+9`, `Ctrl+Shift+=` and `Ctrl+Shift+-` have been removed. The default F5 debug/continue actions are explicitly unbound again.
+- `Ctrl+Alt+Shift+G` and `Ctrl+Alt+Shift+T` are system-level Sway shortcuts for inserting a literal backtick and tilde. They are deliberately absent from VS Code keybindings and will be implemented with the Sway session.
 - Other previously reviewed keybindings remain unchanged.
 
 
@@ -310,11 +310,17 @@ Removed from the earlier draft: Path IntelliSense, Markdown All in One, markdown
 
 Final custom keyboard decisions:
 - `Ctrl+;` toggles the integrated terminal.
-- `Ctrl+Alt+Shift+G` types a literal backtick.
-- `Ctrl+Alt+Shift+T` types a literal tilde.
+- `Ctrl+Alt+Shift+G` and `Ctrl+Alt+Shift+T` are global Sway input shortcuts, not VS Code commands. They must insert the literal characters in any focused application and work under both keyboard layouts.
 - The standalone backtick key is the user's keyboard-layout switch and must never be remapped.
 - `Alt+D` toggles the left sidebar.
 - `Ctrl+D` is left unbound in VS Code so the terminal shell can receive EOF.
+
+### Final user corrections — AI features, tasks and global input shortcuts
+
+- Restored the Windows source value `chat.disableAIFeatures = true`. VS Code's built-in AI features and GitHub Copilot are disabled. The separately selected OpenAI ChatGPT and Codex Audio extensions remain in the Nix extension list.
+- Removed the `Maven: Spotless current file` task. The target keeps the C/C++ build tasks and Maven `verify`/`test`; no Spotless task or related VS Code hotkey is configured.
+- Removed `Ctrl+Alt+Shift+G` and `Ctrl+Alt+Shift+T` from VS Code keybindings. These are global Sway shortcuts for inserting a literal backtick and tilde in any focused application. They are specified in `docs/requirements.md` and will be implemented with the Sway session; they are not active yet.
+- Restored explicit VS Code unbindings for the default F5 debug/continue actions and the development-mode reload action, so F5 remains unused in all contexts.
 
 ### Crow Translate: migrated preferences
 
