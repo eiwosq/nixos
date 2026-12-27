@@ -176,8 +176,6 @@ let
 in
 {
   home.packages = with pkgs; [
-    kitty
-    yazi
     vicinae
     lxqt.lxqt-policykit
     microphoneToggle

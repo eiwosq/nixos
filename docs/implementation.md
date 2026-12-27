@@ -1,3 +1,10 @@
+## Kitty terminal — implemented declaratively 2026-12-27
+
+- Added a dedicated Home Manager Kitty module to the active Wayland desktop profile and removed duplicate package ownership from Sway.
+- Centralized terminal colors against `home/theme.nix`; configured FiraCode Nerd Font Mono, the Wayland backend, opaque One Dark colors, static beam cursor, disabled ligatures, 100k scrollback, hidden scrollbar and the requested tab/pane/key workflows.
+- Enabled Kitty Shell Integration for Zsh. Updated Zsh's `reveal` and `cc` helpers to use Kitty/Yazi and wl-clipboard rather than Thunar/xclip.
+- Added static regression tests. Nix evaluation, test execution, GUI behavior and Kitty/Yazi drag-and-drop remain pending.
+
 ## Wayland screenshots and screen recording — implemented declaratively 2026-12-27
 
 - Replaced the Sway recording shortcut's menu launch with a toggle: it starts region selection when idle and pauses/resumes the active recording when already running.

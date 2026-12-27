@@ -50,7 +50,7 @@
       export FILE_CLIPBOARD_SCRIPT="${../scripts/clipboard/files.py}"
       source ${./zsh/file-clipboard.zsh}
 
-      # Linux-native provisional helpers. The original WSL functions are pending.
+      # Wayland-native helpers. Yazi is the only file manager.
       opn() {
         if (( $# != 1 )); then
           print -u2 'Usage: opn FILE_OR_URL'
@@ -64,17 +64,19 @@
           return 2
         fi
         local target="''${1:a}"
+        local directory
         if [[ -d "$target" ]]; then
-          thunar "$target" >/dev/null 2>&1 &!
+          directory="$target"
         else
-          thunar "''${target:h}" >/dev/null 2>&1 &!
+          directory="''${target:h}"
         fi
+        kitty --directory "$directory" yazi >/dev/null 2>&1 &!
       }
       cc() {
         if (( $# == 1 )) && [[ -f "$1" ]]; then
-          xclip -selection clipboard -i < "$1"
+          wl-copy < "$1"
         elif (( $# == 0 )) && [[ ! -t 0 ]]; then
-          xclip -selection clipboard -i
+          wl-copy
         else
           print -u2 'Usage: cc FILE or COMMAND | cc'
           return 2

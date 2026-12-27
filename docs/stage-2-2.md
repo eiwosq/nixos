@@ -59,12 +59,30 @@ Hardware-dependent indicators are hidden or report unavailable when the correspo
 
 Validation: hardware-independent Python tests cover panel timers, audio parsing, brightness command construction, tray assignment persistence, recording states and output selection. Nix evaluation/build and live Sway, Waybar, PipeWire, DDC, SNI, multi-monitor hotplug and popup interaction tests have not been run. The 25 px single-line fit and exact popup positions must be confirmed on the physical displays.
 
+## 2.2.5 — Kitty terminal
+
+Implemented declaratively through Home Manager:
+
+- Added `home/kitty.nix` to the active Wayland profile. Kitty uses the same semantic One Dark palette as Sway/Waybar/Yazi, FiraCode Nerd Font Mono at 10 pt, opaque background, no programming ligatures and a static beam cursor.
+- Forced Kitty's native Wayland backend. Scrollback is 100,000 lines; the scrollbar is disabled. Internal padding is 4 points (not guaranteed to equal 4 physical pixels at every scale).
+- The `splits` layout is the startup layout; `tall`, `grid` and `stack` remain enabled. The tab bar appears only with two or more tabs. Closing an OS window prompts when child processes are still active.
+- Added the approved Ctrl bindings for tabs, copy/paste-or-interrupt, scrollback search, font-size adjustment, vertical/horizontal splits and neighboring-pane focus. Unspecified Kitty defaults remain in place.
+- Enabled Kitty's Zsh shell integration in `no-cursor` mode. Removed duplicate Kitty/Yazi package declarations from the Sway module because their dedicated Home Manager modules own them.
+- Replaced the remaining Thunar/X11-based Zsh helpers: `reveal` opens the target directory in a new Kitty/Yazi window, and `cc` now uses `wl-copy` instead of xclip.
+
+Validation:
+- The Home Manager module was checked against the project's pinned `release-26.11` source; Kitty's configuration keys/actions were checked against the pinned Kitty 0.51.1 interface.
+- Added static regression checks for Kitty settings/keybindings, module imports, duplicate package ownership and Wayland-native Zsh helpers. They have not yet been executed.
+- Nix evaluation/build, Kitty/Yazi preview and bidirectional drag-and-drop, clipboard PRIMARY/CLIPBOARD semantics, tab/pane interaction, running-process close confirmation, font metrics and Shell Integration require final/physical validation.
+
 ## Still pending within the broader desktop migration
 
-- The pointer-local Alt+Tab scope; this needs a reliable pointer-position source beyond the currently available Sway IPC data.
-- Physical monitor identity/scale, one-line fit, SNI popup behavior, DDC/backlight access and multi-monitor hotplug validation for the completed Waybar modules.
-- Simp1e One Dark cursor generation, final font package/size configuration, output identity and scale configuration, and physical monitor tests.
-- Complete Windhawk mod-by-mod migration audit and Waybar/desktop adaptations for reviewed useful behaviors. The saved backup identifies 16 mod records but does not encode whether each one was enabled at backup time.
+- **Pointer-local Alt+Tab:** the current implementation uses the output containing the focused window. It does not satisfy the accepted cursor-output behavior. Sway IPC does not expose pointer coordinates; do not substitute the current fallback and claim equivalence.
+- **Custom Simp1e One Dark cursor:** the current profile still selects the packaged `Simp1e-Breeze-Dark` variant. The custom One Dark recolouring/package is not implemented.
+- **Physical display finalization:** collect EDIDs, choose the designated main display, set actual output positions/scales and verify panel fit, popup anchoring, tray overflow, hotplug/reconnect, DDC/backlight access and brightness step behavior.
+- **Wayland runtime acceptance:** verify Kitty/Yazi graphics previews, clipboard separation, trash/restore, all plugins, archive actions, shared bookmarks, MIME handlers and native DnD with both Wayland and XWayland applications. Verify Sway bindings in both keyboard layouts, floating rules, keyd/uinput mouse/keyboard behavior, locking/suspend/resume and capture/recording on each output.
+- **Windhawk migration:** finish the mod-by-mod audit for the 16 saved records. The backup does not record whether each mod was enabled, so saved settings alone are not evidence of active behavior.
+- **Other desktop integrations:** verify KDE Connect pairing/transfers, Crow Translate's Sway D-Bus actions, and the remaining Waybar device-dependent behavior on the actual workstation.
 
 ## Deferred: system input controls panel
 
