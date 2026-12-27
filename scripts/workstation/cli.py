@@ -9,8 +9,8 @@ import sys
 from . import __version__
 from .config import discover_repo, load_config
 from .git import status as git_status, update as git_update
-from .process import CommandError, confirm, require_program
-from .safety import operation_lock
+from .process import CommandError
+from .safety import operation_lock, validate_target
 from . import settings, system
 
 
@@ -58,6 +58,16 @@ def _doctor(config) -> int:
         failed = True
     else:
         print("[OK] chezmoi source directory")
+
+    for relative in config.managed_files:
+        try:
+            checked, _ = validate_target(config, relative, must_exist=False)
+            if checked != relative:
+                raise CommandError(f"Non-canonical manifest path: {relative}")
+            print(f"[OK] managed path: {relative}")
+        except CommandError as error:
+            print(f"[ERROR] managed path {relative}: {error}")
+            failed = True
 
     if shutil.which("nix"):
         try:
@@ -150,6 +160,9 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         print("workstation: interrupted", file=sys.stderr)
         return 130
+    except (OSError, ValueError, KeyError) as error:
+        print(f"workstation: {error}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
