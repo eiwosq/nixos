@@ -173,3 +173,11 @@ Use each file only for its defined role:
 | docs/waybar-audit.md | Focused Waybar implementation audit | Supporting detail; this file overrides it if newer state is established |
 
 If two documents disagree, inspect the active source/import graph and CI evidence, then update this file and the affected document. Do not carry conflicting statements forward.
+
+## 9. Deferred infrastructure plan
+
+A separate, approved plan exists for a future configuration-management workflow based on `nh`, `chezmoi`, Git and a unified `workstation` CLI: [deferred configuration-management plan](docs/deferred-configuration-management.md).
+
+**This work is deferred and is not part of the active desktop/application migration sequence.** Do not start implementing it while continuing the main migration work. The physical acceptance stage is also blocked until the real `hosts/workstation` and `nixosConfigurations.workstation` are created.
+
+The plan is preserved here for later execution. It does not change the current migration order or imply that any of its tools/features are already installed or implemented.
