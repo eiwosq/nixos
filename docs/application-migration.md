@@ -294,7 +294,7 @@ Keyboard changes:
 - `Ctrl+;` toggles the integrated terminal.
 - `Alt+D` toggles the left sidebar both with editor focus and with terminal focus. The command is added to `terminal.integrated.commandsToSkipShell`.
 - Custom bindings for `Ctrl+J`, `Ctrl+Shift+9`, `Ctrl+Shift+=` and `Ctrl+Shift+-` have been removed. The default F5 debug/continue actions are explicitly unbound again.
-- `Ctrl+Alt+Shift+G` and `Ctrl+Alt+Shift+T` are system-level Sway shortcuts for inserting a literal backtick and tilde. They are deliberately absent from VS Code keybindings and will be implemented with the Sway session.
+- `Ctrl+Alt+Shift+G` and `Ctrl+Alt+Shift+T` are system-level Sway shortcuts for inserting a literal backtick and tilde. They are deliberately absent from VS Code keybindings and are now configured in `home/sway.nix`; runtime verification remains pending.
 - Other previously reviewed keybindings remain unchanged.
 
 

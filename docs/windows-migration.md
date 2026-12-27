@@ -34,8 +34,8 @@ The initial source review has now been performed; see the source audit below. Re
 
 | Item | Status / work | Acceptance |
 | --- | --- | --- |
-| GlazeWM → Sway | Existing i3 file is a legacy reference, not the target. Port only approved mappings and behavior to Sway; preserve workspace order, zero gaps, Alt+F4 and the intentionally unbound Alt+F3. Inspect floating/transient rules and monitor behavior. | Test rules with actual applications and two displays; verify both keyboard layouts |
-| Windhawk → Sway/Waybar/Yazi | Review monitor-local Alt+Tab, classic context menus/file sizes/navigation, F1 blocker, folder picker, menu cleanup; preserve compact panel, volume wheel, media, time tools, tray refinements | Equivalent useful workflows without forcing Windows UI or stealing approved Alt+F1/F2/F3 |
+| GlazeWM → Sway | Existing i3 file is a legacy reference, not the target. Port only approved mappings and behavior to Sway; use eight workspaces (1/2/3/F1/F2/4/5/6), zero gaps and Alt+F4. F3 is not a workspace; both Alt+F3 and Alt+Shift+F3 stay unbound. Inspect floating/transient rules and monitor behavior. | Test rules with actual applications and two displays; verify both keyboard layouts |
+| Windhawk → Sway/Waybar/Yazi | Review monitor-local Alt+Tab, classic context menus/file sizes/navigation, F1 blocker, folder picker, menu cleanup; preserve compact panel, volume wheel, media, time tools, tray refinements | Equivalent useful workflows without forcing Windows UI or stealing approved Alt+F1/F2 workspace bindings or the deliberately unbound Alt+F3 combinations |
 | Polybar → Waybar | Reimplement the approved module layout and interactions for Wayland. Existing Polybar scripts are behavior references only; do not carry XRandR/xdotool/stalonetray dependencies into the target. | Stable one-panel placement on main output; widget actions and tray overflow work on actual target |
 | PowerToys | Review Always On Top, Color Picker, File Explorer helpers, File Locksmith, Find My Mouse, Image Resizer, Measure Tool, PowerDisplay, PowerRename; Vicinae replaces Run | Select Linux equivalents only for features user still needs; test hotkeys and avoid collisions |
 | Twinkle Tray | Hardware + software brightness and monitor mapping | Independent display sliders, wheel affects panel display; preserve approved 5% step |
@@ -118,6 +118,12 @@ Source: [eiwosq/windows-backups](https://github.com/eiwosq/windows-backups), mai
 | `Apps/VeraCrypt/Configuration.xml` | Password cache disabled; wipe cache on auto-dismount; dismount on logout enabled. Preserve security intent without blindly copying forced dismount behavior. |
 | GIMP, VLC, SumatraPDF, qBittorrent | Text configs present/read at preliminary level; SumatraPDF dark theme verified, VLC has active UI/subtitle/playback/key settings. Deeper option-by-option review pending. |
 | Obsidian, Steam, DaVinci, PowerToys state, other application data | Inventoried but not exhaustively read. Review only needed settings and selected program-specific configuration; exclude caches/session/account state. The backup includes database/session/cookie filenames and Docker CLI state; this is a risk indicator, not confirmation of exposed live secrets. Do not mirror whole directories into NixOS. |
+
+## Windhawk audit status — pending
+
+The current review is preliminary, not a complete Windhawk audit. The backup inventory identifies the taskbar TimeTools source (v0.2.3) and separate tray/media source files, but the complete set of installed/enabled mods and each mod's actual user-specific configuration has not yet been established. The TimeTools notes describe source defaults and do not prove that those values match the user's active settings. It would therefore be inaccurate to claim that all Windhawk ideas have already been analysed or that their migration is complete.
+
+Before final integration, review the installed mod list and available configuration/source for every active mod. For each one, record its intended user-visible behavior, distinguish portable intent from Windows-only implementation, classify it as Port / Adapt / Recreate / Exclude / Unavailable, map it to a Linux-native component where possible, and document any lost behavior, dependencies, hotkey collisions and runtime acceptance tests. Do not execute Windows mod binaries on Linux.
 
 ### Next implementation batches
 
