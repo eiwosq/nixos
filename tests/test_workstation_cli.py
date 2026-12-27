@@ -60,6 +60,13 @@ class WorkstationFixture(unittest.TestCase):
         )
 
 
+    def create_config_file(self, relative=".config/okularpartrc", data=b"fontSize=10\\n"):
+        path = self.home / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        return path
+
+
 class ConfigTests(WorkstationFixture):
     def test_discovers_repository_from_explicit_subdirectory(self):
         subprocess.run(["git", "-C", str(self.repo), "init", "-q"], check=True)
