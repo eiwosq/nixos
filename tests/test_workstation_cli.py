@@ -173,6 +173,13 @@ class SafetyTests(WorkstationFixture):
                 with safety.operation_lock(self.repo):
                     pass
 
+    def test_operation_lock_is_released_after_exception(self):
+        with self.assertRaisesRegex(RuntimeError, "simulated"):
+            with safety.operation_lock(self.repo):
+                raise RuntimeError("simulated failure")
+        with safety.operation_lock(self.repo):
+            pass
+
 
 class SystemTests(WorkstationFixture):
     def test_nh_command_uses_explicit_flake_and_hostname(self):
@@ -217,6 +224,14 @@ class SystemTests(WorkstationFixture):
             with self.assertRaises(CommandError):
                 system.apply(self.config)
         outputs.assert_not_called()
+        run.assert_not_called()
+
+    def test_test_refuses_audit_output_before_running_nh(self):
+        with patch.object(system.socket, "gethostname", return_value="workstation"), \
+             patch.object(system, "available_outputs", return_value=["audit"]), \
+             patch.object(system, "run") as run:
+            with self.assertRaisesRegex(CommandError, "audit output is evaluation-only"):
+                system.test(self.config)
         run.assert_not_called()
 
     def test_untracked_nix_sources_are_rejected(self):
