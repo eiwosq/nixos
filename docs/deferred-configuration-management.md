@@ -167,7 +167,7 @@ Implemented under `scripts/workstation/`:
 - `git.py` — Git status and fetch + fast-forward-only update. Update refuses any dirty worktree and never stashes, resets, cleans, commits or pushes.
 - `system.py` — Flake output inspection and nh preview/test/switch/rollback commands. Every Flake evaluation first rejects untracked Nix files. Every system-changing operation requires the exact `nixosConfigurations.workstation` output; there is no audit fallback. nh receives the explicit repository path and `--hostname workstation`.
 - `settings.py` — allowlisted chezmoi status/snapshot/capture/restore. It checks that manifest entries are actually managed, warns about source entries outside the manifest, only re-adds explicit manifest targets, and previews restore diffs before confirmation.
-- `safety.py` — home-directory containment, traversal and symlink checks, blocked system-managed/sensitive paths, regular text-file and 5 MiB capture limits, hard-link rejection, and a per-repository process lock under the user's runtime directory.
+- `safety.py` — home-directory and repository containment, config-directory-only capture, traversal and symlink checks, blocked system-managed/sensitive paths, regular text-file and 5 MiB capture limits, hard-link rejection, and a per-repository process lock under the user's runtime directory.
 
 All ten commands are wired: `status`, `doctor`, `update`, `snapshot`, `capture PATH`, `restore`, `preview`, `test`, `apply`, and `rollback`.
 
