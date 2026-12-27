@@ -189,7 +189,7 @@ Behavioral details:
 
 ## Phase 5 — automated tests (suite added; repository-level validation pending)
 
-Added `tests/test_workstation_cli.py` with 40 unit tests covering:
+Added `tests/test_workstation_cli.py` with 44 unit tests covering:
 
 - Git-based repository discovery, invalid repository layouts, manifest validation and symlinked source directories.
 - Strict host/output selection and rejection of `audit` as an activation target.
@@ -203,7 +203,7 @@ Added `tests/test_workstation_cli.py` with 40 unit tests covering:
 
 Updated `tests/test_configuration_management_nix.py` to verify the actual Python wrapper and its TOML dependency. The manual GitHub Actions workflow now installs the pinned `tomlkit==0.15.2` test dependency before Python validation; the workflow remains manual-dispatch-only.
 
-**Partial isolated validation:** 45 tests (40 CLI tests and 5 Nix integration static tests) passed in a temporary validation harness populated from the reviewed source snapshot. Python compilation also passed for the isolated workstation package. This did not execute the repository's complete test suite against a fresh checkout and is not a substitute for the actual CI run.
+**Partial isolated validation:** 49 tests (44 CLI tests and 5 Nix integration static tests) passed in a temporary validation harness populated from the reviewed source snapshot. Python compilation also passed for the isolated workstation package. This did not execute the repository's complete test suite against a fresh checkout and is not a substitute for the actual CI run.
 
 **Still pending:** run `python3 -m compileall -q scripts` and `python3 -m unittest discover -s tests -v` against the repository checkout; parse all Nix files; evaluate `nixosConfigurations.audit`; inspect its build plan. The current execution environment has no Nix executable or network access for cloning the repository, and no workflow run exists for the current HEAD. The workflow is intentionally manual and was not triggered during incremental work.
 
