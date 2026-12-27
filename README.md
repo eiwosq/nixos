@@ -15,6 +15,7 @@ Approved target: NixOS 26.11 stable, x86-64, Wayland/Sway, Waybar, Kitty, Yazi a
 - [Windows migration backlog](docs/windows-migration.md)
 - [Application settings migration audit](docs/application-migration.md)
 - [Remaining application migration plan](docs/application-migration-plan.md)
+- [Documents and storage setup](docs/storage.md)
 - [Technical audit](docs/audit.md)
 
 ## Current project state
@@ -23,9 +24,9 @@ Approved target: NixOS 26.11 stable, x86-64, Wayland/Sway, Waybar, Kitty, Yazi a
 
 The active target is NixOS 26.11 x86-64 with Sway, Waybar, Kitty, Yazi, Home Manager and Stylix/Atom One Dark. nixosConfigurations.audit is evaluation-only; there is no deployable physical workstation output yet.
 
-The active Home Manager profile imports the Wayland desktop, Yazi, Google Drive, Waybar, Zsh, VS Code, development tools, internet/communication apps, KDE Connect, selected multimedia packages and documents. Git Key is included through the active Zsh/Git configuration. Google Drive's rclone/FUSE service is declared, but its personal OAuth remote still requires local setup. Git profiles require local SSH keys and profile registration.
+The active Home Manager profile imports the Wayland desktop, Yazi, Google Drive, Waybar, Zsh, VS Code, development tools, internet/communication apps, KDE Connect, selected multimedia packages, documents and selective storage services. Git Key is included through the active Zsh/Git configuration. Google Drive's rclone/FUSE service is declared, but its personal OAuth remote still requires local setup. Git profiles require local SSH keys and profile registration.
 
-The old home/media.nix and home/storage.nix are not imported into the active profile. Do not import either wholesale. The desktop source pass and selected multimedia package declaration are complete; next integrate documents/storage items as described in [the migration plan](docs/application-migration-plan.md).
+The legacy home/media.nix remains inactive. The active home/storage.nix is a selective module for Syncthing, VeraCrypt and qBittorrent; it excludes Xarchiver and archive MIME ownership. Document packages and the conversion wrapper are active. The remaining work is local vault/path setup and runtime acceptance, described in [the migration plan](docs/application-migration-plan.md) and [storage notes](docs/storage.md).
 
 Nix evaluation, full audit build, the expanded Python test suite and live Wayland/hardware acceptance remain unverified. The manual workflow is [.github/workflows/check.yml](.github/workflows/check.yml); its full-build option is opt-in. Never boot or activate the audit configuration.
 

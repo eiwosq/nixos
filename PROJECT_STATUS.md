@@ -54,7 +54,8 @@ flake.nix
                 ├── development.nix
                 ├── internet.nix
                 ├── connect.nix
-                └── documents.nix
+                ├── documents.nix
+                └── storage.nix
 ```
 
 Only nixosConfigurations.audit exists. It is a deliberately non-deployable, evaluation-only configuration with placeholder hardware. **Never boot, activate or use nixos-rebuild switch with audit.** The physical hosts/workstation and nixosConfigurations.workstation must be created only after collecting actual hardware and boot configuration on the target machine.
@@ -75,8 +76,8 @@ Only nixosConfigurations.audit exists. It is a deliberately non-deployable, eval
 | Development tools | Active packages include C/C++ toolchain, JDK 25, Maven/Gradle/JDTLS, Python/uv, Node, Docker Compose, Codex and Nix tooling; rootless Docker is configured system-wide | Test rootless Docker after login, compose/build/cache; verify language workflows and Codex window/CWD behavior |
 | Browsers / communications | Chrome, Firefox, Telegram, AmneziaVPN, Crow Translate and KDE Connect are declared in active modules | Accounts/profiles/VPN, Crow Translate shortcuts, KDE Connect pairing and transfer workflows are manual/runtime tasks; do not restart a separate migration of these apps |
 | Google Drive | home/google-drive.nix is active; rclone/FUSE mount and user service are declared | Create OAuth client and local gdrive remote; test mount/read/write on target |
-| Documents | Obsidian, Okular/document-viewer, LibreOffice and Qalculate are in active documents.nix | Set actual vault path; test document conversion, reading preferences and representative office documents |
-| Storage | home/storage.nix exists but is inactive | Review and integrate Syncthing, VeraCrypt and qBittorrent selectively after filesystem/path decisions; do not import wholesale because it includes Xarchiver/MIME ownership |
+| Documents | Obsidian, Okular/document-viewer, LibreOffice and Qalculate are declared in active documents.nix; the document conversion cache and first-run seeds are implemented | Set the actual vault path; test PDF history/preferences, Office conversion/fallback/cache, LibreOffice fidelity and Qalculate workflows on the target |
+| Storage | Active home/storage.nix installs VeraCrypt and qBittorrent, enables Syncthing with loopback-only GUI, no tray, watcher enabled and one-hour rescan defaults; manually added peers/folders are preserved | Pair peers locally; finalize Mine/Shared/Obsidian paths and types, test on disposable copies first; set qBittorrent paths and verify VeraCrypt mount/unmount |
 | Multimedia packages | Active package-only module home/multimedia.nix declares MPD, rmpc, OBS Studio, GIMP, Parabolic and yt-dlp. mpv/nsxiv remain Yazi optional dependencies; FFmpeg/wf-recorder remain recorder/Yazi dependencies | MPD service/music path and MPRIS bridge remain separate; OBS/GIMP settings and Parabolic state are not migrated; Shotcut remains conditional. Nix evaluation/build pending |
 | Theme / icons / cursor | Stylix and One Dark are active; cursor recoloring and Papirus theme are declared | Build and visually verify generated cursor and GTK/Qt integrations |
 
@@ -85,8 +86,8 @@ Only nixosConfigurations.audit exists. It is a deliberately non-deployable, eval
 The agreed order is:
 
 1. **Finish the desktop foundation** — resolve remaining code-level Waybar gaps and finish the desktop source audit. Separate automated validation from physical-device checks.
-2. **Selected multimedia package dependencies** — account for the selected packages in active Nix dependencies; this is not a separate settings-migration project. Do not import home/media.nix wholesale.
-3. **Documents and storage** — continue from docs/application-migration-plan.md. Documents already active should be verified; inactive storage services must be integrated selectively.
+2. **Selected multimedia package dependencies** — declared in the active profile; this is not a separate settings-migration project. Do not import home/media.nix wholesale.
+3. **Documents and storage** — document packages and the package-only viewer are active; Syncthing, VeraCrypt and qBittorrent are now declared selectively in home/storage.nix. Vault and sync paths, peer IDs and application-owned preferences remain local setup and runtime acceptance tasks.
 4. **Physical host preparation** — create the actual workstation output after hardware/boot information is collected.
 5. **Final Windows-to-NixOS coverage audit** — classify each application/function as active, replaced, manual setup, excluded or pending. Windhawk has already been reconciled and must not be re-audited without a specific reason.
 
@@ -112,6 +113,21 @@ Deferred / excluded:
 - No legacy MPD/OBS/GIMP/Parabolic settings, services or mutable application state are activated by the package-only module.
 
 Package attribute names were checked against the repository's pinned Nixpkgs revision. Nix evaluation/build and GUI/runtime acceptance remain pending.
+
+## 6. Documents and storage
+
+The active document module is \`home/documents.nix\`. It declares Obsidian, Okular, LibreOffice, Qalculate and the \`document-viewer\` conversion wrapper. Global preference seeds are first-run only; the actual Obsidian vault and vault-local plugins/settings remain pending the final directory layout. No package work is outstanding for this group; PDF/Office conversion, reading preferences and representative document workflows require target runtime acceptance.
+
+The active storage module is \`home/storage.nix\`. It declares:
+- Syncthing user service, local Web UI at \`127.0.0.1:8384\`, no tray, filesystem watcher enabled, 10-second watcher delay and 3,600-second rescan defaults for newly added folders. \`overrideDevices\` and \`overrideFolders\` are false so manually paired devices and folders survive Home Manager activation.
+- VeraCrypt package only; no broad privilege grant, container or password history.
+- qBittorrent package and BitTorrent/magnet MIME associations; download paths and application preferences remain local.
+
+Syncthing folder paths and device identities are not guessed. The planned folders are Mine (\`sendonly\`), Shared (\`sendreceive\`) and Obsidian (\`sendreceive\`). Configure them only after paths and the real vault are known, and test on disposable data first. Google Drive remains a separate rclone/FUSE mount at \`~/Cloud/GoogleDrive\`; it is not nested inside Syncthing.
+
+Yazi is still the only file manager/archive UI. The existing RAR-capable 7-Zip integration is sufficient; Xarchiver and its MIME overrides are excluded.
+
+See \`docs/storage.md\` for pairing, folder and acceptance procedures.
 
 ## 6. Immediate known gaps
 

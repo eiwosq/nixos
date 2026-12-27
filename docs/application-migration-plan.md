@@ -57,18 +57,20 @@ Nix evaluation/build and runtime acceptance for the new packages remain pending.
 
 | Application/workflow | Current state | Remaining work | Acceptance |
 |---|---|---|---|
-| Obsidian | Package and global preference seed are in the active documents module | Set the real vault location after filesystem planning; migrate vault-local settings/plugins selectively | Existing notes remain untouched; links, attachments, plugins and sync are checked on a copy first |
-| Okular + document-viewer | Package, reviewed reading preferences and conversion wrapper are in the active profile | Test PDF history, inverted colors, fit-page defaults, Office conversion fidelity, cache expiry and fallback behavior | PDFs and Office documents open from Yazi/desktop and preserve intended reading workflow |
-| LibreOffice | Installed through the documents module | Review templates/macros only if needed; verify fonts and common Office files | Open/edit/export representative DOCX/XLSX/PPTX documents |
-| Qalculate | GUI and CLI packages are installed | Verify key calculator/conversion workflows and desktop launcher | Both GUI and CLI are accessible |
-| Syncthing | Service configuration exists in unimported `home/storage.nix` | Remove old archive GUI/MIME entries before integration. Pair devices manually. Configure the three reviewed folders after filesystem paths are fixed: Mine = send-only, Shared = send/receive, Obsidian = send/receive. Preserve file watching and one-hour rescan. | Sync direction, deletion handling, ignored paths, peer availability and recovery are tested with disposable data before real folders |
-| VeraCrypt | Package is listed in unimported storage module | Integrate without broad sudo permissions; migrate no container/password history; test logout/unmount and device permissions | Encrypted containers mount/unmount safely and password caching/history remain disabled |
-| qBittorrent | Package is listed in unimported storage module | Recreate download paths, categories, RSS and watched folders manually; BT_backup/session state was not available | Downloads go to the selected data paths; no stale Windows paths or restored sessions |
-| 7-Zip / archives | Yazi archive integration and RAR-capable 7-Zip dependency are configured | Runtime-test create/extract/preview, including encrypted archives and Unicode paths | All archive operations occur inside Yazi; no second archive manager |
+| Obsidian | Package and global preference seed are active in home/documents.nix | Set the actual vault location after filesystem planning; migrate vault-local settings/plugins selectively | Existing notes remain untouched; links, attachments, plugins and sync are checked on a copy first |
+| Okular + document-viewer | Package, reviewed reading preferences and conversion wrapper are active | Test PDF history, inverted colors, Fit Page default, Office conversion fidelity, cache expiry/limit and fallback behavior | PDFs and Office documents open from Yazi/desktop and preserve the intended reading workflow |
+| LibreOffice | Installed through the active documents module | Review templates/macros only if needed; verify fonts and common Office files | Open/edit/export representative DOCX/XLSX/PPTX documents |
+| Qalculate | GUI and CLI packages are active | Verify key calculator/conversion workflows and desktop launcher | Both GUI and CLI are accessible |
+| Syncthing | User service is active, GUI is loopback-only, tray disabled, watcher and one-hour rescan defaults are configured; GUI-created devices/folders are preserved | Pair devices manually. Set paths and create Mine = send-only, Shared = send/receive, Obsidian = send/receive after filesystem/vault paths are fixed. Test only with disposable data first | Sync direction, deletion handling, ignored paths, peer availability, conflicts and recovery are tested before real folders |
+| VeraCrypt | Package is active; no privilege escalation or container migration is configured | Create/mount test containers locally; verify authentication, unmount/logout behavior and permissions | Container mounts/unmounts safely; no password history or broad sudo permissions |
+| qBittorrent | Package and BitTorrent/magnet MIME associations are active | Recreate download paths, categories, RSS and watched folders manually; BT_backup/session state was not available | Downloads use the final paths; no stale Windows paths or restored sessions |
+| 7-Zip / archives | Yazi archive integration and RAR-capable 7-Zip dependency are configured | Runtime-test create/extract/preview, encrypted archives and Unicode paths | All archive operations occur inside Yazi; no second archive manager |
 
-**Important:** `home/storage.nix` is not imported into the active profile. Integrate its individual services only after removing Xarchiver and its MIME associations. The target requirement is Yazi as the only file manager/archive UI.
+**Important:** The active storage implementation is selective. \`home/storage.nix\` does not import the legacy archive GUI, p7zip package or Xarchiver MIME associations. Syncthing's peer IDs, folder paths and folder definitions remain local mutable setup; \`overrideDevices = false\` and \`overrideFolders = false\` preserve GUI-created state.
 
-**Exit gate:** documents verified, storage services configured only after the filesystem and data directories are decided, and all synchronization tests done on disposable copies first.
+See [storage.md](storage.md) for the folder IDs, sync modes and safe setup procedure. The planned stable folder IDs are \`mine\`, \`shared\` and \`obsidian\`; paths must be chosen after filesystem planning. Test each sync mode against disposable copies before adding real data.
+
+**Exit gate:** Documents are runtime-verified; the real Obsidian path is set; Syncthing is paired and tested with disposable folders before real folders; VeraCrypt mount/unmount and qBittorrent download paths are verified; all archive operations remain inside Yazi.
 
 ## Phase 3 — final integration and acceptance
 

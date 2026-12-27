@@ -25,6 +25,7 @@ in
     ./connect.nix
     ./multimedia.nix
     ./documents.nix
+    ./storage.nix
   ];
 
   home.username = "ilumjin";
