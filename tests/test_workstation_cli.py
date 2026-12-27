@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 import os
 import subprocess
@@ -18,7 +19,7 @@ from scripts.workstation.config import (
 )
 from scripts.workstation.process import CommandError
 from scripts.workstation import process
-from scripts.workstation.cli import build_parser
+from scripts.workstation.cli import build_parser, dispatch
 
 
 def completed(stdout: str = "", returncode: int = 0, stderr: str = ""):
@@ -366,6 +367,55 @@ class CliTests(WorkstationFixture):
             with self.subTest(command=command):
                 args = parser.parse_args([command, *([ "x" ] if command == "capture" else [])])
                 self.assertEqual(args.command, command)
+
+
+class DispatchTests(WorkstationFixture):
+    def test_each_command_routes_to_its_handler(self):
+        cases = [
+            ("update", "git_update", None),
+            ("snapshot", "settings.snapshot", None),
+            ("capture", "settings.capture", "settings.capture"),
+            ("restore", "settings.restore", None),
+            ("preview", "system.preview", None),
+            ("test", "system.test", None),
+            ("apply", "system.apply", None),
+            ("rollback", "system.rollback", None),
+        ]
+        for command, target, marker in cases:
+            with self.subTest(command=command):
+                namespace = argparse.Namespace(command=command, path="settings.ini")
+                if target.startswith("settings."):
+                    owner = settings
+                    attribute = target.split(".", 1)[1]
+                elif target.startswith("system."):
+                    owner = system
+                    attribute = target.split(".", 1)[1]
+                else:
+                    owner = __import__("scripts.workstation.cli", fromlist=["git_update"])
+                    attribute = target
+                with patch.object(owner, attribute) as handler:
+                    self.assertEqual(dispatch(namespace, self.config), 0)
+                if marker:
+                    handler.assert_called_once_with(self.config, "settings.ini")
+                else:
+                    handler.assert_called_once_with(self.config)
+
+    def test_status_collects_all_three_status_sections(self):
+        namespace = argparse.Namespace(command="status")
+        with patch("scripts.workstation.cli.git_status", return_value="git clean"), \
+             patch.object(settings, "status", return_value="settings clean"), \
+             patch.object(system, "generation_info", return_value="generation 1"), \
+             patch("scripts.workstation.cli.shutil.which", return_value="/bin/chezmoi"):
+            self.assertEqual(dispatch(namespace, self.config), 0)
+
+    def test_doctor_routes_to_doctor_handler(self):
+        with patch("scripts.workstation.cli._doctor", return_value=7) as doctor:
+            self.assertEqual(dispatch(argparse.Namespace(command="doctor"), self.config), 7)
+        doctor.assert_called_once_with(self.config)
+
+    def test_unknown_command_is_rejected(self):
+        with self.assertRaises(CommandError):
+            dispatch(argparse.Namespace(command="unknown"), self.config)
 
 
 class ProcessTests(unittest.TestCase):
