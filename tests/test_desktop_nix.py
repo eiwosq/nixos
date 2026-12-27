@@ -106,5 +106,35 @@ class ZshWaylandHelperTests(unittest.TestCase):
         self.assertNotIn("xclip", ZSH)
 
 
+
+
+class PointerDisplayWallpaperConfigurationTests(unittest.TestCase):
+    def test_window_switcher_uses_pointer_aware_wayland_client(self):
+        self.assertIn("pkgs.wl-find-cursor", SWAY)
+        switcher = (ROOT / "scripts" / "sway" / "window_switcher.py").read_text(encoding="utf-8")
+        self.assertIn('["wl-find-cursor", "-p"]', switcher)
+        self.assertIn("output_at_position(outputs, x, y)", switcher)
+
+    def test_waybar_keeps_panel_off_when_explicit_main_output_is_missing(self):
+        runner = (ROOT / "scripts" / "waybar" / "runner.py").read_text(encoding="utf-8")
+        self.assertIn("configured main output is unavailable or ambiguous", runner)
+        self.assertIn("return None", runner)
+
+    def test_sway_includes_mutable_output_config(self):
+        self.assertIn("sway/outputs.conf", SWAY)
+        self.assertIn("ensureSwayOutputConfig", SWAY)
+
+    def test_wallpaper_service_is_independent_of_stylix(self):
+        self.assertIn("workstation-wallpaper.service", SWAY)
+        self.assertIn("pkgs.swaybg", SWAY)
+        self.assertIn("WORKSTATION_DEFAULT_WALLPAPER_COLOR", SWAY)
+
+    def test_cursor_profile_uses_generated_one_dark_theme(self):
+        self.assertIn('name = "Simp1e-One-Dark";', WORKSTATION)
+        self.assertIn("simp1eOneDark", WORKSTATION)
+
+
+WORKSTATION = (ROOT / "home" / "workstation.nix").read_text(encoding="utf-8")
+
 if __name__ == "__main__":
     unittest.main()

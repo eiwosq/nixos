@@ -35,21 +35,57 @@ def choose_output(outputs: list[dict[str, Any]]) -> str | None:
     active = [item for item in outputs if item.get("active") and item.get("name")]
     if not active:
         return None
+
     identity_file = config_home() / "workstation" / "displays.json"
     try:
-        identity = json.loads(identity_file.read_text(encoding="utf-8")).get("main", {})
-    except (OSError, ValueError, TypeError):
-        identity = {}
-    keys = ("make", "model", "serial")
-    wanted = {key: str(identity.get(key, "")).strip() for key in keys}
-    if all(wanted.values()):
-        matches = [
-            item for item in active
-            if all(str(item.get(key, "")).strip() == wanted[key] for key in keys)
-        ]
+        config = json.loads(identity_file.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        config = {}
+    except (OSError, ValueError, TypeError) as error:
+        print(f"Waybar: cannot read display identity: {error}", file=sys.stderr)
+        return None
+
+    main = config.get("main")
+    if isinstance(main, dict) and "kind" not in main:
+        keys = ("make", "model", "serial")
+        wanted = {key: str(main.get(key, "")).strip() for key in keys}
+        if all(wanted.values()):
+            matches = [
+                item for item in active
+                if all(str(item.get(key, "")).strip() == wanted[key] for key in keys)
+            ]
+            return str(matches[0]["name"]) if len(matches) == 1 else None
+        print("Waybar: saved legacy EDID identity is incomplete; refusing fallback", file=sys.stderr)
+        return None
+
+    if isinstance(main, dict):
+        kind = main.get("kind")
+        if kind == "connector":
+            matches = [item for item in active if item.get("name") == main.get("connector")]
+        elif kind == "edid":
+            identity = main.get("identity") or {}
+            keys = ("make", "model", "serial")
+            wanted = {key: str(identity.get(key, "")).strip() for key in keys}
+            if not all(wanted.values()):
+                print("Waybar: saved EDID identity is incomplete; refusing fallback", file=sys.stderr)
+                return None
+            matches = [
+                item for item in active
+                if all(str(item.get(key, "")).strip() == wanted[key] for key in keys)
+            ]
+        else:
+            print("Waybar: unsupported saved main-output selection", file=sys.stderr)
+            return None
         if len(matches) == 1:
             return str(matches[0]["name"])
-    # Until the real EDID is recorded, choose one active output deterministically.
+        print(
+            f"Waybar: configured main output is unavailable or ambiguous "
+            f"({len(matches)} active matches); keeping the panel off",
+            file=sys.stderr,
+        )
+        return None
+
+    # Before the first explicit selection, use a deterministic first-run default.
     return str(sorted(active, key=lambda item: str(item["name"]))[0]["name"])
 
 

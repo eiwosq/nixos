@@ -1,4 +1,17 @@
 { pkgs, ... }:
+let
+  simp1eOneDark = pkgs.runCommand "simp1e-one-dark-cursor" {
+    nativeBuildInputs = [ pkgs.python3 ];
+  } ''
+    mkdir -p "$out/share/icons"
+    cp -aL "${pkgs.simp1e-cursors}/share/icons/Simp1e-Breeze-Dark" "$out/share/icons/Simp1e-One-Dark"
+    chmod -R u+w "$out/share/icons/Simp1e-One-Dark"
+    python3 ${../scripts/theme/recolor_xcursor.py} "$out/share/icons/Simp1e-One-Dark/cursors"
+    if [ -f "$out/share/icons/Simp1e-One-Dark/index.theme" ]; then
+      sed -i 's/Simp1e-Breeze-Dark/Simp1e-One-Dark/g' "$out/share/icons/Simp1e-One-Dark/index.theme"
+    fi
+  '';
+in
 {
   imports = [
     ./desktop-wayland.nix
@@ -26,11 +39,10 @@
     };
   };
 
-  # Stock Simp1e dark cursor. Its palette is the packaged Breeze-dark variant;
-  # custom Atom One Dark cursor recolouring remains a separate asset task.
+  # Recolor the Nixpkgs-generated Simp1e Xcursor images reproducibly.
   home.pointerCursor = {
-    package = pkgs.simp1e-cursors;
-    name = "Simp1e-Breeze-Dark";
+    package = simp1eOneDark;
+    name = "Simp1e-One-Dark";
     size = 24;
     gtk.enable = true;
     x11.enable = true;

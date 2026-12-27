@@ -1,4 +1,4 @@
-{ pkgs, lib, ... }:
+{ pkgs, lib, config, ... }:
 let
   theme = import ./theme.nix;
 
@@ -82,8 +82,23 @@ let
 
   windowSwitcher = pkgs.writeShellApplication {
     name = "workstation-window-switcher";
-    runtimeInputs = [ pkgs.python3 pkgs.sway ];
+    runtimeInputs = [ pkgs.python3 pkgs.sway pkgs.wl-find-cursor ];
     text = "exec python3 ${../scripts/sway/window_switcher.py} \"$@\"";
+  };
+
+  displayConfig = pkgs.writeShellApplication {
+    name = "workstation-display";
+    runtimeInputs = [ pkgs.python3 pkgs.sway pkgs.systemd ];
+    text = "exec python3 ${../scripts/waybar/display_config.py} \"$@\"";
+  };
+
+  wallpaper = pkgs.writeShellApplication {
+    name = "workstation-wallpaper";
+    runtimeInputs = [ pkgs.python3 pkgs.swaybg pkgs.systemd ];
+    text = ''
+      export WORKSTATION_DEFAULT_WALLPAPER_COLOR="${theme.background}"
+      exec python3 ${../scripts/sway/wallpaper.py} "$@"
+    '';
   };
 
   scrollAction = pkgs.writeShellApplication {
@@ -186,6 +201,8 @@ in
     scrollAction
     capture
     recording
+    displayConfig
+    wallpaper
   ];
 
   services.dunst = {
@@ -230,6 +247,7 @@ in
     # Release bindings are required for hold-to-scroll; the generated keymap
     # above owns the key-down event and these stop the matching worker.
     extraConfig = ''
+      include ${config.xdg.configHome}/sway/outputs.conf
       bindsym --release Mod4+a exec workstation-scroll stop super-a
       bindsym --release Mod4+z exec workstation-scroll stop super-z
       bindsym button8 exec workstation-scroll start xbutton1
@@ -351,8 +369,8 @@ in
           "Mod4+Shift+e" = "exec workstation-capture save";
           "Mod4+Shift+o" = "exec workstation-capture ocr";
           "Mod4+e" = "exec kitty -- yazi";
-          # Application switching uses the focused window's output as the
-          # available Sway-IPC scope; pointer-output scoping is not exposed by IPC.
+          # The switcher queries the Wayland pointer position and only cycles
+          # application windows on the output containing that pointer.
           "Mod1+Tab" = "exec workstation-window-switcher";
           "Mod1+Shift+Tab" = "exec workstation-window-switcher --backward";
           "Mod4+a" = "exec workstation-scroll start super-a";
@@ -426,6 +444,20 @@ in
       Install.WantedBy = [ "sway-session.target" ];
     };
 
+    workstation-wallpaper = {
+      Unit = {
+        Description = "Wayland wallpaper for the Sway session";
+        PartOf = [ "sway-session.target" ];
+        After = [ "sway-session.target" ];
+      };
+      Service = {
+        ExecStart = "${wallpaper}/bin/workstation-wallpaper start";
+        Restart = "on-failure";
+        RestartSec = "5s";
+      };
+      Install.WantedBy = [ "sway-session.target" ];
+    };
+
     workstation-window-rules = {
       Unit = {
         Description = "Apply persistent Sway application floating rules";
@@ -440,6 +472,14 @@ in
       Install.WantedBy = [ "sway-session.target" ];
     };
   };
+
+  home.activation.ensureSwayOutputConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    output_config="${config.xdg.configHome}/sway/outputs.conf"
+    if [ ! -e "$output_config" ]; then
+      $DRY_RUN_CMD mkdir -p "$(dirname "$output_config")"
+      $DRY_RUN_CMD install -m 600 /dev/null "$output_config"
+    fi
+  '';
 
   home.file.".local/share/vicinae/scripts/window-behavior.py" = {
     source = ../scripts/vicinae/window-behavior.py;
