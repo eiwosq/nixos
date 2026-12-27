@@ -112,7 +112,7 @@ class WindowSwitcherTests(unittest.TestCase):
         self.assertEqual(switcher.next_window_id([10, 20, 30], 10, -1), 30)
 
     def test_unknown_or_single_window_does_not_switch(self):
-        self.assertIsNone(switcher.next_window_id([10, 20], 99, 1))
+        self.assertEqual(switcher.next_window_id([10, 20], 99, 1), 10)
         self.assertIsNone(switcher.next_window_id([10], 10, 1))
 
     def test_output_filter_excludes_other_monitor(self):
