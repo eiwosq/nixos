@@ -8,7 +8,7 @@ import os
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import call, patch
+from unittest.mock import patch
 
 from scripts.workstation import git, safety, settings, system
 from scripts.workstation.config import (
