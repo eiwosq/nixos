@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import shutil
+import socket
 
 from .config import WorkstationConfig
 from .process import CommandError, require_program, run
@@ -26,6 +27,15 @@ def available_outputs(config: WorkstationConfig) -> list[str]:
     if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
         raise CommandError("NixOS Flake outputs have an unexpected structure.")
     return names
+
+
+def require_runtime_host(config: WorkstationConfig) -> None:
+    current = socket.gethostname()
+    if current != config.hostname:
+        raise CommandError(
+            f"Refusing a system-changing operation on host {current!r}; "
+            f"this repository targets {config.hostname!r}."
+        )
 
 
 def require_workstation_output(config: WorkstationConfig) -> None:
@@ -69,11 +79,13 @@ def preview(config: WorkstationConfig) -> None:
 
 
 def test(config: WorkstationConfig) -> None:
+    require_runtime_host(config)
     require_workstation_output(config)
     run(nh_command(config, "test"), cwd=str(config.repo))
 
 
 def apply(config: WorkstationConfig) -> None:
+    require_runtime_host(config)
     require_workstation_output(config)
     run(nh_command(config, "dry-activate"), cwd=str(config.repo))
     from .process import confirm
@@ -84,6 +96,7 @@ def apply(config: WorkstationConfig) -> None:
 
 
 def rollback(config: WorkstationConfig) -> None:
+    require_runtime_host(config)
     require_workstation_output(config)
     from .process import confirm
     if not confirm("Roll back the active NixOS system to the previous generation?"):
