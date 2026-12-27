@@ -157,37 +157,35 @@ Ownership rules:
 
 **Exit condition:** a small, documented allowlist and no overlap with Nix/Home Manager ownership.
 
-## Phase 4 — unified `workstation` CLI
+## Phase 4 — unified `workstation` CLI (source implementation complete; validation pending)
 
-Implement a Python CLI that discovers the repository root and provides:
+Implemented under `scripts/workstation/`:
 
-| Command | Intended behavior |
-|---|---|
-| `workstation status` | Show Git state, managed application-setting changes and current NixOS generation information |
-| `workstation doctor` | Check required executables, repository layout, manifest, Flake output and path safety |
-| `workstation update` | Fetch and fast-forward the repository only when the worktree is clean; never update Flake inputs or apply configuration automatically |
-| `workstation snapshot` | Re-add only exact already-managed allowlisted files and show the resulting Git diff |
-| `workstation capture PATH` | Validate and explicitly approve one new file, add it with secret detection in error mode, and record it in the allowlist |
-| `workstation restore` | Show `chezmoi diff` for allowlisted files, then ask before applying them |
-| `workstation preview` | Run `nh os dry-activate` for explicit `workstation` Flake output |
-| `workstation test` | Run `nh os test` for explicit `workstation` Flake output |
-| `workstation apply` | Validate, preview and then run `nh os switch` for explicit `workstation` Flake output |
-| `workstation rollback` | Verify the deployable workstation output exists, then roll back the active NixOS generation |
+- `__main__.py` and `cli.py` — Python module entry point, argument parsing and command dispatch.
+- `config.py` — repository discovery through `--repo`, `WORKSTATION_REPO` or parent-directory Git-root search; strict validation of the manifest and repository-local chezmoi source path.
+- `process.py` — subprocess execution with argument arrays, executable checks, exit-code propagation and interactive confirmation.
+- `git.py` — Git status and fetch + fast-forward-only update. Update refuses any dirty worktree and never stashes, resets, cleans, commits or pushes.
+- `system.py` — Flake output inspection and nh preview/test/switch/rollback commands. Every Flake evaluation first rejects untracked Nix files. Every system-changing operation requires the exact `nixosConfigurations.workstation` output; there is no audit fallback. nh receives the explicit repository path and `--hostname workstation`.
+- `settings.py` — allowlisted chezmoi status/snapshot/capture/restore. It checks that manifest entries are actually managed, warns about source entries outside the manifest, only re-adds explicit manifest targets, and previews restore diffs before confirmation.
+- `safety.py` — home-directory containment, traversal and symlink checks, blocked system-managed/sensitive paths, regular text-file and 5 MiB capture limits, hard-link rejection, and a per-repository process lock under the user's runtime directory.
 
-Safety requirements:
+All ten commands are wired: `status`, `doctor`, `update`, `snapshot`, `capture PATH`, `restore`, `preview`, `test`, `apply`, and `rollback`.
 
-1. Every system-changing command must verify that `nixosConfigurations.workstation` exists. The current `nixosConfigurations.audit` output is evaluation-only and must never be activated.
-2. The CLI must never fall back from `workstation` to `audit`.
-3. Pass the Flake path and `--hostname workstation` explicitly to nh; do not rely on the local hostname.
-4. Before Flake evaluation/build/apply, detect untracked Nix source files and warn or fail with a clear instruction to add them to the Git index. Do not automatically stage arbitrary files.
-5. `snapshot` must never add arbitrary new files; new files require explicit `capture PATH`.
-6. `capture` must reject paths outside the home directory, traversal, symlink escapes, directories, unsupported file types and known sensitive locations. It must ask before adding a file.
-7. `restore` must show diffs before applying captured settings. Do not auto-commit or push.
-8. Run subprocesses with argument arrays (not shell interpolation), propagate exit codes and provide actionable error messages.
-9. Do not silently stash, reset, clean or overwrite Git changes. The update command must use fast-forward-only behavior.
-10. Guard against concurrent `workstation` operations with a repository-local lock and clean up safely on interruption.
+Home Manager now exposes the `workstation` executable through `writeShellApplication`, with Python + `tomlkit` and the required runtime tools. `nh` remains owned by the native NixOS module and is not duplicated in the Home Manager package set.
 
-**Exit condition:** commands work against a mocked/test environment, and system mutations are impossible while only the audit output exists.
+Behavioral details:
+
+- `doctor` intentionally reports a blocked state until `nixosConfigurations.workstation` exists. The current `audit` output is never accepted as a substitute.
+- `apply` runs `nh os dry-activate` first and asks for confirmation before `nh os switch`.
+- `test` uses `nh os test`; `rollback` requires confirmation.
+- `capture` requires an existing explicit file path and confirmation, uses chezmoi secret detection in error mode, then appends the relative path to `workstation.toml`. It does not auto-commit.
+- `restore` only applies manifest-listed files and asks after showing their diffs.
+- No command performs a Git commit or push. No command runs Nix Flake input updates or garbage collection.
+- The current managed-file allowlist remains empty. Okular and Obsidian settings are not captured automatically.
+
+**Source implementation exit condition:** all requested commands and their guards are present, and the executable is connected to the active Home Manager profile. Complete at source level.
+
+**Validation state:** tests, Python compilation, Nix parsing/evaluation and package builds have not yet been run. These are the next phase; source presence is not runtime proof.
 
 ## Phase 5 — automated tests
 
