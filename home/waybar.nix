@@ -169,6 +169,7 @@ let
       "custom/brightness"
       "pulseaudio"
       "custom/microphone"
+      "sway/language"
       "custom/camera"
       "custom/recording"
       "battery"
@@ -182,6 +183,11 @@ let
       format = "{name}";
       "all-outputs" = false;
       "disable-scroll" = true;
+    };
+
+    "sway/language" = {
+      format = "{short}";
+      tooltip = true;
     };
 
     "custom/timer" = {
@@ -470,6 +476,7 @@ in
     #custom-camera,
     #custom-recording,
     #custom-microphone,
+    #language,
     #custom-brightness,
     #custom-power-profile,
     #custom-tray-overflow,
