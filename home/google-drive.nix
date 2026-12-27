@@ -1,6 +1,7 @@
 { pkgs, ... }:
 let
   configFile = "%h/.config/rclone/rclone.conf";
+  mountPath = "$HOME/Data/Local/Google Drive";
 
   checkRemote = pkgs.writeShellApplication {
     name = "google-drive-remote-check";
@@ -19,7 +20,7 @@ let
     name = "google-drive-mount-preflight";
     runtimeInputs = [ pkgs.coreutils pkgs.findutils pkgs.gnugrep pkgs.util-linux ];
     text = ''
-      mount_path="$HOME/Cloud/GoogleDrive"
+      mount_path="${mountPath}"
       cache_path="$HOME/.cache/rclone/google-drive"
 
       if [[ -L "$mount_path" || -L "$cache_path" ]]; then
@@ -45,7 +46,7 @@ let
     name = "google-drive-mount";
     runtimeInputs = [ pkgs.rclone ];
     text = ''
-      exec rclone mount gdrive: "$HOME/Cloud/GoogleDrive" \
+      exec rclone mount gdrive: "${mountPath}" \
         --config="$HOME/.config/rclone/rclone.conf" \
         --cache-dir="$HOME/.cache/rclone/google-drive" \
         --vfs-cache-mode=full \

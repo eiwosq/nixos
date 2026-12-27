@@ -261,7 +261,7 @@ Hardware/service-specific modules hide or report unavailable when their dependen
 ## Google Drive mount — implemented declaratively 2026-12-27
 
 - Added `home/google-drive.nix` to the active workstation Home Manager profile. It installs rclone and defines the user unit `google-drive-mount.service`.
-- The mount presents `gdrive:` as an ordinary FUSE filesystem directory at `~/Cloud/GoogleDrive`, accessible from Yazi, VS Code and other applications.
+- At initial implementation (2026-12-27), the mount presented `gdrive:` at `~/Cloud/GoogleDrive`. This historical path was superseded on 2026-12-28 by `~/Data/Local/Google Drive`; see [google-drive.md](google-drive.md) for the current configuration.
 - NixOS FUSE support is enabled in `modules/services.nix`; the service uses foreground rclone with `Type=notify`, restart-on-failure and a preflight check that refuses symlinked or non-empty mount points.
 - VFS cache is full mode (10 GiB limit, 24-hour age), with a 5-second write-back delay and a 5-minute directory cache / 1-minute Drive poll interval.
 - OAuth client, access/refresh tokens and the VFS cache are not part of the Nix configuration. The user creates a personal OAuth client and the `gdrive:` remote locally following `docs/google-drive.md`.

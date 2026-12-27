@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STORAGE = (ROOT / "home/storage.nix").read_text(encoding="utf-8")
 WORKSTATION = (ROOT / "home/workstation.nix").read_text(encoding="utf-8")
 YAZI = (ROOT / "home/yazi.nix").read_text(encoding="utf-8")
+GOOGLE_DRIVE = (ROOT / "home/google-drive.nix").read_text(encoding="utf-8")
 
 
 class StorageConfigurationTests(unittest.TestCase):
@@ -48,6 +49,15 @@ class StorageConfigurationTests(unittest.TestCase):
         self.assertIn('"application/x-bittorrent"', STORAGE)
         self.assertIn('"x-scheme-handler/magnet"', STORAGE)
         self.assertIn("org.qbittorrent.qBittorrent.desktop", STORAGE)
+
+    def test_google_drive_module_is_imported_by_active_home_profile(self):
+        self.assertIn("./google-drive.nix", WORKSTATION)
+
+    def test_google_drive_mount_uses_one_quoted_target_path(self):
+        self.assertIn('mountPath = "$HOME/Data/Local/Google Drive";', GOOGLE_DRIVE)
+        self.assertIn('mount_path="${mountPath}"', GOOGLE_DRIVE)
+        self.assertIn('gdrive: "${mountPath}"', GOOGLE_DRIVE)
+        self.assertNotIn("Cloud/GoogleDrive", GOOGLE_DRIVE)
 
     def test_yazi_remains_the_archive_integration_owner(self):
         self.assertIn("_7zz-rar", YAZI)

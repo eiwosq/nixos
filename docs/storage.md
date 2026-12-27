@@ -70,4 +70,4 @@ Yazi remains the only file manager and archive UI. Its active package wrapper al
 
 ## Google Drive
 
-Google Drive uses rclone + FUSE and is not a separate Syncthing share. Its approved target mount path is `~/Data/Local/Google Drive`; exclude that path from the parent `data` share using the user-maintained `.stignore`. The active `home/google-drive.nix` still mounts at `~/Cloud/GoogleDrive`; changing it to the target path remains outstanding. OAuth remote and tokens remain local setup; see [google-drive.md](google-drive.md).
+Google Drive is configured through rclone + FUSE at `~/Data/Local/Google Drive`. It is not a separate Syncthing share. The service preflight creates the mountpoint and refuses to mount over a non-empty directory or symbolic link. Because the path is beneath `~/Data`, the parent `data` share must exclude `Local/Google Drive` through the user-maintained `.stignore`; do not add a third Syncthing share for it. OAuth remote, tokens and target-machine mount/read/write acceptance remain local setup; see [google-drive.md](google-drive.md).

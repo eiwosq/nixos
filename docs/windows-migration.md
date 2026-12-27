@@ -77,7 +77,7 @@ The initial source review has now been performed; see the source audit below. Re
 
 ## Previously approved exclusions / decisions
 
-Keep DBeaver, Happ, FreeFileSync, DaVinci Resolve, LosslessCut, Syncplay and Microsoft Office out of the base configuration unless the user explicitly changes the decisions. Google Drive is now approved specifically as an `rclone mount` FUSE directory at `~/Cloud/GoogleDrive` for Yazi and other applications; per-file sync indicators are deferred. Posting replaces Postman; review API collections only if needed. Edge, Windows ADK/WinPE, Windows drivers, Windbg/Procmon and Windows runtime libraries are not transplanted directly; review a Linux equivalent only when a specific workflow requires it. No automatic game installation. Windows Node version, original workspace count and shortcuts are not automatically restored in preference to approved NixOS choices.
+Keep DBeaver, Happ, FreeFileSync, DaVinci Resolve, LosslessCut, Syncplay and Microsoft Office out of the base configuration unless the user explicitly changes the decisions. Google Drive is approved specifically as an `rclone mount` FUSE directory at `~/Data/Local/Google Drive` for Yazi and other applications; per-file sync indicators are deferred. Posting replaces Postman; review API collections only if needed. Edge, Windows ADK/WinPE, Windows drivers, Windbg/Procmon and Windows runtime libraries are not transplanted directly; review a Linux equivalent only when a specific workflow requires it. No automatic game installation. Windows Node version, original workspace count and shortcuts are not automatically restored in preference to approved NixOS choices.
 
 ## Source batches
 
