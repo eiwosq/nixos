@@ -85,6 +85,38 @@ def screenshots_directory() -> Path:
     return Path.home() / "Pictures" / "Screenshots"
 
 
+def save_directory_state_path() -> Path:
+    state_home = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))
+    return state_home / "workstation-capture" / "last-save-directory"
+
+
+def last_save_directory() -> Path:
+    fallback = screenshots_directory()
+    try:
+        stored = Path(save_directory_state_path().read_text(encoding="utf-8").strip()).expanduser()
+        if stored.is_dir() and os.access(stored, os.W_OK | os.X_OK):
+            return stored
+    except (OSError, ValueError):
+        pass
+    return fallback
+
+
+def remember_save_directory(directory: Path) -> None:
+    target = directory.expanduser().resolve()
+    if not target.is_dir():
+        raise NotADirectoryError(target)
+    state_file = save_directory_state_path()
+    state_file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    temporary = state_file.with_name(state_file.name + ".tmp")
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+        stream.write(str(target) + "\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.replace(temporary, state_file)
+    os.chmod(state_file, 0o600)
+
+
 def unique_save_path(directory: Path | None = None) -> Path:
     directory = directory or screenshots_directory()
     directory.mkdir(parents=True, exist_ok=True)
@@ -141,7 +173,7 @@ def copy_image(image: Path) -> None:
 
 
 def choose_save_path() -> Path | None:
-    default = unique_save_path()
+    default = unique_save_path(last_save_directory())
     dialog = subprocess.run(
         [
             "yad", "--file", "--save", "--confirm-overwrite",
@@ -174,6 +206,7 @@ def save_capture_as(image: Path) -> Path | None:
         os.replace(temporary, target)
     finally:
         temporary.unlink(missing_ok=True)
+    remember_save_directory(target.parent)
     return target
 
 

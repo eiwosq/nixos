@@ -31,6 +31,32 @@ class ScreenshotWorkflowTests(unittest.TestCase):
         self.assertEqual(str(capture.normalize_png_path("/tmp/image.jpg")), "/tmp/image.png")
         self.assertEqual(str(capture.normalize_png_path("/tmp/image.PNG")), "/tmp/image.PNG")
 
+    def test_save_dialog_remembers_last_directory_across_invocations(self) -> None:
+        import os
+        import tempfile
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            state_home = root / "state"
+            first = root / "First folder"
+            second = root / "Second folder"
+            first.mkdir()
+            second.mkdir()
+            with patch.dict(os.environ, {"XDG_STATE_HOME": str(state_home)}):
+                self.assertEqual(capture.last_save_directory(), capture.screenshots_directory())
+                capture.remember_save_directory(first)
+                self.assertEqual(capture.last_save_directory(), first)
+                state_file = capture.save_directory_state_path()
+                self.assertEqual(state_file.read_text(encoding="utf-8").strip(), str(first.resolve()))
+                self.assertEqual(state_file.stat().st_mode & 0o777, 0o600)
+
+                capture.remember_save_directory(second)
+                self.assertEqual(capture.last_save_directory(), second)
+
+                second.rmdir()
+                self.assertEqual(capture.last_save_directory(), capture.screenshots_directory())
+
     def test_ocr_uses_russian_and_english_trained_data(self) -> None:
         self.assertEqual(
             capture.ocr_command(Path("/tmp/region.png")),
