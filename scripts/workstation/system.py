@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import shutil
 
 from .config import WorkstationConfig
 from .process import CommandError, require_program, run
@@ -92,7 +93,7 @@ def rollback(config: WorkstationConfig) -> None:
 
 
 def generation_info() -> str:
-    if not __import__("shutil").which("nh"):
+    if not shutil.which("nh"):
         return "nh: unavailable"
     result = run(["nh", "os", "info", "--json"], check=False, capture=True)
     if result.returncode:
