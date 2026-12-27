@@ -32,6 +32,8 @@ Use separate states:
 
 A row may have more than one state. Do not collapse "declared" into "tested" or "accepted".
 
+Advance `verified_code_revision` only after repository-level validation for that revision. Results from an isolated copy or partial harness do not qualify; describe them separately in the relevant workstream section.
+
 ## 2. Target and active configuration
 
 Target: NixOS 26.11 stable, x86-64, Wayland/Sway, Waybar, Kitty, Yazi as the only file manager, Home Manager as a NixOS module, Stylix with centralized Atom One Dark theme.
