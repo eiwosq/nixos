@@ -125,13 +125,13 @@ Implemented on 2026-12-28:
 - Did not enable Home Manager's separate `programs.nh` module.
 - Created root `workstation.toml` with the explicit future host/output, repository-relative chezmoi source path and an initially empty managed-file allowlist.
 - Initialized `local-state/chezmoi/.chezmoiignore`. It contains no target entries; the source state is empty until a specific application file is inspected and approved.
-- Added `tests/test_configuration_management_nix.py` with static checks for active imports, nh cleanup being disabled, absence of a hard-coded Flake path, and the chezmoi/TOML package declarations. These tests have been added but not executed.
+- Added `tests/test_configuration_management_nix.py` with static checks for active imports, nh cleanup being disabled, absence of a hard-coded Flake path, and the chezmoi/TOML package declarations. Their current partial validation is recorded in Phase 5.
 
 The empty allowlist is intentional: the Okular file remains only a candidate until the real target machine's live file is inspected. Obsidian remains excluded pending a separate review.
 
 **Source-level exit condition:** both tools and the TOML dependency are declared in active configuration; source storage and manifest exist; there is one nh activation owner and no duplicate cleanup service. Complete.
 
-**Validation state:** Nix evaluation, package build, Python test execution and runtime availability are not verified. The evaluation-only `audit` output has not been activated or built as part of this step.
+**Validation state at Phase 2 completion:** Nix evaluation, package build, repository-level Python test execution and runtime availability were not verified. The evaluation-only `audit` output was not activated or built as part of this step. See Phase 5 for later isolated test results.
 
 ## Phase 3 — selected application-settings store
 
@@ -185,7 +185,7 @@ Behavioral details:
 
 **Source implementation exit condition:** all requested commands and their guards are present, and the executable is connected to the active Home Manager profile. Complete at source level.
 
-**Validation state:** tests, Python compilation, Nix parsing/evaluation and package builds have not yet been run. These are the next phase; source presence is not runtime proof.
+**Validation state at Phase 4 completion:** repository-level tests, Python compilation, Nix parsing/evaluation and package builds had not yet been run. See Phase 5 for the later isolated test results; source presence is not runtime proof.
 
 ## Phase 5 — automated tests (suite added; repository-level validation pending)
 
