@@ -43,24 +43,26 @@ Implemented declaratively for the Sway session:
 
 The main output is selected by the configured make/model/serial tuple when available. Until the real monitor identity is recorded, the existing deterministic output-name fallback remains in effect.
 
-## 2.2.4 — Waybar foundation
+## 2.2.4 — Waybar
 
 Implemented declaratively in Home Manager:
 
-- Added `home/waybar.nix`, the 25 px bottom panel, Atom One Dark styling, and a Sway-session user service. The runner keeps one Waybar process and retargets it when the selected output changes or outputs are hotplugged.
-- Added Sway workspaces, timer, stopwatch, recording, microphone and clock modules. The bar is restricted to the selected output; other connected outputs do not receive a second panel.
-- Timer and stopwatch use locked, atomically replaced state under `$XDG_STATE_HOME/workstation-panel`. Their append-only event history is kept in `history.log`; timer duration can be set from the panel and stopwatch values can be copied to the Wayland clipboard.
-- The recording indicator is visible while idle and distinguishes startup, recording, pause and finalization. Left click starts a region capture or toggles pause/resume; right click stops and saves. The displayed elapsed time excludes pauses.
-- The microphone module reads only the current default PipeWire source. Clicking it toggles that source's mute state without switching devices.
+- The panel is 25 px high, uses the shared Atom One Dark palette and runs at the bottom of exactly one selected Sway output. The runner selects the configured make/model/serial identity when available, otherwise uses a deterministic active-output fallback; output events and hotplug restart only the panel and its tray host.
+- Preserved Sway workspaces, timer, stopwatch, recording and default-microphone modules. Timer/stopwatch state and append-only action history remain under `$XDG_STATE_HOME/workstation-panel`; timer duration can be set from the panel and stopwatch values can be copied to the Wayland clipboard.
+- Added CPU and memory utilization, GPU utilization where the AMD sysfs or NVIDIA interface is available, running Docker container count, battery, power profile, network connection/Wi-Fi signal and default-route throughput.
+- Added PipeWire output and input controls. The output indicator uses the current default sink; its menu can switch devices without changing their stored volume/mute levels, apply a level or mute. The microphone menu operates on the current default source; the global Ctrl+Alt+M shortcut continues to toggle only its mute state. The microphone status may show a direct active capture link, which is not proof of audible recording.
+- Added per-device brightness controls: sysfs backlights and DDC/CI monitors are discovered independently. A menu exposes each available device; scrolling adjusts the only available device or opens the menu when more than one exists. No XRandR software dimming or broad device permissions are used.
+- Added MPRIS music metadata and playback controls, camera state (PipeWire source and visible V4L2 access), KDE Connect phone battery, Syncthing folder completion, power profile and the existing recording timer/stop controls.
+- Added a dedicated SNI overflow host using the locked Nixpkgs `nwg-panel` StatusNotifier implementation. The visible Waybar tray and GTK Layer Shell popup share the SNI registry; a manager lists every registered icon and stores arbitrary visible/overflow assignments in `$XDG_STATE_HOME/workstation-panel/tray.json`. The overflow entry remains available when empty so visible icons can still be moved into it. Changing an assignment restarts Waybar and its own tray host, not the registered applications. New icons are visible by default.
 
-This is the first usable panel slice, not the full legacy Polybar migration. Resource, network, output-volume, brightness, music, camera and device indicators remain to be ported. The custom user-managed tray overflow is intentionally not replaced by Waybar's stock tray, because the stock module does not provide the approved move-any-icon-between-visible-and-overflow behavior.
+Hardware-dependent indicators are hidden or report unavailable when the corresponding device/service is absent. DDC brightness and Syncthing/KDE Connect/Docker data require those services and permissions to be available. Output identity remains provisional until the actual EDIDs are recorded.
 
-Validation: 11 hardware-independent Waybar tests passed locally, covering timer history/state, display formatting, stopwatch clipboard invocation, recording states and monitor selection. Python compilation passed. Nix evaluation/build and live Sway/Waybar, multi-monitor hotplug, tray and PipeWire GUI testing have not been run.
+Validation: hardware-independent Python tests cover panel timers, audio parsing, brightness command construction, tray assignment persistence, recording states and output selection. Nix evaluation/build and live Sway, Waybar, PipeWire, DDC, SNI, multi-monitor hotplug and popup interaction tests have not been run. The 25 px single-line fit and exact popup positions must be confirmed on the physical displays.
 
 ## Still pending within the broader desktop migration
 
 - The pointer-local Alt+Tab scope; this needs a reliable pointer-position source beyond the currently available Sway IPC data.
-- Remaining Waybar modules (resource, network, output volume, brightness, media, camera and device status), custom user-managed tray overflow, and physical monitor identity/hotplug validation.
+- Physical monitor identity/scale, one-line fit, SNI popup behavior, DDC/backlight access and multi-monitor hotplug validation for the completed Waybar modules.
 - Simp1e One Dark cursor generation, final font package/size configuration, output identity and scale configuration, and physical monitor tests.
 - Complete Windhawk mod-by-mod migration audit and Waybar/desktop adaptations for reviewed useful behaviors. The saved backup identifies 16 mod records but does not encode whether each one was enabled at backup time.
 

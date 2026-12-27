@@ -203,13 +203,16 @@ References:
 - https://polybar.readthedocs.io/en/stable/user/modules/tray.html
 - https://github.com/polybar/polybar/wiki/Module%3A-script
 
-## Wayland Waybar foundation — 2026-12-27
+## Wayland Waybar — 2026-12-27
 
-Added a Home Manager Waybar module with a single 25 px bottom bar, Atom One Dark styling and a Sway-session systemd user service. The runner selects the configured display by make/model/serial when available, otherwise uses a deterministic active-output fallback; it watches Sway output events and restarts one bar instance on output changes. Current modules are Sway workspaces, timer, stopwatch, screen recording, default microphone and clock. No secondary-output bar is started.
+Completed the Waybar module set in `home/waybar.nix`: the 25 px bottom bar is limited to one selected Sway output and uses the shared Atom One Dark palette. The Sway output runner watches hotplug/output events, chooses the configured make/model/serial when available and otherwise uses a deterministic active-output fallback.
 
-Timer and stopwatch state live under `$XDG_STATE_HOME/workstation-panel` with per-widget locks, atomic state replacement and an append-only event history. The timer supports duration selection and minute adjustment; the stopwatch supports one-second adjustment and copying its value to the Wayland clipboard. The recording indicator remains visible when idle, distinguishes startup/recording/paused/saving, and exposes start-or-pause/resume on left click and stop/save on right click. Its elapsed display excludes paused time. The microphone widget reads the current default PipeWire source and toggles only its mute state.
+Modules include workspaces, persistent timer and stopwatch, MPRIS music, Syncthing, KDE Connect phone battery, Docker, CPU, memory, optional AMD/NVIDIA GPU use, default-route network and Wi-Fi throughput, per-device hardware brightness, PipeWire output volume/default microphone, camera state, screen recording, battery, power profile, SNI tray and clock. The microphone toggle remains bound to Ctrl+Alt+M and only changes mute state on the current default source. Audio device switching does not alter the selected device's saved gain or mute state. Brightness controls discover sysfs backlights and DDC/CI monitors separately; no XRandR software dimming or broad device permissions are used.
 
-The stock Waybar tray is deliberately not enabled: it cannot provide the approved arbitrary visible/overflow reassignment without restarting tray applications. Remaining modules and the custom tray controller are pending. The monitor identity remains provisional until actual display EDIDs are collected. Eleven new hardware-independent Waybar tests and Python compilation passed; Nix evaluation/build and live Wayland/hotplug tests have not been run.
+The user-managed tray uses one StatusNotifier registry with two presenters: Waybar contains visible icons, while a GTK Layer Shell popup contains overflow icons. Its manager can assign any registered icon to either area. Assignments are saved atomically with mode 0600 under `$XDG_STATE_HOME/workstation-panel/tray.json`. The popup uses the locked Nixpkgs `nwg-panel` SNI host/item implementation; changing assignments restarts only Waybar and its host, never the tray applications. The management entry remains available when there are no hidden icons.
+
+Hardware/service-specific modules hide or report unavailable when their dependency is absent. Physical EDID selection and popup placement remain provisional until the actual displays are connected and configured. Python regression tests cover panel state/history, recording status, monitor selection, audio parsing, brightness command construction, tray state persistence and tray manager visibility. Nix evaluation/build and live Wayland, PipeWire, SNI, DDC, hardware and popup-fit testing have not been run.
+
 
 ## Shell and file managers
 

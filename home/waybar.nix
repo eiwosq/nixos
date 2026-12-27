@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 let
   theme = import ./theme.nix;
 
@@ -12,7 +12,52 @@ let
       wl-clipboard
     ];
     text = ''
-      exec python3 ${../scripts/waybar/panel.py} "$@"
+      exec python3 \${../scripts/waybar/panel.py} "$@"
+    '';
+  };
+
+  status = pkgs.writeShellApplication {
+    name = "workstation-waybar-status";
+    runtimeInputs = with pkgs; [
+      python3
+      docker
+      systemd
+      power-profiles-daemon
+      kdePackages.kdeconnect-kde
+      psmisc
+      libnotify
+      yad
+    ];
+    text = ''
+      exec python3 \${../scripts/waybar/status.py} "$@"
+    '';
+  };
+
+  audio = pkgs.writeShellApplication {
+    name = "workstation-audio";
+    runtimeInputs = with pkgs; [
+      python3
+      wireplumber
+      pipewire
+      yad
+      pavucontrol
+    ];
+    text = ''
+      exec python3 \${../scripts/waybar/audio.py} "$@"
+    '';
+  };
+
+  brightness = pkgs.writeShellApplication {
+    name = "workstation-brightness";
+    runtimeInputs = with pkgs; [
+      python3
+      brightnessctl
+      ddcutil
+      yad
+      libnotify
+    ];
+    text = ''
+      exec python3 \${../scripts/waybar/brightness.py} "$@"
     '';
   };
 
@@ -20,7 +65,7 @@ let
     name = "workstation-recording-status";
     runtimeInputs = with pkgs; [ python3 systemd ];
     text = ''
-      exec python3 ${../scripts/wayland/recording_status.py}
+      exec python3 \${../scripts/wayland/recording_status.py}
     '';
   };
 
@@ -30,9 +75,69 @@ let
       python3
       sway
       waybar
+      systemd
     ];
     text = ''
-      exec python3 ${../scripts/waybar/runner.py}
+      exec python3 \${../scripts/waybar/runner.py}
+    '';
+  };
+
+  trayCommand = pkgs.writeShellApplication {
+    name = "workstation-tray";
+    runtimeInputs = [ pkgs.systemd ];
+    text = ''
+      case "''\${1:-}" in
+        toggle) signal=SIGUSR1 ;;
+        manage) signal=SIGUSR2 ;;
+        *) echo "Usage: workstation-tray {toggle|manage}" >&2; exit 2 ;;
+      esac
+      exec systemctl --user kill --signal="$signal" workstation-waybar-tray.service
+    '';
+  };
+
+  # Reuse the locked nwg-panel SNI host and item/menu implementation. Only the
+  # presentation is custom: a GTK Layer Shell popup owns the hidden-item view.
+  trayPython = pkgs.python3.withPackages (pythonPackages: with pythonPackages; [
+    dasbus
+    pygobject3
+  ]);
+
+  trayGiPath = lib.makeSearchPath "lib/girepository-1.0" [
+    pkgs.gtk3
+    pkgs.gdk-pixbuf
+    pkgs.glib
+    pkgs.pango
+    pkgs.atk
+    pkgs.gtk-layer-shell
+    pkgs.libdbusmenu-gtk3
+  ];
+
+  trayLibraryPath = lib.makeLibraryPath [
+    pkgs.gtk3
+    pkgs.gdk-pixbuf
+    pkgs.glib
+    pkgs.pango
+    pkgs.atk
+    pkgs.gtk-layer-shell
+    pkgs.libdbusmenu-gtk3
+  ];
+
+  trayHost = pkgs.writeShellApplication {
+    name = "workstation-waybar-tray";
+    runtimeInputs = [
+      trayPython
+      pkgs.nwg-panel
+      pkgs.gtk3
+      pkgs.gtk-layer-shell
+      pkgs.libdbusmenu-gtk3
+      pkgs.systemd
+    ];
+    text = ''
+      export PYTHONPATH="\${pkgs.nwg-panel}/\${pkgs.python3.sitePackages}''\${PYTHONPATH:+:$PYTHONPATH}"
+      export GI_TYPELIB_PATH="\${trayGiPath}''\${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
+      export LD_LIBRARY_PATH="\${trayLibraryPath}''\${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      export GDK_BACKEND=wayland
+      exec \${trayPython}/bin/python3 \${../scripts/waybar/tray_overflow.py}
     '';
   };
 
@@ -43,15 +148,33 @@ let
     spacing = 0;
     exclusive = true;
     passthrough = false;
+
     "modules-left" = [
       "sway/workspaces"
       "custom/timer"
       "custom/stopwatch"
+      "mpris"
+      "custom/syncthing"
+      "custom/phone"
+      "custom/docker"
     ];
+
     "modules-center" = [ ];
+
     "modules-right" = [
-      "custom/recording"
+      "cpu"
+      "memory"
+      "custom/gpu"
+      "network"
+      "custom/brightness"
+      "pulseaudio"
       "custom/microphone"
+      "custom/camera"
+      "custom/recording"
+      "battery"
+      "custom/power-profile"
+      "tray"
+      "custom/tray-overflow"
       "clock"
     ];
 
@@ -62,33 +185,101 @@ let
     };
 
     "custom/timer" = {
-      exec = "${panel}/bin/workstation-panel timer waybar";
+      exec = "\${panel}/bin/workstation-panel timer waybar";
       "return-type" = "json";
       interval = 1;
       format = "{text}";
       tooltip = true;
-      "on-click" = "${panel}/bin/workstation-panel timer toggle";
-      "on-click-right" = "${panel}/bin/workstation-panel timer reset";
-      "on-click-middle" = "${panel}/bin/workstation-panel timer set";
-      "on-scroll-up" = "${panel}/bin/workstation-panel timer up";
-      "on-scroll-down" = "${panel}/bin/workstation-panel timer down";
+      "on-click" = "\${panel}/bin/workstation-panel timer toggle";
+      "on-click-right" = "\${panel}/bin/workstation-panel timer reset";
+      "on-click-middle" = "\${panel}/bin/workstation-panel timer set";
+      "on-scroll-up" = "\${panel}/bin/workstation-panel timer up";
+      "on-scroll-down" = "\${panel}/bin/workstation-panel timer down";
     };
 
     "custom/stopwatch" = {
-      exec = "${panel}/bin/workstation-panel stopwatch waybar";
+      exec = "\${panel}/bin/workstation-panel stopwatch waybar";
       "return-type" = "json";
       interval = 1;
       format = "{text}";
       tooltip = true;
-      "on-click" = "${panel}/bin/workstation-panel stopwatch toggle";
-      "on-click-right" = "${panel}/bin/workstation-panel stopwatch reset";
-      "on-click-middle" = "${panel}/bin/workstation-panel stopwatch copy";
-      "on-scroll-up" = "${panel}/bin/workstation-panel stopwatch up";
-      "on-scroll-down" = "${panel}/bin/workstation-panel stopwatch down";
+      "on-click" = "\${panel}/bin/workstation-panel stopwatch toggle";
+      "on-click-right" = "\${panel}/bin/workstation-panel stopwatch reset";
+      "on-click-middle" = "\${panel}/bin/workstation-panel stopwatch copy";
+      "on-scroll-up" = "\${panel}/bin/workstation-panel stopwatch up";
+      "on-scroll-down" = "\${panel}/bin/workstation-panel stopwatch down";
+    };
+
+    mpris = {
+      interval = 2;
+      format = "{player_icon} {dynamic}";
+      "format-paused" = "Ⅱ {dynamic}";
+      "format-stopped" = "";
+      "dynamic-len" = 18;
+      "title-len" = 18;
+      "artist-len" = 12;
+      "player-icons" = {
+        default = "󰐊";
+        mpd = "󰝚";
+        mpv = "󰐊";
+      };
+      "status-icons" = {
+        playing = "󰏤";
+        paused = "󰐊";
+        stopped = "󰓛";
+      };
+      "on-click" = "playerctl play-pause";
+      "on-click-middle" = "playerctl previous";
+      "on-click-right" = "playerctl next";
+      tooltip = true;
+    };
+
+    "custom/syncthing" = {
+      exec = "\${status}/bin/workstation-waybar-status syncthing";
+      "return-type" = "json";
+      interval = 10;
+      format = "{text}";
+      tooltip = true;
+      "on-click" = "xdg-open http://127.0.0.1:8384";
+    };
+
+    "custom/phone" = {
+      exec = "\${status}/bin/workstation-waybar-status phone";
+      "return-type" = "json";
+      interval = 30;
+      format = "{text}";
+      tooltip = true;
+      "on-click" = "kdeconnect-cli --refresh";
+    };
+
+    "custom/docker" = {
+      exec = "\${status}/bin/workstation-waybar-status docker";
+      "return-type" = "json";
+      interval = 5;
+      format = "{text}";
+      tooltip = true;
+      "on-click" = "kitty --title Docker -- lazydocker";
+    };
+
+    "custom/gpu" = {
+      exec = "\${status}/bin/workstation-waybar-status gpu";
+      "return-type" = "json";
+      interval = 3;
+      format = "{text}";
+      tooltip = true;
+    };
+
+    "custom/camera" = {
+      exec = "\${status}/bin/workstation-waybar-status camera";
+      "return-type" = "json";
+      interval = 3;
+      format = "{text}";
+      tooltip = true;
+      "on-click-right" = "\${status}/bin/workstation-waybar-status camera details";
     };
 
     "custom/recording" = {
-      exec = "${recordingStatus}/bin/workstation-recording-status";
+      exec = "\${recordingStatus}/bin/workstation-recording-status";
       "return-type" = "json";
       interval = 1;
       format = "{text}";
@@ -98,12 +289,112 @@ let
     };
 
     "custom/microphone" = {
-      exec = "${panel}/bin/workstation-panel microphone";
+      exec = "\${audio}/bin/workstation-audio mic status";
       "return-type" = "json";
       interval = 2;
       format = "{text}";
       tooltip = true;
-      "on-click" = "workstation-microphone-toggle";
+      "on-click" = "\${audio}/bin/workstation-audio mic menu";
+      "on-click-right" = "pavucontrol --tab=4";
+    };
+
+    pulseaudio = {
+      format = "{icon} {volume}%";
+      "format-muted" = "{icon}";
+      "format-icons" = {
+        default = [ "󰕿" "󰖀" "󰕾" ];
+        headphone = "󰋋";
+        headset = "󰋋";
+        hdmi = "󰍹";
+        "alsa_output.usb" = "󰕓";
+      };
+      "on-click" = "\${audio}/bin/workstation-audio volume menu";
+      "on-click-right" = "pavucontrol --tab=3";
+      "on-scroll-up" = "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+";
+      "on-scroll-down" = "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-";
+      "scroll-step" = 5;
+      tooltip = true;
+    };
+
+    "custom/brightness" = {
+      exec = "\${brightness}/bin/workstation-brightness status";
+      "return-type" = "json";
+      interval = 10;
+      format = "{text}";
+      tooltip = true;
+      "on-click" = "\${brightness}/bin/workstation-brightness menu";
+      "on-scroll-up" = "\${brightness}/bin/workstation-brightness up";
+      "on-scroll-down" = "\${brightness}/bin/workstation-brightness down";
+    };
+
+    network = {
+      interval = 3;
+      "format-wifi" = "󰖩 {essid:5} {signalStrength}% ↓{bandwidthDownBytesCompact} ↑{bandwidthUpBytesCompact}";
+      "format-ethernet" = "󰈀 {ifname} ↓{bandwidthDownBytesCompact} ↑{bandwidthUpBytesCompact}";
+      "format-linked" = "󰈀 {ifname}";
+      "format-disconnected" = "󰖪";
+      "format-disabled" = "󰖪";
+      "tooltip-format-wifi" = "{essid} ({signalStrength}%)\n{ipaddr}\n↓ {bandwidthDownBytes}/s  ↑ {bandwidthUpBytes}/s";
+      "tooltip-format-ethernet" = "{ifname}\n{ipaddr}\n↓ {bandwidthDownBytes}/s  ↑ {bandwidthUpBytes}/s";
+      "tooltip-format-disconnected" = "Network disconnected";
+      "on-click" = "nm-connection-editor";
+      tooltip = true;
+      "max-length" = 38;
+    };
+
+    cpu = {
+      interval = 2;
+      format = "󰻠 {usage}%";
+      tooltip = true;
+    };
+
+    memory = {
+      interval = 3;
+      format = "󰍛 {percentage}%";
+      tooltip = true;
+    };
+
+    battery = {
+      interval = 10;
+      format = "{icon} {capacity}%";
+      "format-charging" = "󰂄 {capacity}%";
+      "format-plugged" = "󰚥 {capacity}%";
+      "format-icons" = [
+        "󰁺" "󰁻" "󰁼" "󰁽" "󰁾"
+        "󰁿" "󰂀" "󰂁" "󰂂" "󰁹"
+      ];
+      states = {
+        warning = 30;
+        critical = 15;
+      };
+      tooltip = true;
+    };
+
+    "custom/power-profile" = {
+      exec = "\${status}/bin/workstation-waybar-status power-profile";
+      "return-type" = "json";
+      interval = 10;
+      format = "{text}";
+      tooltip = true;
+      "on-click" = "\${status}/bin/workstation-waybar-status power-profile menu";
+    };
+
+    tray = {
+      "icon-size" = 18;
+      spacing = 5;
+      "show-passive-items" = true;
+      tooltip = true;
+      "ignore-list" = [ ];
+    };
+
+    "custom/tray-overflow" = {
+      exec = "\${status}/bin/workstation-waybar-status tray";
+      "return-type" = "json";
+      interval = 3;
+      format = "{text}";
+      tooltip = true;
+      "on-click" = "workstation-tray toggle";
+      "on-click-right" = "workstation-tray manage";
     };
 
     clock = {
@@ -116,9 +407,19 @@ in
 {
   home.packages = [
     pkgs.waybar
+    pkgs.playerctl
+    pkgs.lazydocker
+    pkgs.kdePackages.kdeconnect-kde
+    pkgs.pavucontrol
+    pkgs.networkmanagerapplet
     panel
+    status
+    audio
+    brightness
     recordingStatus
     runner
+    trayCommand
+    trayHost
   ];
 
   xdg.configFile."waybar/config".text = builtins.toJSON config;
@@ -132,14 +433,14 @@ in
     }
 
     window#waybar {
-      background: ${theme.panel};
-      color: ${theme.foreground};
-      border-top: 1px solid ${theme.inactiveBorder};
+      background: \${theme.panel};
+      color: \${theme.foreground};
+      border-top: 1px solid \${theme.inactiveBorder};
     }
 
     #workspaces button {
       background: transparent;
-      color: ${theme.muted};
+      color: \${theme.muted};
       border: none;
       border-radius: 0;
       padding: 0 5px;
@@ -148,75 +449,151 @@ in
     }
 
     #workspaces button.focused {
-      background: ${theme.background};
-      color: ${theme.blue};
+      background: \${theme.background};
+      color: \${theme.blue};
     }
 
     #workspaces button.visible {
-      color: ${theme.foreground};
+      color: \${theme.foreground};
     }
 
     #workspaces button.urgent {
-      color: ${theme.red};
+      color: \${theme.red};
     }
 
     #custom-timer,
     #custom-stopwatch,
+    #custom-syncthing,
+    #custom-phone,
+    #custom-docker,
+    #custom-gpu,
+    #custom-camera,
     #custom-recording,
     #custom-microphone,
+    #custom-brightness,
+    #custom-power-profile,
+    #custom-tray-overflow,
+    #mpris,
+    #network,
+    #cpu,
+    #memory,
+    #battery,
+    #pulseaudio,
     #clock {
-      padding: 0 7px;
+      padding: 0 5px;
     }
 
     #custom-timer.running {
-      color: ${theme.yellow};
+      color: \${theme.yellow};
     }
 
     #custom-timer.paused {
-      color: ${theme.muted};
+      color: \${theme.muted};
     }
 
     #custom-stopwatch.running {
-      color: ${theme.blue};
+      color: \${theme.blue};
     }
 
     #custom-stopwatch.paused {
-      color: ${theme.muted};
+      color: \${theme.muted};
     }
 
-    #custom-recording.recording {
-      color: ${theme.red};
+    #custom-syncthing.syncing {
+      color: \${theme.blue};
+    }
+
+    #custom-syncthing.pending,
+    #custom-phone.critical,
+    #custom-docker.active,
+    #custom-power-profile.performance {
+      color: \${theme.yellow};
+    }
+
+    #custom-syncthing.error,
+    #custom-recording.recording,
+    #custom-camera.active {
+      color: \${theme.red};
+    }
+
+    #custom-syncthing.idle,
+    #custom-microphone.muted,
+    #pulseaudio.muted {
+      color: \${theme.muted};
     }
 
     #custom-recording.paused,
-    #custom-recording.starting {
-      color: ${theme.yellow};
+    #custom-recording.starting,
+    #custom-phone.charging,
+    #custom-camera.busy {
+      color: \${theme.yellow};
     }
 
     #custom-recording.saving {
-      color: ${theme.cyan};
+      color: \${theme.cyan};
     }
 
-    #custom-recording.idle {
-      color: ${theme.muted};
+    #custom-recording.idle,
+    #custom-camera.normal,
+    #custom-power-profile.balanced {
+      color: \${theme.muted};
     }
 
-    #custom-microphone {
-      color: ${theme.foreground};
+    #custom-tray-overflow {
+      color: \${theme.blue};
+      padding-left: 7px;
+      padding-right: 7px;
+    }
+
+    #custom-microphone.active {
+      color: \${theme.red};
+    }
+
+    #custom-power-profile.power-saver {
+      color: \${theme.green};
+    }
+
+    #custom-power-profile.performance {
+      color: \${theme.yellow};
+    }
+
+    #custom-phone.unknown,
+    #custom-syncthing.unknown {
+      color: \${theme.muted};
+    }
+
+    #tray {
+      padding: 0 4px;
     }
   '';
 
-  systemd.user.services.workstation-waybar = {
-    Unit = {
-      Description = "Single-instance Waybar for the selected Sway output";
-      PartOf = [ "sway-session.target" ];
-      After = [ "sway-session.target" ];
+  systemd.user.services = {
+    workstation-waybar = {
+      Unit = {
+        Description = "Single-instance Waybar for the selected Sway output";
+        PartOf = [ "sway-session.target" ];
+        After = [ "sway-session.target" ];
+      };
+      Service = {
+        ExecStart = "\${runner}/bin/workstation-waybar";
+        Restart = "on-failure";
+        RestartSec = "2s";
+      };
+      Install.WantedBy = [ "sway-session.target" ];
     };
-    Service = {
-      ExecStart = "${runner}/bin/workstation-waybar";
-      Restart = "on-failure";
-      RestartSec = "2s";
+
+    workstation-waybar-tray = {
+      Unit = {
+        Description = "Wayland StatusNotifier tray overflow host";
+        PartOf = [ "sway-session.target" ];
+        After = [ "sway-session.target" "workstation-waybar.service" ];
+      };
+      Service = {
+        ExecStart = "\${trayHost}/bin/workstation-waybar-tray";
+        Restart = "on-failure";
+        RestartSec = "2s";
+      };
+      Install.WantedBy = [ "sway-session.target" ];
     };
-    Install.WantedBy = [ "sway-session.target" ];
   };
 }

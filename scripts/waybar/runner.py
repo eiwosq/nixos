@@ -11,6 +11,8 @@ import threading
 import time
 from typing import Any
 
+from tray_state import load_hidden
+
 
 def sway_outputs() -> list[dict[str, Any]]:
     result = subprocess.run(
@@ -58,6 +60,7 @@ def main() -> int:
     runtime = runtime_root / "workstation-waybar"
     runtime.mkdir(mode=0o700, parents=True, exist_ok=True)
     runtime_config = runtime / "config.json"
+    output_state = runtime / "output.json"
 
     events = subprocess.Popen(
         ["swaymsg", "-m", "-t", "subscribe", '["output"]'],
@@ -86,6 +89,11 @@ def main() -> int:
                     child.wait(timeout=5)
                 child = None
                 active_output = None
+                output_state.unlink(missing_ok=True)
+                subprocess.run(
+                    ["systemctl", "--user", "stop", "workstation-waybar-tray.service"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
+                )
                 time.sleep(2)
                 continue
 
@@ -100,8 +108,28 @@ def main() -> int:
                         child.wait(timeout=2)
                 raw = json.loads(base_config.read_text(encoding="utf-8"))
                 bars = raw if isinstance(raw, list) else [raw]
+                output_info = next(
+                    (item for item in outputs if item.get("active") and item.get("name") == selected),
+                    {},
+                )
+                output_rect = output_info.get("rect") or {}
+                output_payload = {
+                    "name": selected,
+                    "rect": {
+                        "x": int(output_rect.get("x", 0)),
+                        "y": int(output_rect.get("y", 0)),
+                        "width": int(output_rect.get("width", 0)),
+                        "height": int(output_rect.get("height", 0)),
+                    },
+                }
+                temporary_output = output_state.with_suffix(".tmp")
+                temporary_output.write_text(json.dumps(output_payload), encoding="utf-8")
+                os.replace(temporary_output, output_state)
+                hidden_items = sorted(load_hidden())
                 for bar in bars:
                     bar["output"] = selected
+                    if isinstance(bar.get("tray"), dict):
+                        bar["tray"]["ignore-list"] = hidden_items
                 temporary = runtime_config.with_suffix(".tmp")
                 temporary.write_text(json.dumps(bars, ensure_ascii=False, indent=2), encoding="utf-8")
                 os.replace(temporary, runtime_config)
@@ -109,6 +137,10 @@ def main() -> int:
                 if style.is_file():
                     command.extend(["--style", str(style)])
                 child = subprocess.Popen(command)
+                subprocess.run(
+                    ["systemctl", "--user", "restart", "workstation-waybar-tray.service"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
+                )
                 active_output = selected
             time.sleep(0.5)
     except KeyboardInterrupt:
