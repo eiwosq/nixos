@@ -54,6 +54,7 @@ flake.nix
                 ├── development.nix
                 ├── internet.nix
                 ├── connect.nix
+                ├── multimedia.nix
                 ├── documents.nix
                 └── storage.nix
 ```
