@@ -1,7 +1,7 @@
 ---
 last_source_review: 2026-12-28
 branch_reviewed: main
-verified_code_revision: bc958a88d335f2ee528c96e6690f015f15f45c0e
+verified_code_revision: 81cd40eeb19e6b608c12fbf665e6084c08f21834
 repository: eiwosq/nixos
 ---
 
