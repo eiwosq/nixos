@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sway/Wayland screenshots with one-output region selection and Satty annotation."""
+"""Sway/Wayland screenshots, clipboard capture, Save As and local OCR."""
 
 from __future__ import annotations
 
@@ -8,8 +8,10 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from typing import Any
 
 GEOMETRY = re.compile(r"^\s*(-?\d+),(-?\d+)\s+(\d+)x(\d+)\s*$")
@@ -20,6 +22,16 @@ def run(*args: str, check: bool = True, timeout: int = 3600) -> subprocess.Compl
     if check and result.returncode:
         raise RuntimeError(result.stderr.strip() or f"{args[0]} failed")
     return result
+
+
+def parse_geometry(value: str) -> tuple[int, int, int, int]:
+    match = GEOMETRY.fullmatch(value.strip())
+    if not match:
+        raise ValueError("slurp returned invalid rectangle geometry")
+    x, y, width, height = map(int, match.groups())
+    if width < 2 or height < 2:
+        raise ValueError("selected area is too small")
+    return x, y, width, height
 
 
 def outputs() -> list[dict[str, Any]]:
@@ -53,12 +65,7 @@ def region() -> tuple[str, tuple[int, int, int, int]]:
     )
     if selected.returncode:
         raise InterruptedError("selection cancelled")
-    match = GEOMETRY.fullmatch(selected.stdout.strip())
-    if not match:
-        raise ValueError("slurp returned an invalid rectangle")
-    x, y, width, height = map(int, match.groups())
-    if min(width, height) < 2:
-        raise ValueError("selected area is too small")
+    x, y, width, height = parse_geometry(selected.stdout)
     active = outputs()
     matches = []
     for output in active:
@@ -74,8 +81,12 @@ def region() -> tuple[str, tuple[int, int, int, int]]:
     return geometry, (x, y, width, height)
 
 
-def save_path() -> Path:
-    directory = Path.home() / "Pictures" / "Screenshots"
+def screenshots_directory() -> Path:
+    return Path.home() / "Pictures" / "Screenshots"
+
+
+def unique_save_path(directory: Path | None = None) -> Path:
+    directory = directory or screenshots_directory()
     directory.mkdir(parents=True, exist_ok=True)
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     target = directory / f"screenshot-{stamp}.png"
@@ -86,6 +97,17 @@ def save_path() -> Path:
     return target
 
 
+def normalize_png_path(value: str | Path) -> Path:
+    target = Path(value).expanduser()
+    if target.suffix.lower() != ".png":
+        target = target.with_suffix(".png") if target.suffix else target.with_name(target.name + ".png")
+    return target
+
+
+def ocr_command(image: Path) -> list[str]:
+    return ["tesseract", str(image), "stdout", "-l", "eng+rus", "--psm", "3"]
+
+
 def notify(title: str, message: str) -> None:
     subprocess.run(
         ["notify-send", title, message],
@@ -93,8 +115,108 @@ def notify(title: str, message: str) -> None:
     )
 
 
-def annotated_region(geometry: str) -> None:
-    target = save_path()
+def temporary_capture(geometry: str) -> Path:
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR", tempfile.gettempdir()))
+    runtime.mkdir(parents=True, exist_ok=True)
+    descriptor, filename = tempfile.mkstemp(prefix="workstation-capture-", suffix=".png", dir=runtime)
+    os.close(descriptor)
+    target = Path(filename)
+    try:
+        run("grim", "-g", geometry, str(target), timeout=30)
+        if not target.is_file() or target.stat().st_size == 0:
+            raise RuntimeError("grim produced an empty screenshot")
+        return target
+    except Exception:
+        target.unlink(missing_ok=True)
+        raise
+
+
+def copy_image(image: Path) -> None:
+    result = subprocess.run(
+        ["wl-copy", "--type", "image/png"],
+        input=image.read_bytes(), capture_output=True, check=False, timeout=15,
+    )
+    if result.returncode:
+        raise RuntimeError(result.stderr.decode(errors="replace").strip() or "wl-copy failed")
+
+
+def choose_save_path() -> Path | None:
+    default = unique_save_path()
+    dialog = subprocess.run(
+        [
+            "yad", "--file", "--save", "--confirm-overwrite",
+            "--title=Save screenshot",
+            f"--filename={default}",
+            "--file-filter=PNG image | *.png",
+        ],
+        capture_output=True, text=True, check=False, timeout=3600,
+    )
+    if dialog.returncode:
+        return None
+    value = dialog.stdout.strip()
+    if not value:
+        return None
+    return normalize_png_path(value)
+
+
+def save_capture_as(image: Path) -> Path | None:
+    target = choose_save_path()
+    if target is None:
+        return None
+    target.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=".workstation-screenshot-", suffix=".png", dir=target.parent
+    )
+    os.close(descriptor)
+    temporary = Path(temporary_name)
+    try:
+        shutil.copyfile(image, temporary)
+        os.replace(temporary, target)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return target
+
+
+def save_as_region(geometry: str) -> None:
+    image = temporary_capture(geometry)
+    try:
+        target = save_capture_as(image)
+    finally:
+        image.unlink(missing_ok=True)
+    if target is not None:
+        notify("Screenshot saved", str(target))
+
+
+def copy_region_to_clipboard(geometry: str) -> None:
+    image = temporary_capture(geometry)
+    try:
+        copy_image(image)
+    finally:
+        image.unlink(missing_ok=True)
+    notify("Screenshot copied", "Selected image is on the clipboard")
+
+
+def ocr_region_to_clipboard(geometry: str) -> None:
+    image = temporary_capture(geometry)
+    try:
+        recognized = run(*ocr_command(image), timeout=180).stdout.replace("\f", "").strip()
+        if not recognized:
+            notify("OCR", "No text was recognized in the selected area")
+            return
+        copied = subprocess.run(
+            ["wl-copy", "--type", "text/plain;charset=utf-8"],
+            input=recognized, text=True, capture_output=True, check=False, timeout=15,
+        )
+        if copied.returncode:
+            raise RuntimeError(copied.stderr.strip() or "wl-copy failed")
+    finally:
+        image.unlink(missing_ok=True)
+    preview = recognized.replace("\n", " ")[:180]
+    notify("OCR text copied", preview)
+
+
+def annotate_region(geometry: str) -> None:
+    target = unique_save_path()
     capture = subprocess.Popen(
         ["grim", "-g", geometry, "-t", "ppm", "-"],
         stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -127,16 +249,11 @@ def annotated_region(geometry: str) -> None:
         notify("Screenshot saved", str(target))
 
 
-def screenshot(mode: str) -> None:
-    if mode in {"region", "clipboard"}:
-        geometry, _ = region()
-        annotated_region(geometry)
-        return
-
-    target = save_path()
+def save_full_or_window(mode: str) -> None:
+    target = unique_save_path()
     if mode == "screen":
         output = main_output(outputs())
-        result = run("grim", "-o", str(output["name"]), str(target))
+        run("grim", "-o", str(output["name"]), str(target))
     elif mode == "window":
         tree = json.loads(run("swaymsg", "-t", "get_tree", "-r").stdout)
         focused = next((node for node in walk(tree) if node.get("focused")), None)
@@ -144,12 +261,31 @@ def screenshot(mode: str) -> None:
             raise RuntimeError("no focused window rectangle")
         rect = focused["rect"]
         geometry = f"{rect['x']},{rect['y']} {rect['width']}x{rect['height']}"
-        result = run("grim", "-g", geometry, str(target))
+        run("grim", "-g", geometry, str(target))
     else:
         raise ValueError("unknown screenshot mode")
-    if result.returncode:
-        raise RuntimeError(result.stderr.strip() or "grim failed")
+    if not target.is_file() or target.stat().st_size == 0:
+        raise RuntimeError("grim produced an empty screenshot")
     notify("Screenshot saved", str(target))
+
+
+def screenshot(mode: str) -> None:
+    if mode in {"region", "clipboard"}:
+        geometry, _ = region()
+        copy_region_to_clipboard(geometry)
+    elif mode == "save":
+        geometry, _ = region()
+        save_as_region(geometry)
+    elif mode == "ocr":
+        geometry, _ = region()
+        ocr_region_to_clipboard(geometry)
+    elif mode == "annotate":
+        geometry, _ = region()
+        annotate_region(geometry)
+    elif mode in {"screen", "window"}:
+        save_full_or_window(mode)
+    else:
+        raise ValueError("unknown screenshot mode")
 
 
 def walk(node: dict[str, Any]):

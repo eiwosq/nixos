@@ -6,11 +6,11 @@
 - A separate transparent, click-through layer-shell surface displays a persistent high-contrast dashed frame and a width × height label outside the recording bounds. Both remain outside the capture rectangle and are stopped with the recorder; full-display recordings do not draw a frame.
 - Recording uses wf-recorder segments. Pause closes the current segment, resume starts another, and the elapsed time excludes pauses. Stop merges the segments without re-encoding. A failed merge leaves the original segments in the hidden recovery directory rather than deleting them.
 - The recorder status command provides Waybar custom-module JSON and the requested compact time-before-icon display. The full Waybar configuration and module placement are not included in this slice.
-- Super+Shift+S captures a region with grim and opens it in Satty. Enter copies the annotated image through wl-copy and saves a PNG under ~/Pictures/Screenshots; Escape exits without saving. Print captures the main display, while Alt+Print captures the focused Sway window.
+- Super+Shift+S captures a selected region and copies only the PNG image to the Wayland clipboard; it does not create a file. Super+Shift+E captures the selected region before opening a Yad Save As chooser, then saves a PNG to the chosen path with an editable name. Super+Shift+O runs local Tesseract OCR over the selected region using the Russian and English models and copies recognized text to the text clipboard. Satty remains available as an optional annotation mode. Print saves the main display, while Alt+Print saves the focused Sway window.
 
 Validation:
 - The selected Nixpkgs lock contains GTK4 Layer Shell 1.3.0, Satty 0.22.0, slurp 1.5.0 and wf-recorder 0.6.0; their package definitions and CLI interfaces were inspected.
-- Seven hardware-independent tests cover geometry normalization, single-output containment, the no-selection main-output fallback and compact duration formatting. All seven pass; the updated Python scripts compile.
+- Ten hardware-independent tests cover screenshot geometry validation, PNG extension normalization, OCR language selection, recording geometry, single-output containment, the no-selection main-output fallback and compact duration formatting. The updated Python scripts compile; live OCR accuracy and Save As interaction still require target-session checks.
 - Nix evaluation/build and live Sway/GTK/Wayland tests have not been run. Main/secondary monitor selection, fractional scaling, input pass-through, dashed-frame exclusion from recordings, annotation/clipboard behavior and recorder pause/resume still require GUI/runtime validation on the target machine.
 
 ## Yazi file manager — implemented declaratively 2026-12-27

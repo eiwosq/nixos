@@ -92,9 +92,16 @@ let
     text = "exec python3 ${../scripts/sway/scroll_action.py} \"$@\"";
   };
 
+  tesseractOCR = pkgs.tesseract5.override {
+    enableLanguages = [ "eng" "rus" ];
+  };
+
   capture = pkgs.writeShellApplication {
     name = "workstation-capture";
-    runtimeInputs = [ pkgs.python3 pkgs.sway pkgs.grim pkgs.slurp pkgs.wl-clipboard pkgs.libnotify pkgs.satty ];
+    runtimeInputs = [
+      pkgs.python3 pkgs.sway pkgs.grim pkgs.slurp pkgs.wl-clipboard
+      pkgs.libnotify pkgs.satty pkgs.yad tesseractOCR
+    ];
     text = "exec python3 ${../scripts/wayland/capture.py} \"$@\"";
   };
 
@@ -342,7 +349,9 @@ in
           "Mod4+space" = "exec vicinae toggle";
           "Mod4+v" = "exec vicinae deeplink vicinae://extensions/vicinae/clipboard/history";
           "Mod4+l" = "exec ${pkgs.systemd}/bin/systemctl --user start workstation-lock.service";
-          "Mod4+Shift+s" = "exec workstation-capture region";
+          "Mod4+Shift+s" = "exec workstation-capture clipboard";
+          "Mod4+Shift+e" = "exec workstation-capture save";
+          "Mod4+Shift+o" = "exec workstation-capture ocr";
           "Mod4+e" = "exec kitty -- yazi";
           # Application switching uses the focused window's output as the
           # available Sway-IPC scope; pointer-output scoping is not exposed by IPC.
