@@ -1,7 +1,7 @@
 ---
 last_source_review: 2026-12-27
 branch_reviewed: main
-verified_code_revision: 5766c0a82f7732da6fe4efbc117d80ce216ae635
+verified_code_revision: 36055dd898b48a9d3f6fb59d89132f07d6ae1a6b
 repository: eiwosq/nixos
 ---
 
@@ -132,10 +132,10 @@ See `docs/storage.md` for pairing, folder and acceptance procedures.
 
 ## 6. Immediate known gaps
 
-- Waybar resource thresholds, icon-only Docker states and custom network-rate formatting are now implemented in the active source. Regression tests were added, but have not yet been executed.
-- Nix parsing/evaluation and full audit build have not been proven on the current source snapshot.
+- Waybar resource thresholds, icon-only Docker states and custom network-rate formatting are implemented in the active source. The active Waybar behavior is covered by `tests/test_waybar.py`, `tests/test_waybar_music.py`, `tests/test_waybar_modules.py`, `tests/test_waybar_nix.py`, `tests/test_waybar_resources.py` and `tests/test_waybar_status.py`; the suite has not yet been run against the current revision.
+- The obsolete `tests/test_panel.py` was removed in `36055dd` after CI exposed three assertions against the inactive legacy Polybar implementation. Those expectations conflicted with the approved Waybar no-track/paused-widget behavior; the active Waybar tests cover that behavior separately. The legacy Polybar implementation remains inactive and was not changed.
 - `tests/test_storage_nix.py` adds eight static checks for active imports, selected packages, Syncthing defaults and Yazi-only archive ownership; it has not yet been executed.
-- Expanded Python tests have not been proven on the current source snapshot.
+- Nix parsing/evaluation, build-plan inspection and a full audit build have not been verified on the current source revision.
 - Kitty/Yazi DnD, clipboard, trash, preview/archive plugins, and several Sway/Waybar GUI workflows need runtime testing.
 - The physical host does not yet have its own deployable Flake output.
 
@@ -153,7 +153,7 @@ The manual workflow is .github/workflows/check.yml:
 - Build plan: nix build --dry-run --no-update-lock-file .#nixosConfigurations.audit.config.system.build.toplevel
 - Full build: opt-in full_build=true → nix build --no-link --no-update-lock-file .#nixosConfigurations.audit.config.system.build.toplevel
 
-The workflow is manual-dispatch-only. Do not claim a step passed unless a corresponding successful workflow run or local command result exists. A successful audit build still does not make audit bootable or deployable.
+The workflow is manual-dispatch-only. The latest available historical run inspected during the 2026-12-27 final audit was for commit `1f241fd6f18d91604e89e9dfca9bdbce07ec26ad`: Python compilation passed, but the unit-test job failed on three obsolete `tests/test_panel.py` assertions; the Nix job passed metadata resolution, Nix parsing, audit evaluation and build-plan inspection, while the opt-in full build was skipped. The obsolete test file was then removed in `36055dd898b48a9d3f6fb59d89132f07d6ae1a6b`. No workflow run or status checks exist for the current revision yet. Do not treat the historical Nix results or the test-file removal as current passing validation. A successful audit build still does not make audit bootable or deployable.
 
 ## 8. Document authority
 
