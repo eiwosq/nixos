@@ -57,9 +57,13 @@ def _safe_relative_file(value: object) -> str:
     if "\\" in value:
         raise CommandError(f"Use POSIX separators in managed path: {value}")
     path = PurePosixPath(value)
-    if path.is_absolute() or any(part in {"", ".", ".."} for part in path.parts):
-        raise CommandError(f"Managed path must be relative and cannot traverse directories: {value}")
-    return path.as_posix()
+    if (
+        path.is_absolute()
+        or any(part in {"", ".", ".."} for part in path.parts)
+        or path.as_posix() != value
+    ):
+        raise CommandError(f"Managed path must be canonical, relative and cannot traverse directories: {value}")
+    return value
 
 
 def load_config(repo: Path) -> WorkstationConfig:
