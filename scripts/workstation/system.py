@@ -10,6 +10,7 @@ from .process import CommandError, require_program, run
 
 
 def available_outputs(config: WorkstationConfig) -> list[str]:
+    reject_untracked_nix(config.repo)
     require_program("nix")
     flake = f"{config.repo}#nixosConfigurations"
     result = run(
@@ -63,19 +64,16 @@ def nh_command(config: WorkstationConfig, action: str) -> list[str]:
 
 def preview(config: WorkstationConfig) -> None:
     require_workstation_output(config)
-    reject_untracked_nix(config.repo)
     run(nh_command(config, "dry-activate"), cwd=str(config.repo))
 
 
 def test(config: WorkstationConfig) -> None:
     require_workstation_output(config)
-    reject_untracked_nix(config.repo)
     run(nh_command(config, "test"), cwd=str(config.repo))
 
 
 def apply(config: WorkstationConfig) -> None:
     require_workstation_output(config)
-    reject_untracked_nix(config.repo)
     run(nh_command(config, "dry-activate"), cwd=str(config.repo))
     from .process import confirm
     if not confirm("Preview succeeded. Activate this workstation configuration permanently?"):
