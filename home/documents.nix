@@ -1,8 +1,13 @@
 { lib, pkgs, config, ... }:
 let
+  # Keep the keyboard shortcut scoped to Okular by patching its own XMLGUI action.
+  okular = pkgs.kdePackages.okular.overrideAttrs (old: {
+    patches = (old.patches or []) ++ [ ./okular/shift-i.patch ];
+  });
+
   viewer = pkgs.writeShellApplication {
     name = "document-viewer";
-    runtimeInputs = [ pkgs.python3 pkgs.libreoffice pkgs.kdePackages.okular pkgs.libnotify ];
+    runtimeInputs = [ pkgs.python3 pkgs.libreoffice okular pkgs.libnotify ];
     text = ''
       exec python3 ${../scripts/documents/viewer.py} "$@"
     '';
@@ -14,7 +19,7 @@ let
     "application/vnd.openxmlformats-officedocument.presentationml.presentation"
   ];
 in {
-  home.packages = with pkgs; [ obsidian kdePackages.okular libreoffice qalculate-gtk libqalculate viewer ];
+  home.packages = with pkgs; [ obsidian okular libreoffice qalculate-gtk libqalculate viewer ];
 
   # Okular can continue managing its own preferences after first launch.
   # Seed only the reviewed SumatraPDF equivalents; do not symlink a read-only

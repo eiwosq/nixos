@@ -181,6 +181,7 @@ The portable SumatraPDF reading preferences are seeded in `home/okular/okularpar
 - `[Zoom] ZoomMode=2` selects the Fit Page default for documents without saved state.
 - `[General] ShellOpenFileInTabs=true` opens newly opened documents in tabs.
 - `[Core General] ContinueFromLastViewedPage=true` remembers the last page per document.
+- `Shift+I` toggles the `color_mode_inverted` action in Okular's own XMLGUI action collection. The package is patched at build time; this is an application-local shortcut, not a compositor/global binding. Because the initial config selects `RenderMode=Inverted`, the same key switches between inverted and normal colors.
 
 The Okular handbook documents its invert-colors mode and default zoom behavior: https://docs.kde.org/stable_kf6/en/okular/okular/configaccessibility.html and https://docs.kde.org/stable_kf6/en/okular/okular/configgeneral.html. The application is seeded only when `okularpartrc` does not exist, so later UI changes remain writable. The old SumatraPDF recent-file list, Windows file paths, window geometry and saved page positions are excluded. There is no direct migrated equivalent for its fullscreen prevent-sleep preference or whole-session restore flag.
 

@@ -1,0 +1,9 @@
+diff --git a/part/part.rc b/part/part.rc
+--- a/part/part.rc
++++ b/part/part.rc
+@@ -120,6 +120,7 @@
+ <ActionProperties scheme="Default">
++  <Action name="color_mode_inverted" shortcut="Shift+I"/>
+   <Action priority="0" name="show_leftpanel"/>
+   <Action priority="0" name="view_zoom_out"/>
+   <Action priority="0" name="view_zoom_in"/>
