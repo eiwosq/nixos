@@ -12,5 +12,16 @@
 
   home.username = "ilumjin";
   home.homeDirectory = "/home/ilumjin";
+
+  # Stylix is imported by the NixOS integration. Keep both widget toolkits
+  # explicitly enabled for the central One Dark palette.
+  stylix.targets = {
+    gtk.enable = true;
+    qt = {
+      enable = true;
+      platform = "qtct";
+    };
+  };
+
   home.stateVersion = "26.11";
 }

@@ -11,15 +11,20 @@
       url = "github:nix-community/nix-vscode-extensions/14fb3b69a2d05dc4bfe8ba2ef394e9d5170ae62a";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    stylix = {
+      url = "github:nix-community/stylix/release-26.11";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { nixpkgs, home-manager, nix-vscode-extensions, ... }: {
+  outputs = { nixpkgs, home-manager, nix-vscode-extensions, stylix, ... }: {
     # Evaluation-only target. Its system and Home Manager profiles are shared
     # with the future physical workstation; only the placeholder hardware
     # module differs. This output must never be booted or activated.
     nixosConfigurations.audit = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
+        stylix.nixosModules.stylix
         ./hosts/audit/configuration.nix
         ./hosts/audit/placeholder-hardware.nix
         ({ ... }: {

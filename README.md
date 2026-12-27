@@ -6,6 +6,7 @@ Approved target: NixOS 26.11 stable, x86-64, Wayland/Sway, Waybar, Kitty, Yazi a
 
 - [Approved requirements](docs/requirements.md)
 - [Theme profiles and switching](docs/themes.md)
+- [Stage 2.1 implementation](docs/stage-2-1.md)
 - [Implementation status](docs/implementation.md)
 - [Project instructions](AGENTS.md)
 - [Windows migration backlog](docs/windows-migration.md)
@@ -16,12 +17,12 @@ Approved target: NixOS 26.11 stable, x86-64, Wayland/Sway, Waybar, Kitty, Yazi a
 
 The host split is in place.
 
-- `nixosConfigurations.audit` is evaluation-only and now imports the target system profile from `modules/workstation.nix` plus `home/workstation.nix`. Both include dedicated Wayland desktop entry points. These entry points are intentionally minimal placeholders: Sway, Ly, Waybar, Stylix, Kitty and the remaining graphical session are **not implemented yet**.
-- The audit target no longer imports the old i3/X11 desktop, Polybar, WezTerm or Thunar stack. Legacy application groups that still contain X11-specific settings are also withheld from the new Home Manager profile until their migration stages.
+- `nixosConfigurations.audit` is evaluation-only and imports the target system profile from `modules/workstation.nix` plus `home/workstation.nix`. Stage 2.1 is implemented: Stylix is pinned to the matching 26.11 release, Atom One Dark is defined centrally in `home/theme.nix`, and GTK/Qt targets are enabled. Sway, Ly, Waybar, Kitty and the rest of the graphical session are not implemented yet.
+- The audit target no longer imports the old i3/X11 desktop, Polybar, WezTerm or Thunar stack. Legacy application groups that still contain X11-specific settings remain withheld until their migration stages.
 - `hosts/vm/configuration.nix`, `home/home.nix`, `modules/desktop-x11.nix` and `modules/files-legacy.nix` preserve the previous X11 prototype as an isolated reference. It is not exposed as a Flake output: its former boot and hardware files are absent, and no device or boot parameters have been fabricated.
 - There is still no deployable physical `workstation` output. Add it only after collecting the actual machine's generated hardware and boot settings. The audit output has a deliberately invalid root device and must never be booted or activated.
 
-The host split has been committed; the CI result for the new target is pending. No full system build or physical GUI/runtime test has been performed.
+The host split and theme foundation are committed. No full system build or physical GUI/runtime test has been performed; check the stage 2.1 implementation note and current CI state before activation.
 
 ## Bootstrap (after NixOS installation)
 

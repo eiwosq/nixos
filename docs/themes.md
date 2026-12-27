@@ -2,7 +2,7 @@
 
 ## Current selection
 
-**Atom One Dark** remains the initial and only approved theme. Its current palette source is `home/theme.nix`; the existing colors and application decisions are not being replaced as part of this change.
+**Atom One Dark** remains the initial and only approved theme. The profile is implemented in `home/theme.nix`: it retains the existing semantic roles and exposes a Base16 scheme for Stylix. Matching Base16 slots reuse the existing semantic values; the remaining neutral/accent slots follow the published OneDark palette.
 
 No second palette is being added yet. The purpose of this document is to establish how additional themes will be integrated without creating independent configuration copies.
 
@@ -16,14 +16,14 @@ No second palette is being added yet. The purpose of this document is to establi
 
 ## Declarative profile model
 
-When Stylix is introduced, organize named themes as declarative Nix data, one definition per theme. Each profile contains:
+Named themes are organized as declarative Nix data, one definition per theme. The current profile in `home/theme.nix` contains:
 
 1. A stable ID and display name.
 2. A Base16-compatible scheme consumed by `stylix.base16Scheme`.
-3. Optional semantic color roles for targets that need colors outside the Base16 slots (for example, window borders, status severity or selected-file decorations).
+3. Semantic color roles for targets that need colors outside the Base16 slots (for example, window borders, status severity or selected-file decorations).
 4. Any target-specific adjustments that cannot be represented by the shared Base16 colors.
 
-The initial profile is `one-dark`, migrated from `home/theme.nix` without changing its palette. Other profiles are added only after their contrast, syntax highlighting and desktop appearance have been reviewed.
+The initial profile is `one-dark`. Other profiles are added only after their contrast, syntax highlighting and desktop appearance have been reviewed.
 
 Do not define a separate copy of the same color values in Kitty, Yazi, Waybar, Sway or VS Code. A target may map shared semantic roles to its own syntax, but the actual hex values must come from the selected profile.
 

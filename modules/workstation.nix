@@ -2,6 +2,7 @@
 {
   imports = [
     ./common.nix
+    ./theme.nix
     ./desktop-wayland.nix
   ];
 
