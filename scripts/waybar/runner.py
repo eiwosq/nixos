@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Run one Waybar instance and retarget it on Sway output hotplug."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import threading
+import time
+from typing import Any
+
+
+def sway_outputs() -> list[dict[str, Any]]:
+    result = subprocess.run(
+        ["swaymsg", "-t", "get_outputs", "-r"],
+        capture_output=True, text=True, check=False, timeout=5,
+    )
+    if result.returncode:
+        return []
+    try:
+        return json.loads(result.stdout)
+    except ValueError:
+        return []
+
+
+def config_home() -> Path:
+    return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+
+
+def choose_output(outputs: list[dict[str, Any]]) -> str | None:
+    active = [item for item in outputs if item.get("active") and item.get("name")]
+    if not active:
+        return None
+    identity_file = config_home() / "workstation" / "displays.json"
+    try:
+        identity = json.loads(identity_file.read_text(encoding="utf-8")).get("main", {})
+    except (OSError, ValueError, TypeError):
+        identity = {}
+    keys = ("make", "model", "serial")
+    wanted = {key: str(identity.get(key, "")).strip() for key in keys}
+    if all(wanted.values()):
+        matches = [
+            item for item in active
+            if all(str(item.get(key, "")).strip() == wanted[key] for key in keys)
+        ]
+        if len(matches) == 1:
+            return str(matches[0]["name"])
+    # Until the real EDID is recorded, choose one active output deterministically.
+    return str(sorted(active, key=lambda item: str(item["name"]))[0]["name"])
+
+
+def main() -> int:
+    base_config = config_home() / "waybar" / "config"
+    style = config_home() / "waybar" / "style.css"
+    runtime = Path(os.environ["XDG_RUNTIME_DIR"]) / "workstation-waybar"
+    runtime.mkdir(mode=0o700, parents=True, exist_ok=True)
+    runtime_config = runtime / "config.json"
+
+    events = subprocess.Popen(
+        ["swaymsg", "-m", "-t", "subscribe", '["output"]'],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        text=True, bufsize=1,
+    )
+    changed = threading.Event()
+
+    def listen() -> None:
+        assert events.stdout is not None
+        for _line in events.stdout:
+            changed.set()
+        changed.set()
+
+    threading.Thread(target=listen, daemon=True).start()
+    child: subprocess.Popen | None = None
+    active_output: str | None = None
+
+    try:
+        while True:
+            outputs = sway_outputs()
+            selected = choose_output(outputs)
+            if selected is None:
+                if child is not None and child.poll() is None:
+                    child.terminate()
+                    child.wait(timeout=5)
+                child = None
+                active_output = None
+                time.sleep(2)
+                continue
+
+            if child is None or child.poll() is not None or selected != active_output or changed.is_set():
+                changed.clear()
+                if child is not None and child.poll() is None:
+                    child.terminate()
+                    try:
+                        child.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        child.kill()
+                        child.wait(timeout=2)
+                raw = json.loads(base_config.read_text(encoding="utf-8"))
+                bars = raw if isinstance(raw, list) else [raw]
+                for bar in bars:
+                    bar["output"] = selected
+                temporary = runtime_config.with_suffix(".tmp")
+                temporary.write_text(json.dumps(bars, ensure_ascii=False, indent=2), encoding="utf-8")
+                os.replace(temporary, runtime_config)
+                command = ["waybar", "--config", str(runtime_config)]
+                if style.is_file():
+                    command.extend(["--style", str(style)])
+                child = subprocess.Popen(command)
+                active_output = selected
+            time.sleep(0.5)
+    except KeyboardInterrupt:
+        return 0
+    finally:
+        if child is not None and child.poll() is None:
+            child.terminate()
+            child.wait(timeout=5)
+        events.terminate()
+        events.wait(timeout=2)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
