@@ -35,15 +35,11 @@ def _target_paths(config: WorkstationConfig) -> list[str]:
 def status(config: WorkstationConfig) -> str:
     if not config.managed_files:
         return "No application settings are managed yet (allowlist is empty)."
-    outputs = []
-    for target in _target_paths(config):
-        result = run(_prefix(config) + ["status", target], check=False, capture=True)
-        if result.returncode:
-            detail = (result.stderr or result.stdout).strip()
-            raise CommandError(f"chezmoi status failed for {target}: {detail}", result.returncode)
-        if result.stdout.strip():
-            outputs.append(result.stdout.strip())
-    return "\n".join(outputs) if outputs else "All allowlisted settings match their source state."
+    result = run(_prefix(config) + ["status"], check=False, capture=True)
+    if result.returncode:
+        detail = (result.stderr or result.stdout).strip()
+        raise CommandError(f"chezmoi status failed: {detail}", result.returncode)
+    return result.stdout.strip() or "All allowlisted settings match their source state."
 
 
 def snapshot(config: WorkstationConfig) -> None:
