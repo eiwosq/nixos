@@ -30,12 +30,12 @@ class ResourceIndicatorTests(unittest.TestCase):
         for value in (0, 7, 65, 100):
             for icon in ("󰻠", "󰍛", "󰢮"):
                 payload = waybar_status.resource_payload(icon, value, 70, "resource")
-                self.assertEqual(len(payload["text"][len(icon) + 1:]), 5)
+                self.assertEqual(len(payload["text"][len(icon):]), 5)
 
     def test_unavailable_resource_keeps_a_fixed_width_placeholder(self):
         payload = waybar_status.resource_payload("󰻠", None, 70, "CPU")
         self.assertEqual(payload["class"], "unavailable")
-        self.assertEqual(len(payload["text"][len("󰻠") + 1:]), 5)
+        self.assertEqual(len(payload["text"][len("󰻠"):]), 5)
 
     def test_memory_parser_uses_available_memory(self):
         total, available = waybar_status.parse_memory_stats(
