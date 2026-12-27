@@ -29,7 +29,7 @@ Source: user-supplied inventory of the Windows backup (manifest dated 2026-12-10
 | C/C++ project templates | cpp directory, MSYS2/WSL build/run/debug configs | Prefer native Nix devShell and WSL-equivalent tools; port tasks and launch settings | Compile, debug, test in a representative project |
 | IntelliJ IDEA | Legacy Windows source inventory | Excluded: VS Code is the only installed graphical code editor, including for Java. Do not migrate IDEA settings or install another IDE. | No IDEA package or profile in the target system |
 | Docker | non-secret CLI/Engine settings, BuildKit and 20 GB GC preference | Translate to rootless Linux Engine where possible; review supported GC settings; document incompatibilities | Build, run, Compose and existing user-approved rootless setup work |
-| Codex | non-secret preferences only, if available | Integrate adjacent launcher and user settings; authenticate separately | Launch beside active editing window |
+| Codex | non-secret preferences only, if available | Adjacent Kitty OS-window launcher is implemented with Ctrl+Alt+Shift+C; authenticate separately and verify project CWD/window placement | Launch in a separate Sway-managed tiled Kitty window beside the active workspace |
 
 The initial source review has now been performed; see the source audit below. Reviewing a source file is not the same as implementing or testing the migration.
 
@@ -148,7 +148,7 @@ Source: `Windhawk/UserData.whbackup`, format `windhawk-user-data-v1`, with 16 st
 | Win+A / Win+Z held scroll | Enabled | Adapt to Super+A / Super+Z; preserve hold-to-scroll semantics |
 | Win+Alt+A speed toggle | Enabled; slow=20, fast=45 | Adapt to Super+Alt+A; starts in slow mode each session |
 | XButton2 / XButton1 held scroll | Enabled | Adapt to mouse-input handler; up/down respectively |
-| Alt+Tab monitor-local switcher | cursor output; cursor-output windows | Port as a separate switcher scoped to the output under the pointer |
+| Alt+Tab monitor-local switcher | cursor output; cursor-output windows | Implemented in Sway using wl-find-cursor pointer coordinates and Sway output rectangles; verify coordinate semantics and monitor behavior on the target session |
 | Win+Alt+Tab switcher | primary output; all outputs' windows | Exclude |
 | TimeTools Ctrl+Alt+H visibility hotkey | Enabled | Exclude; retain timer/stopwatch widget interactions without this shortcut |
 | F1 Blocker | Mod record present; no settings payload | Exclude as requested |
