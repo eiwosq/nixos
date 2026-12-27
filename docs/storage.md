@@ -10,13 +10,13 @@ The active `home/documents.nix` module provides:
 - **Okular** with a first-run reading-preference seed and an application-local `Shift+I` shortcut for toggling inverted colors. After first launch, Okular owns its writable settings.
 - **LibreOffice** for editing and converting DOCX/XLSX/PPTX files.
 - **Qalculate** as both GUI and CLI.
-- **document-viewer**, which opens PDFs in Okular and converts Office documents to cached PDFs before opening them. The cache is content-addressed, capped at 256 MiB, pruned after 30 days, protected by a lock during conversion and falls back to LibreOffice view mode when conversion fails or the cache cannot accept the result.
+- **document-viewer**, which opens PDFs in Okular and converts Office documents to cached PDFs before opening them. The content-addressed cache is capped at 256 MiB and pruned after 30 days. `fuser` protects files currently open in Okular; a five-minute launch marker bridges the interval before Okular opens a newly converted file. Expired markers are removed automatically, and cache inspection fails closed if `fuser` cannot determine whether a file is in use. A cache entry that cannot be retained safely causes a LibreOffice view-mode fallback.
 
 No further package declarations are needed for these applications. The remaining work is runtime acceptance on the target system:
 
 1. Open a PDF and confirm Okular's inverted page colors, Fit Page default, tabs and per-document reading position; press `Shift+I` to turn inversion off and on.
-2. Open representative DOCX, XLSX and PPTX files from Yazi and the desktop. Check conversion fidelity, repeated opens, cache reuse, 30-day pruning, the 256 MiB limit and LibreOffice fallback.
-3. LibreOffice needs no separate profile/configuration migration; its normal use is covered by representative document conversion checks.
+2. From Yazi, press Enter on a DOCX/XLSX/PPTX to open the cached PDF in Okular; use the interactive opener menu to choose either Document Viewer or LibreOffice. From the desktop, the registered default remains Document Viewer. Check conversion fidelity, repeated opens, cache reuse, 30-day pruning, the 256 MiB limit and LibreOffice fallback.
+3. While a converted PDF is open in Okular, clear or fill the cache and confirm the active file is retained. Close it and confirm it becomes eligible for pruning. Stale launch markers must expire after five minutes. LibreOffice needs no separate profile/configuration migration.
 4. Qalculate is installed with GUI and CLI packages but left at defaults. No settings migration, additional configuration or calculator-specific acceptance task is required.
 5. After the real vault contents have been safely copied/recovered into `~/Data/Notes`, open that existing folder in Obsidian using **Manage Vaults → Open folder as vault** (not **Create new vault**). Check notes, relative links, attachments and plugins on a disposable copy before live synchronization. The backup contains only compiled plugin `main.js` files, not manifests or plugin data; reinstall any desired community plugins through Obsidian rather than copying those scripts.
 

@@ -7,7 +7,7 @@ let
 
   viewer = pkgs.writeShellApplication {
     name = "document-viewer";
-    runtimeInputs = [ pkgs.python3 pkgs.libreoffice okular pkgs.libnotify ];
+    runtimeInputs = [ pkgs.python3 pkgs.libreoffice okular pkgs.libnotify pkgs.psmisc ];
     text = ''
       exec python3 ${../scripts/documents/viewer.py} "$@"
     '';

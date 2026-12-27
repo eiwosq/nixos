@@ -82,6 +82,11 @@ EOF
           desc = "Open document";
           orphan = true;
         }];
+        office = [{
+          run = ''libreoffice --view "$@"'';
+          desc = "LibreOffice";
+          orphan = true;
+        }];
         image = [{
           run = ''nsxiv "$@"'';
           desc = "View image";
@@ -104,7 +109,7 @@ EOF
         { mime = "application/pdf"; use = "document"; }
         {
           mime = "application/vnd.openxmlformats-officedocument.{wordprocessingml.document,spreadsheetml.sheet,presentationml.presentation}";
-          use = "document";
+          use = [ "document" "office" ];
         }
         { mime = "text/*"; use = "edit"; }
         { mime = "application/{json,ndjson,javascript,xml}"; use = "edit"; }
