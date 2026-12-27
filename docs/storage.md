@@ -58,11 +58,11 @@ These direction types are approved. Configure them exactly as shown on the works
 Syncthing configuration and identity live in the user's mutable state/config directories. Do not copy Windows Syncthing identity, device IDs, certificates or databases.
 ## VeraCrypt
 
-VeraCrypt is installed as an application only. No container, password, mount history or Windows device path is migrated. No broad sudo rule, setuid wrapper or blanket privilege grant is added. Create or mount containers locally and verify authentication, unmount behavior and logout cleanup on the actual workstation before storing important data there.
+VeraCrypt is installed as an application only. No container, password, mount history, Windows device path or application-specific preferences are migrated. The application is left at its defaults; no additional configuration, privilege grant or runtime acceptance task is part of this migration.
 
 ## qBittorrent
 
-qBittorrent is installed and registered as the handler for BitTorrent files and magnet links. Download directories, categories, RSS, watched folders, listening port and other application-owned preferences are selected locally after the final filesystem layout is known. The Windows `BT_backup` session/state database is not imported. No firewall port is opened automatically.
+qBittorrent is installed and registered as the handler for BitTorrent files and magnet links. No application profile, Windows `BT_backup` session/state database, download paths, categories, RSS feeds, watched folders, listening port or other preferences are migrated. Leave the application at its defaults; no further qBittorrent setup is part of this migration. No firewall port is opened automatically.
 
 ## Archives and Yazi
 

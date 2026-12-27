@@ -68,8 +68,8 @@ Never migrate cookies, browser sessions, account credentials, API keys, access t
 | Source | Relevant findings | Target migration |
 | --- | --- | --- |
 | Syncthing `SafeSettings.json` | Three folder policies are defined: **Mine** is send-only; **Shared** and **Obsidian** are send/receive. All use a 3600-second rescan interval, filesystem watching and a 10-second watcher delay. | Preserve these synchronization policies. Create fresh folder/device identities and pair manually. Map the actual Linux folder paths only after checking where the data will live. Never copy Windows paths, folder IDs, device IDs or the complete Syncthing database. Sync is not backup. |
-| VeraCrypt `Configuration.xml` | Volume history is disabled; cache is wiped on automatic dismount; dismount on logoff and forced automatic dismount are enabled. | Preserve the security intent where the Linux build supports equivalent behavior. Verify logout dismount and cache wiping on the actual package; do not import unrelated device/hotkey state. |
-| qBittorrent `qBittorrent.ini`, `categories.json`, RSS and watched-folder exports | A small GUI settings file exists. Categories, RSS feeds and watched folders are empty in the supplied exports; no portable torrent session/BT backup was found in this app directory. | Start with a clean qBittorrent profile and the standard Linux download location. Do not import Windows save paths, network port values, UI geometry or nonexistent torrent/session state. |
+| VeraCrypt `Configuration.xml` | The Windows export contains volume-history and dismount/cache preferences. | No settings migration is requested. Install VeraCrypt and leave its Linux configuration at defaults; do not migrate containers, passwords or Windows device state. |
+| qBittorrent `qBittorrent.ini`, `categories.json`, RSS and watched-folder exports | A small GUI settings file exists. Categories, RSS feeds and watched folders are empty in the supplied exports; no portable torrent session/BT backup was found in this app directory. | No settings migration is requested. Install qBittorrent and leave the Linux profile at its defaults; do not import Windows paths, network port values, UI geometry or torrent/session state. |
 | 7-Zip / archive workflow | No portable archive GUI settings are needed for the approved design. | Use Yazi's native 7-Zip extraction integration and `ouch` for archive preview/compression. Xarchiver is excluded. |
 
 ### Window manager, terminal and launcher
@@ -138,10 +138,10 @@ The source tree contains 28 application directories. This inventory records an e
 | Twinkle Tray | Replace | Port the per-monitor brightness workflow to Waybar. The three captured display records are Windows hardware state; do not reuse IDs, brightness levels or EDID bindings. Preserve the intent of step adjustments, but the approved Sway/Waybar step is 5%, not the old 2%/10%. |
 | VLC | Replace | mpv is the selected player. `vlc-qt-interface.ini` is mostly geometry/toolbar/recent-file state; the exported `vlcrc` has no meaningful uncommented playback overrides. The Syncplay Lua extension is excluded. |
 | VS Code | Migrate | The source preferences, tasks, keybindings and extension list have now been curated into the Nix module; details below. |
-| VeraCrypt | Adapt | Preserve the security intent of disabled volume history, cache wiping and logout dismount where Linux supports equivalent behavior. |
+| VeraCrypt | Package only | No settings or encrypted-container migration; leave application defaults unchanged. |
 | Windows Terminal | Replace | Kitty is the approved terminal. Retain the One Dark palette/FiraCode intent; recreate interactions in native Kitty syntax, not Windows Terminal JSON. |
 | clangd | Port | Preserve strict missing/unused include diagnostics. VS Code uses the pinned clangd package path. |
-| qBittorrent | Recreate | No categories, RSS feeds or watched folders are configured in the export. Keep the clean Linux profile; do not import Windows save paths or the source network port. |
+| qBittorrent | Package only | No application-specific settings migration; leave the Linux profile at defaults. |
 
 ### Additional findings by application
 
@@ -218,7 +218,7 @@ The backup contains only `Apps/Parabolic/app.db` (approximately 470 KB). It is a
 
 #### qBittorrent
 
-The source export has an empty categories object, empty RSS feeds and empty watched-folder list. Queueing is disabled. A fixed incoming port and Windows save-path history are present, but they are not adopted automatically; the new Linux network setup may be different. No completed torrent session or portable content path map is supplied.
+The source export has an empty categories object, empty RSS feeds and empty watched-folder list. Queueing is disabled. A fixed incoming port and Windows save-path history are present, but no settings are being migrated; the Linux application is left at its defaults. No completed torrent session or portable content path map is supplied.
 
 #### Crow Translate
 
