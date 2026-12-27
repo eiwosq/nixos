@@ -76,12 +76,16 @@ class ResourceIndicatorTests(unittest.TestCase):
         )
         self.assertEqual(waybar_status.parse_default_route(route_table), "eth0")
 
-    def test_ipv6_default_route_is_recognized(self):
-        route = " ".join([
+    def test_ipv6_default_route_is_recognized_and_down_routes_are_ignored(self):
+        down = " ".join([
+            "0" * 32, "00", "0" * 32, "00", "0" * 32,
+            "00000000", "00000000", "00000000", "00000000", "down0",
+        ])
+        up = " ".join([
             "0" * 32, "00", "0" * 32, "00", "0" * 32,
             "0000000a", "00000000", "00000000", "00000001", "wlan0",
         ])
-        self.assertEqual(waybar_status.parse_ipv6_default_route(route), "wlan0")
+        self.assertEqual(waybar_status.parse_ipv6_default_route(down + "\n" + up), "wlan0")
 
     def test_network_rate_uses_decimal_megabytes_without_units_in_bar(self):
         payload = waybar_status.network_rate_payload("enp2s0", 1500000, 250000)

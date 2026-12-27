@@ -208,10 +208,11 @@ def parse_ipv6_default_route(content: str) -> str | None:
             continue
         try:
             metric = int(fields[5], 16)
+            flags = int(fields[8], 16)
         except ValueError:
             continue
         interface = fields[9]
-        if re.fullmatch(r"[A-Za-z0-9_.:@-]+", interface):
+        if flags & 0x1 and re.fullmatch(r"[A-Za-z0-9_.:@-]+", interface):
             candidates.append((metric, interface))
     return min(candidates)[1] if candidates else None
 
