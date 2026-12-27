@@ -32,14 +32,42 @@ def _target_paths(config: WorkstationConfig) -> list[str]:
     return paths
 
 
+def _managed_targets(config: WorkstationConfig) -> set[str]:
+    result = run(_prefix(config) + ["managed", "--path-style", "absolute"], capture=True)
+    return {str(Path(line.strip()).resolve()) for line in result.stdout.splitlines() if line.strip()}
+
+
+def _assert_manifest_is_managed(config: WorkstationConfig, targets: list[str]) -> None:
+    managed = _managed_targets(config)
+    missing = sorted(set(targets) - managed)
+    if missing:
+        raise CommandError(
+            "workstation.toml lists files that are not managed by chezmoi:\\n"
+            + "\\n".join(f"  - {path}" for path in missing)
+        )
+
+
 def status(config: WorkstationConfig) -> str:
-    if not config.managed_files:
-        return "No application settings are managed yet (allowlist is empty)."
-    result = run(_prefix(config) + ["status"], check=False, capture=True)
+    prefix = _prefix(config)
+    expected = set(_target_paths(config))
+    managed = _managed_targets(config)
+    missing = sorted(expected - managed)
+    unlisted = sorted(managed - expected)
+    result = run(prefix + ["status"], check=False, capture=True)
     if result.returncode:
         detail = (result.stderr or result.stdout).strip()
         raise CommandError(f"chezmoi status failed: {detail}", result.returncode)
-    return result.stdout.strip() or "All allowlisted settings match their source state."
+
+    lines = [result.stdout.strip() or "No chezmoi destination changes."]
+    if missing:
+        lines.append("Manifest entries missing from chezmoi source:")
+        lines.extend(f"  - {path}" for path in missing)
+    if unlisted:
+        lines.append("Warning: chezmoi source entries are not in workstation.toml and will not be restored:")
+        lines.extend(f"  - {path}" for path in unlisted)
+    if not config.managed_files and not managed:
+        lines.append("No application settings are managed yet (allowlist is empty).")
+    return "\\n".join(lines)
 
 
 def snapshot(config: WorkstationConfig) -> None:
@@ -47,6 +75,7 @@ def snapshot(config: WorkstationConfig) -> None:
         print("No managed settings; snapshot has nothing to do.")
         return
     targets = _target_paths(config)
+    _assert_manifest_is_managed(config, targets)
     for target in targets:
         if not Path(target).is_file():
             raise CommandError(f"Managed settings file is missing: {target}")
@@ -126,6 +155,7 @@ def restore(config: WorkstationConfig) -> None:
         return
     prefix = _prefix(config)
     targets = _target_paths(config)
+    _assert_manifest_is_managed(config, targets)
     diffs: list[tuple[str, str]] = []
     for target in targets:
         result = run(prefix + ["diff", target], check=False, capture=True)
