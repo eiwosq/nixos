@@ -1,0 +1,10 @@
+# Workstation configuration-management manifest.
+# Application settings are added only after explicit review and approval.
+
+[system]
+hostname = "workstation"
+flake_output = "nixosConfigurations.workstation"
+
+[chezmoi]
+source_dir = "local-state/chezmoi"
+managed_files = []
