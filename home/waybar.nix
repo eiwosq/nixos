@@ -12,7 +12,7 @@ let
       wl-clipboard
     ];
     text = ''
-      exec python3 \${../scripts/waybar/panel.py} "$@"
+      exec python3 ${../scripts/waybar/panel.py} "$@"
     '';
   };
 
@@ -29,7 +29,7 @@ let
       yad
     ];
     text = ''
-      exec python3 \${../scripts/waybar/status.py} "$@"
+      exec python3 ${../scripts/waybar/status.py} "$@"
     '';
   };
 
@@ -43,7 +43,7 @@ let
       pavucontrol
     ];
     text = ''
-      exec python3 \${../scripts/waybar/audio.py} "$@"
+      exec python3 ${../scripts/waybar/audio.py} "$@"
     '';
   };
 
@@ -57,7 +57,7 @@ let
       libnotify
     ];
     text = ''
-      exec python3 \${../scripts/waybar/brightness.py} "$@"
+      exec python3 ${../scripts/waybar/brightness.py} "$@"
     '';
   };
 
@@ -65,7 +65,7 @@ let
     name = "workstation-recording-status";
     runtimeInputs = with pkgs; [ python3 systemd ];
     text = ''
-      exec python3 \${../scripts/wayland/recording_status.py}
+      exec python3 ${../scripts/wayland/recording_status.py}
     '';
   };
 
@@ -78,7 +78,7 @@ let
       systemd
     ];
     text = ''
-      exec python3 \${../scripts/waybar/runner.py}
+      exec python3 ${../scripts/waybar/runner.py}
     '';
   };
 
@@ -133,11 +133,11 @@ let
       pkgs.systemd
     ];
     text = ''
-      export PYTHONPATH="\${pkgs.nwg-panel}/\${pkgs.python3.sitePackages}''\${PYTHONPATH:+:$PYTHONPATH}"
-      export GI_TYPELIB_PATH="\${trayGiPath}''\${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
-      export LD_LIBRARY_PATH="\${trayLibraryPath}''\${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      export PYTHONPATH="${pkgs.nwg-panel}/${pkgs.python3.sitePackages}''\${PYTHONPATH:+:$PYTHONPATH}"
+      export GI_TYPELIB_PATH="${trayGiPath}''\${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
+      export LD_LIBRARY_PATH="${trayLibraryPath}''\${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
       export GDK_BACKEND=wayland
-      exec \${trayPython}/bin/python3 \${../scripts/waybar/tray_overflow.py}
+      exec ${trayPython}/bin/python3 ${../scripts/waybar/tray_overflow.py}
     '';
   };
 
@@ -191,29 +191,29 @@ let
     };
 
     "custom/timer" = {
-      exec = "\${panel}/bin/workstation-panel timer waybar";
+      exec = "${panel}/bin/workstation-panel timer waybar";
       "return-type" = "json";
       interval = 1;
       format = "{text}";
       tooltip = true;
-      "on-click" = "\${panel}/bin/workstation-panel timer toggle";
-      "on-click-right" = "\${panel}/bin/workstation-panel timer reset";
-      "on-click-middle" = "\${panel}/bin/workstation-panel timer set";
-      "on-scroll-up" = "\${panel}/bin/workstation-panel timer up";
-      "on-scroll-down" = "\${panel}/bin/workstation-panel timer down";
+      "on-click" = "${panel}/bin/workstation-panel timer toggle";
+      "on-click-right" = "${panel}/bin/workstation-panel timer reset";
+      "on-click-middle" = "${panel}/bin/workstation-panel timer set";
+      "on-scroll-up" = "${panel}/bin/workstation-panel timer up";
+      "on-scroll-down" = "${panel}/bin/workstation-panel timer down";
     };
 
     "custom/stopwatch" = {
-      exec = "\${panel}/bin/workstation-panel stopwatch waybar";
+      exec = "${panel}/bin/workstation-panel stopwatch waybar";
       "return-type" = "json";
       interval = 1;
       format = "{text}";
       tooltip = true;
-      "on-click" = "\${panel}/bin/workstation-panel stopwatch toggle";
-      "on-click-right" = "\${panel}/bin/workstation-panel stopwatch reset";
-      "on-click-middle" = "\${panel}/bin/workstation-panel stopwatch copy";
-      "on-scroll-up" = "\${panel}/bin/workstation-panel stopwatch up";
-      "on-scroll-down" = "\${panel}/bin/workstation-panel stopwatch down";
+      "on-click" = "${panel}/bin/workstation-panel stopwatch toggle";
+      "on-click-right" = "${panel}/bin/workstation-panel stopwatch reset";
+      "on-click-middle" = "${panel}/bin/workstation-panel stopwatch copy";
+      "on-scroll-up" = "${panel}/bin/workstation-panel stopwatch up";
+      "on-scroll-down" = "${panel}/bin/workstation-panel stopwatch down";
     };
 
     mpris = {
@@ -241,7 +241,7 @@ let
     };
 
     "custom/syncthing" = {
-      exec = "\${status}/bin/workstation-waybar-status syncthing";
+      exec = "${status}/bin/workstation-waybar-status syncthing";
       "return-type" = "json";
       interval = 10;
       format = "{text}";
@@ -250,7 +250,7 @@ let
     };
 
     "custom/phone" = {
-      exec = "\${status}/bin/workstation-waybar-status phone";
+      exec = "${status}/bin/workstation-waybar-status phone";
       "return-type" = "json";
       interval = 30;
       format = "{text}";
@@ -259,7 +259,7 @@ let
     };
 
     "custom/docker" = {
-      exec = "\${status}/bin/workstation-waybar-status docker";
+      exec = "${status}/bin/workstation-waybar-status docker";
       "return-type" = "json";
       interval = 5;
       format = "{text}";
@@ -269,7 +269,7 @@ let
     };
 
     "custom/gpu" = {
-      exec = "\${status}/bin/workstation-waybar-status gpu";
+      exec = "${status}/bin/workstation-waybar-status gpu";
       "return-type" = "json";
       interval = 3;
       format = "{text}";
@@ -278,17 +278,17 @@ let
     };
 
     "custom/camera" = {
-      exec = "\${status}/bin/workstation-waybar-status camera";
+      exec = "${status}/bin/workstation-waybar-status camera";
       "return-type" = "json";
       interval = 3;
       format = "{text}";
       tooltip = true;
-      "on-click-right" = "\${status}/bin/workstation-waybar-status camera details";
+      "on-click-right" = "${status}/bin/workstation-waybar-status camera details";
       "hide-empty-text" = true;
     };
 
     "custom/recording" = {
-      exec = "\${recordingStatus}/bin/workstation-recording-status";
+      exec = "${recordingStatus}/bin/workstation-recording-status";
       "return-type" = "json";
       interval = 1;
       format = "{text}";
@@ -298,12 +298,12 @@ let
     };
 
     "custom/microphone" = {
-      exec = "\${audio}/bin/workstation-audio mic status";
+      exec = "${audio}/bin/workstation-audio mic status";
       "return-type" = "json";
       interval = 2;
       format = "{text}";
       tooltip = true;
-      "on-click" = "\${audio}/bin/workstation-audio mic menu";
+      "on-click" = "${audio}/bin/workstation-audio mic menu";
       "on-click-right" = "pavucontrol --tab=4";
     };
 
@@ -317,7 +317,7 @@ let
         hdmi = "󰍹";
         "alsa_output.usb" = "󰕓";
       };
-      "on-click" = "\${audio}/bin/workstation-audio volume menu";
+      "on-click" = "${audio}/bin/workstation-audio volume menu";
       "on-click-right" = "pavucontrol --tab=3";
       "on-scroll-up" = "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+";
       "on-scroll-down" = "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-";
@@ -326,14 +326,14 @@ let
     };
 
     "custom/brightness" = {
-      exec = "\${brightness}/bin/workstation-brightness status";
+      exec = "${brightness}/bin/workstation-brightness status";
       "return-type" = "json";
       interval = 10;
       format = "{text}";
       tooltip = true;
-      "on-click" = "\${brightness}/bin/workstation-brightness menu";
-      "on-scroll-up" = "\${brightness}/bin/workstation-brightness up";
-      "on-scroll-down" = "\${brightness}/bin/workstation-brightness down";
+      "on-click" = "${brightness}/bin/workstation-brightness menu";
+      "on-scroll-up" = "${brightness}/bin/workstation-brightness up";
+      "on-scroll-down" = "${brightness}/bin/workstation-brightness down";
       "hide-empty-text" = true;
     };
 
@@ -374,12 +374,12 @@ let
     };
 
     "custom/power-profile" = {
-      exec = "\${status}/bin/workstation-waybar-status power-profile";
+      exec = "${status}/bin/workstation-waybar-status power-profile";
       "return-type" = "json";
       interval = 10;
       format = "{text}";
       tooltip = true;
-      "on-click" = "\${status}/bin/workstation-waybar-status power-profile menu";
+      "on-click" = "${status}/bin/workstation-waybar-status power-profile menu";
       "hide-empty-text" = true;
     };
 
@@ -392,7 +392,7 @@ let
     };
 
     "custom/tray-overflow" = {
-      exec = "\${status}/bin/workstation-waybar-status tray";
+      exec = "${status}/bin/workstation-waybar-status tray";
       "return-type" = "json";
       interval = 3;
       format = "{text}";
@@ -437,14 +437,14 @@ in
     }
 
     window#waybar {
-      background: \${theme.panel};
-      color: \${theme.foreground};
-      border-top: 1px solid \${theme.inactiveBorder};
+      background: ${theme.panel};
+      color: ${theme.foreground};
+      border-top: 1px solid ${theme.inactiveBorder};
     }
 
     #workspaces button {
       background: transparent;
-      color: \${theme.muted};
+      color: ${theme.muted};
       border: none;
       border-radius: 0;
       padding: 0 5px;
@@ -453,16 +453,16 @@ in
     }
 
     #workspaces button.focused {
-      background: \${theme.background};
-      color: \${theme.blue};
+      background: ${theme.background};
+      color: ${theme.blue};
     }
 
     #workspaces button.visible {
-      color: \${theme.foreground};
+      color: ${theme.foreground};
     }
 
     #workspaces button.urgent {
-      color: \${theme.red};
+      color: ${theme.red};
     }
 
     #custom-timer,
@@ -489,23 +489,23 @@ in
     }
 
     #custom-timer.running {
-      color: \${theme.yellow};
+      color: ${theme.yellow};
     }
 
     #custom-timer.paused {
-      color: \${theme.muted};
+      color: ${theme.muted};
     }
 
     #custom-stopwatch.running {
-      color: \${theme.blue};
+      color: ${theme.blue};
     }
 
     #custom-stopwatch.paused {
-      color: \${theme.muted};
+      color: ${theme.muted};
     }
 
     #custom-syncthing.syncing {
-      color: \${theme.blue};
+      color: ${theme.blue};
     }
 
     #custom-syncthing.pending,
@@ -513,21 +513,21 @@ in
     #custom-battery.warning,
     #custom-docker.active,
     #custom-power-profile.performance {
-      color: \${theme.yellow};
+      color: ${theme.yellow};
     }
 
     #custom-syncthing.error,
     #custom-battery.critical,
     #custom-recording.recording,
     #custom-camera.active {
-      color: \${theme.red};
+      color: ${theme.red};
     }
 
     #custom-syncthing.idle,
     #custom-battery.normal,
     #custom-microphone.muted,
     #pulseaudio.muted {
-      color: \${theme.muted};
+      color: ${theme.muted};
     }
 
     #custom-battery.charging,
@@ -535,40 +535,40 @@ in
     #custom-recording.starting,
     #custom-phone.charging,
     #custom-camera.busy {
-      color: \${theme.yellow};
+      color: ${theme.yellow};
     }
 
     #custom-recording.saving {
-      color: \${theme.cyan};
+      color: ${theme.cyan};
     }
 
     #custom-recording.idle,
     #custom-camera.normal,
     #custom-power-profile.balanced {
-      color: \${theme.muted};
+      color: ${theme.muted};
     }
 
     #custom-tray-overflow {
-      color: \${theme.blue};
+      color: ${theme.blue};
       padding-left: 7px;
       padding-right: 7px;
     }
 
     #custom-microphone.active {
-      color: \${theme.red};
+      color: ${theme.red};
     }
 
     #custom-power-profile.power-saver {
-      color: \${theme.green};
+      color: ${theme.green};
     }
 
     #custom-power-profile.performance {
-      color: \${theme.yellow};
+      color: ${theme.yellow};
     }
 
     #custom-phone.unknown,
     #custom-syncthing.unknown {
-      color: \${theme.muted};
+      color: ${theme.muted};
     }
 
     #tray {
@@ -584,7 +584,7 @@ in
         After = [ "sway-session.target" ];
       };
       Service = {
-        ExecStart = "\${runner}/bin/workstation-waybar";
+        ExecStart = "${runner}/bin/workstation-waybar";
         Restart = "on-failure";
         RestartSec = "2s";
       };
@@ -598,7 +598,7 @@ in
         After = [ "sway-session.target" "workstation-waybar.service" ];
       };
       Service = {
-        ExecStart = "\${trayHost}/bin/workstation-waybar-tray";
+        ExecStart = "${trayHost}/bin/workstation-waybar-tray";
         Restart = "on-failure";
         RestartSec = "2s";
       };
