@@ -2,12 +2,25 @@
 let
   theme = import ./theme.nix;
 
-  regionScreenshot = pkgs.writeShellApplication {
-    name = "workstation-screenshot-region";
-    runtimeInputs = with pkgs; [ grim slurp wl-clipboard ];
+  gtkPython = pkgs.python3.withPackages (pythonPackages: with pythonPackages; [
+    pygobject3
+    pycairo
+  ]);
+
+  selectionOverlay = pkgs.writeShellApplication {
+    name = "workstation-selection-overlay";
+    runtimeInputs = [
+      gtkPython
+      pkgs.gtk4
+      pkgs.gtk4-layer-shell
+      pkgs.sway
+    ];
     text = ''
-      geometry="$(slurp)" || exit 0
-      grim -g "$geometry" - | wl-copy --type image/png
+      export GDK_BACKEND=wayland
+      export GTK4_LAYER_SHELL_LIB="${pkgs.gtk4-layer-shell}/lib"
+      export GI_TYPELIB_PATH="${pkgs.gtk4}/lib/girepository-1.0:${pkgs.gtk4-layer-shell}/lib/girepository-1.0''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
+      export LD_LIBRARY_PATH="${pkgs.gtk4-layer-shell}/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      exec ${gtkPython}/bin/python3 ${../scripts/wayland/selection_overlay.py} "$@"
     '';
   };
 
@@ -81,15 +94,16 @@ let
 
   capture = pkgs.writeShellApplication {
     name = "workstation-capture";
-    runtimeInputs = [ pkgs.python3 pkgs.sway pkgs.grim pkgs.slurp pkgs.wl-clipboard pkgs.libnotify ];
+    runtimeInputs = [ pkgs.python3 pkgs.sway pkgs.grim pkgs.slurp pkgs.wl-clipboard pkgs.libnotify pkgs.satty ];
     text = "exec python3 ${../scripts/wayland/capture.py} \"$@\"";
   };
 
   recording = pkgs.writeShellApplication {
     name = "workstation-recording";
     runtimeInputs = [
-      pkgs.python3 pkgs.wf-recorder pkgs.sway pkgs.slurp
+      pkgs.python3 pkgs.wf-recorder pkgs.sway
       pkgs.systemd pkgs.ffmpeg pkgs.yad pkgs.libnotify
+      selectionOverlay
     ];
     text = "exec python3 ${../scripts/wayland/recording.py} \"$@\"";
   };
@@ -159,7 +173,6 @@ in
     yazi
     vicinae
     lxqt.lxqt-policykit
-    regionScreenshot
     microphoneToggle
     typeBacktick
     typeTilde
@@ -329,7 +342,7 @@ in
           "Mod4+space" = "exec vicinae toggle";
           "Mod4+v" = "exec vicinae deeplink vicinae://extensions/vicinae/clipboard/history";
           "Mod4+l" = "exec ${pkgs.systemd}/bin/systemctl --user start workstation-lock.service";
-          "Mod4+Shift+s" = "exec workstation-screenshot-region";
+          "Mod4+Shift+s" = "exec workstation-capture region";
           "Mod4+e" = "exec kitty -- yazi";
           # Application switching uses the focused window's output as the
           # available Sway-IPC scope; pointer-output scoping is not exposed by IPC.
@@ -338,7 +351,7 @@ in
           "Mod4+a" = "exec workstation-scroll start super-a";
           "Mod4+z" = "exec workstation-scroll start super-z";
           "Mod4+Mod1+a" = "exec workstation-scroll speed";
-          "Mod4+Shift+x" = "exec workstation-recording menu";
+          "Mod4+Shift+x" = "exec workstation-recording toggle";
           "Print" = "exec workstation-capture screen";
           "Mod1+Print" = "exec workstation-capture window";
 

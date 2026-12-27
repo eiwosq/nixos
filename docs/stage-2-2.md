@@ -30,10 +30,23 @@ Implemented declaratively in Home Manager:
 
 Runtime checks still required: Kitty graphics previews, Wayland clipboard, trash/restore, plugin actions, archive operations, two simultaneous Yazi instances sharing bookmarks, Kitty DnD in both directions with Wayland and XWayland applications, and all MIME associations. No physical or GUI testing is claimed.
 
+## 2.2.3 — Screenshots and screen recording
+
+Implemented declaratively for the Sway session:
+
+- Super+Shift+S opens a grim + slurp region screenshot in Satty for annotation. Enter copies the annotated result to the Wayland clipboard and saves a PNG under ~/Pictures/Screenshots; Escape cancels. Full-main-display screenshots use Print, and the focused-window screenshot uses Alt+Print.
+- The region recorder uses a dedicated GTK4 layer-shell selector spanning all active outputs rather than the legacy X11 slop flow. It dims the area outside the active selection. Drag a rectangle on either display and press Enter to confirm; Escape cancels. Enter without a rectangle selects the designated main output.
+- A recording region must be fully contained by exactly one active output. The selector and recorder re-check that invariant; a region spanning monitors or an output disconnected during selection is rejected.
+- While a region recording is active, a click-through dashed outline remains visible around the selected rectangle, with a label showing its width and height. Both the frame strokes and label are placed outside the capture bounds, so neither appears in the recorded video. Full-main-display recording has no edge outline.
+- Super+Shift+X starts a region recording; while a recording is active the same shortcut pauses or resumes it. Pauses close the current wf-recorder segment and resume with a new segment, so paused time contributes no frames or elapsed recording time. Segments are merged on stop; if merging fails, source segments are retained for recovery.
+- The recorder status command emits Waybar custom-module JSON with recording, paused, saving and idle states. The actual Waybar module/panel is still a separate pending integration item.
+
+The main output is selected by the configured make/model/serial tuple when available. Until the real monitor identity is recorded, the existing deterministic output-name fallback remains in effect.
+
 ## Still pending within the broader desktop migration
 
 - The pointer-local Alt+Tab scope; this needs a reliable pointer-position source beyond the currently available Sway IPC data.
-- Waybar modules, tray overflow and hotplug behavior; Wayland screenshot annotation and the remaining recording workflows.
+- Waybar modules and recording-status integration, tray overflow and hotplug behavior.
 - Simp1e One Dark cursor generation, final font package/size configuration, output identity and scale configuration, and physical monitor tests.
 - Complete Windhawk mod-by-mod migration audit and Waybar/desktop adaptations for reviewed useful behaviors. The saved backup identifies 16 mod records but does not encode whether each one was enabled at backup time.
 
@@ -45,4 +58,4 @@ The panel must not manage or duplicate Sway bindings. In particular, Super+grave
 
 ## Validation status
 
-The NixOS 26.11 Sway, Ly, swaylock, swayidle, Home Manager and Yazi interfaces were inspected against the locked sources. The Sway lock/display-power path and Yazi configuration are implemented declaratively, but neither has yet been evaluated or built. Manual/idle/logind/pre-suspend entry, wake-on-input while remaining locked, output hotplug during lock and resume from suspend still require runtime verification. Yazi plugin loading, MIME dispatch, clipboard, preview, archive and Kitty DnD behavior remain untested, as do other GUI, input, session and hardware behaviors. Repository-wide automated checks remain deferred until final integration. The audit Flake output is evaluation-only and must never be booted or activated.
+The NixOS 26.11 Sway, Ly, swaylock, swayidle, Home Manager, Yazi, GTK4 layer-shell, Satty, slurp and wf-recorder interfaces were inspected against the locked sources. The Sway lock/display-power path and Yazi configuration are implemented declaratively, but neither has yet been evaluated or built. Manual/idle/logind/pre-suspend entry, wake-on-input while remaining locked, output hotplug during lock and resume from suspend still require runtime verification. Yazi plugin loading, MIME dispatch, clipboard, preview, archive and Kitty DnD behavior remain untested, as do other GUI, input, session and hardware behaviors. Seven hardware-independent recording/selection geometry tests pass, and all changed Python scripts pass bytecode compilation. Repository-wide automated checks remain deferred until final integration. The audit Flake output is evaluation-only and must never be booted or activated.

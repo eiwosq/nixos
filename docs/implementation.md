@@ -1,3 +1,18 @@
+## Wayland screenshots and screen recording — implemented declaratively 2026-12-27
+
+- Replaced the Sway recording shortcut's menu launch with a toggle: it starts region selection when idle and pauses/resumes the active recording when already running.
+- Added a GTK4 layer-shell selector spanning all active outputs. It dims the area outside the current rectangle, accepts a drag on either monitor, confirms with Enter and cancels with Escape. Enter with no rectangle records the configured main output.
+- The selected rectangle is translated from GTK monitor-local coordinates to Sway layout coordinates, normalized to even dimensions and validated against exactly one active output. The worker repeats the output-containment check before recording.
+- A separate transparent, click-through layer-shell surface displays a persistent high-contrast dashed frame and a width × height label outside the recording bounds. Both remain outside the capture rectangle and are stopped with the recorder; full-display recordings do not draw a frame.
+- Recording uses wf-recorder segments. Pause closes the current segment, resume starts another, and the elapsed time excludes pauses. Stop merges the segments without re-encoding. A failed merge leaves the original segments in the hidden recovery directory rather than deleting them.
+- The recorder status command provides Waybar custom-module JSON and the requested compact time-before-icon display. The full Waybar configuration and module placement are not included in this slice.
+- Super+Shift+S captures a region with grim and opens it in Satty. Enter copies the annotated image through wl-copy and saves a PNG under ~/Pictures/Screenshots; Escape exits without saving. Print captures the main display, while Alt+Print captures the focused Sway window.
+
+Validation:
+- The selected Nixpkgs lock contains GTK4 Layer Shell 1.3.0, Satty 0.22.0, slurp 1.5.0 and wf-recorder 0.6.0; their package definitions and CLI interfaces were inspected.
+- Seven hardware-independent tests cover geometry normalization, single-output containment, the no-selection main-output fallback and compact duration formatting. All seven pass; the updated Python scripts compile.
+- Nix evaluation/build and live Sway/GTK/Wayland tests have not been run. Main/secondary monitor selection, fractional scaling, input pass-through, dashed-frame exclusion from recordings, annotation/clipboard behavior and recorder pause/resume still require GUI/runtime validation on the target machine.
+
 ## Yazi file manager — implemented declaratively 2026-12-27
 
 - Replaced the transitional `home/yazi.nix` with the approved Yazi-only configuration. Thunar, Xarchiver and the non-approved Ctrl-based file-operation mappings were removed from this module.

@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Wayland screen recorder with pause/resume segments and safe recovery."""
+"""Sway screen recorder with one-output selection, pause/resume and recovery."""
 
 from __future__ import annotations
 
 import argparse
 import datetime as dt
-import fcntl
 import json
 import os
 from pathlib import Path
@@ -18,8 +17,8 @@ import time
 from typing import Any
 
 UNIT = "workstation-screen-record"
-RUNTIME = Path(os.environ["XDG_RUNTIME_DIR"])
-STAMP = RUNTIME / (UNIT + ".json")
+RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+STAMP = RUNTIME / f"{UNIT}.json"
 STOP = False
 PAUSE_TOGGLE = False
 GEOMETRY = re.compile(r"^\s*(-?\d+),(-?\d+)\s+(\d+)x(\d+)\s*$")
@@ -40,7 +39,7 @@ def outputs() -> list[dict[str, Any]]:
 def choose_main_output(items: list[dict[str, Any]]) -> dict[str, Any]:
     identity_path = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "workstation/displays.json"
     try:
-        wanted = json.loads(identity_path.read_text()).get("main", {})
+        wanted = json.loads(identity_path.read_text(encoding="utf-8")).get("main", {})
     except (OSError, ValueError, TypeError):
         wanted = {}
     fields = ("make", "model", "serial")
@@ -51,13 +50,15 @@ def choose_main_output(items: list[dict[str, Any]]) -> dict[str, Any]:
         ]
         if len(matches) == 1:
             return matches[0]
+    if not items:
+        raise RuntimeError("Sway reports no active displays")
     return sorted(items, key=lambda item: str(item["name"]))[0]
 
 
-def parse_slurp(value: str) -> tuple[int, int, int, int]:
+def parse_geometry(value: str) -> tuple[int, int, int, int]:
     match = GEOMETRY.fullmatch(value)
     if not match:
-        raise ValueError("slurp returned an invalid rectangle")
+        raise ValueError("selection returned invalid geometry")
     x, y, width, height = map(int, match.groups())
     if width < 2 or height < 2:
         raise ValueError("selected rectangle is too small")
@@ -66,7 +67,9 @@ def parse_slurp(value: str) -> tuple[int, int, int, int]:
     return x, y, width, height
 
 
-def validate_single_output(rectangle: tuple[int, int, int, int], items: list[dict[str, Any]]) -> None:
+def validate_single_output(
+    rectangle: tuple[int, int, int, int], items: list[dict[str, Any]],
+) -> str:
     x, y, width, height = rectangle
     matches = []
     for item in items:
@@ -79,18 +82,27 @@ def validate_single_output(rectangle: tuple[int, int, int, int], items: list[dic
             matches.append(item)
     if len(matches) != 1:
         raise ValueError("selection must be fully contained by exactly one connected output")
+    return str(matches[0]["name"])
 
 
-def select_region() -> tuple[int, int, int, int]:
-    selected = run(
-        "slurp", "-c", "#61AFEF", "-w", "2", "-f", "%x,%y %wx%h",
-        check=False, timeout=3600,
-    )
+def select_region() -> tuple[tuple[int, int, int, int], str]:
+    selected = run("workstation-selection-overlay", "select", check=False, timeout=3600)
+    if selected.returncode == 2:
+        raise InterruptedError("recording selection cancelled")
     if selected.returncode:
-        raise InterruptedError("region selection cancelled")
-    rectangle = parse_slurp(selected.stdout.strip())
-    validate_single_output(rectangle, outputs())
-    return rectangle
+        raise RuntimeError(selected.stderr.strip() or "selection overlay failed")
+    try:
+        data = json.loads(selected.stdout)
+        rectangle = tuple(int(data[key]) for key in ("x", "y", "width", "height"))
+        output_name = str(data["output"])
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+        raise ValueError("selection overlay returned invalid data") from None
+    if len(rectangle) != 4:
+        raise ValueError("selection overlay returned invalid dimensions")
+    actual_output = validate_single_output(rectangle, outputs())
+    if actual_output != output_name:
+        raise ValueError("selected display changed during selection")
+    return rectangle, output_name
 
 
 def notify(message: str) -> None:
@@ -100,11 +112,16 @@ def notify(message: str) -> None:
     )
 
 
+def unit_state() -> str:
+    result = subprocess.run(
+        ["systemctl", "--user", "show", "--property=ActiveState", "--value", UNIT + ".service"],
+        capture_output=True, text=True, check=False, timeout=3,
+    )
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
 def is_active() -> bool:
-    return subprocess.run(
-        ["systemctl", "--user", "is-active", "--quiet", UNIT + ".service"],
-        check=False,
-    ).returncode == 0
+    return unit_state() in {"activating", "active", "deactivating"}
 
 
 def start(mode: str) -> None:
@@ -112,34 +129,59 @@ def start(mode: str) -> None:
         raise RuntimeError("A screen recording is already active")
     geometry = ""
     if mode == "region":
-        rectangle = select_region()
+        rectangle, output_name = select_region()
         x, y, width, height = rectangle
         geometry = f"{x},{y} {width}x{height}"
+    else:
+        output_name = str(choose_main_output(outputs())["name"])
+
     command = [
         "systemd-run", "--user", "--collect", "--unit=" + UNIT,
         "--property=KillSignal=SIGINT",
         "--property=KillMode=mixed",
-        "--property=TimeoutStopSec=120",
+        "--property=TimeoutStopSec=240",
         "--setenv=PATH=" + os.environ.get("PATH", ""),
         "--setenv=HOME=" + str(Path.home()),
         "--setenv=WAYLAND_DISPLAY=" + os.environ["WAYLAND_DISPLAY"],
         "--setenv=SWAYSOCK=" + os.environ["SWAYSOCK"],
         "--setenv=XDG_RUNTIME_DIR=" + os.environ["XDG_RUNTIME_DIR"],
-        sys.executable, str(Path(__file__).resolve()), "worker", mode, geometry,
+        "--setenv=GDK_BACKEND=wayland",
     ]
+    if os.environ.get("XDG_CONFIG_HOME"):
+        command.append("--setenv=XDG_CONFIG_HOME=" + os.environ["XDG_CONFIG_HOME"])
+    command.extend([
+        sys.executable, str(Path(__file__).resolve()),
+        "worker", mode, geometry, output_name,
+    ])
     run(*command, timeout=10)
 
 
-def toggle_pause() -> None:
+def set_pause(paused: bool) -> None:
     if not is_active():
-        menu()
         return
-    run("systemctl", "--user", "kill", "--kill-whom=main", "--signal=SIGUSR1", UNIT + ".service", check=False)
+    try:
+        data = json.loads(STAMP.read_text(encoding="utf-8"))
+        currently_paused = bool(data.get("paused"))
+    except (OSError, ValueError, TypeError):
+        currently_paused = False
+    if paused != currently_paused:
+        run(
+            "systemctl", "--user", "kill", "--kill-whom=main",
+            "--signal=SIGUSR1", UNIT + ".service", check=False,
+        )
+
+
+def toggle_pause() -> None:
+    if is_active():
+        run(
+            "systemctl", "--user", "kill", "--kill-whom=main",
+            "--signal=SIGUSR1", UNIT + ".service", check=False,
+        )
 
 
 def stop() -> None:
     if is_active():
-        run("systemctl", "--user", "stop", UNIT + ".service", check=False, timeout=130)
+        run("systemctl", "--user", "stop", UNIT + ".service", check=False, timeout=250)
 
 
 def publish(elapsed: float, started: float | None, paused: bool, saving: bool = False) -> None:
@@ -151,16 +193,58 @@ def publish(elapsed: float, started: float | None, paused: bool, saving: bool = 
         "updated": time.time(),
     }
     temporary = STAMP.with_suffix(".tmp")
-    temporary.write_text(json.dumps(data), encoding="utf-8")
+    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as stream:
+        json.dump(data, stream)
+        stream.write("\n")
+        stream.flush()
+        os.fsync(stream.fileno())
     os.replace(temporary, STAMP)
 
 
-def start_segment(mode: str, work: Path, index: int, geometry: str = "") -> subprocess.Popen:
+def start_outline(output_name: str, geometry: str, work: Path) -> subprocess.Popen | None:
+    if not geometry:
+        return None
+    ready = work / "outline.ready"
+    process = subprocess.Popen([
+        "workstation-selection-overlay", "outline",
+        "--output", output_name, "--geometry", geometry,
+        "--ready-file", str(ready),
+    ], stdin=subprocess.DEVNULL, close_fds=True)
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline:
+        if ready.is_file():
+            return process
+        if process.poll() is not None:
+            raise RuntimeError("recording outline could not be displayed")
+        time.sleep(0.05)
+    process.terminate()
+    try:
+        process.wait(timeout=2)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+    raise RuntimeError("timed out while displaying the recording outline")
+
+
+def stop_outline(process: subprocess.Popen | None) -> None:
+    if process is None or process.poll() is not None:
+        return
+    process.terminate()
+    try:
+        process.wait(timeout=3)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+
+
+def start_segment(
+    mode: str, work: Path, index: int, geometry: str, output_name: str,
+) -> subprocess.Popen:
     part = work / f"{index:06d}.mkv"
     command = ["wf-recorder", "-f", str(part)]
     if mode == "screen":
-        output = choose_main_output(outputs())
-        command.extend(["-o", str(output["name"])])
+        command.extend(["-o", output_name])
     elif mode == "region":
         if not geometry:
             raise ValueError("the original region geometry is missing")
@@ -170,13 +254,25 @@ def start_segment(mode: str, work: Path, index: int, geometry: str = "") -> subp
     return subprocess.Popen(command, stdin=subprocess.DEVNULL, close_fds=True)
 
 
-def record_worker(mode: str, geometry: str = "") -> int:
+def record_worker(mode: str, geometry: str = "", output_name: str = "") -> int:
     global STOP, PAUSE_TOGGLE
     STOP = False
     PAUSE_TOGGLE = False
     signal.signal(signal.SIGUSR1, lambda *_: toggle_signal())
     signal.signal(signal.SIGINT, lambda *_: stop_signal())
     signal.signal(signal.SIGTERM, lambda *_: stop_signal())
+
+    active = outputs()
+    if mode == "screen":
+        if output_name not in {str(item["name"]) for item in active}:
+            output_name = str(choose_main_output(active)["name"])
+    elif mode == "region":
+        rectangle = parse_geometry(geometry)
+        actual_output = validate_single_output(rectangle, active)
+        if output_name != actual_output:
+            raise ValueError("selected display is no longer connected or changed")
+    else:
+        raise ValueError("unknown recording mode")
 
     directory = Path.home() / "Videos" / "Recordings"
     directory.mkdir(parents=True, exist_ok=True)
@@ -186,6 +282,7 @@ def record_worker(mode: str, geometry: str = "") -> int:
     )
     segments: list[Path] = []
     process: subprocess.Popen | None = None
+    outline: subprocess.Popen | None = None
     desired = True
     started: float | None = None
     elapsed = 0.0
@@ -212,6 +309,7 @@ def record_worker(mode: str, geometry: str = "") -> int:
         process = None
 
     try:
+        outline = start_outline(output_name, geometry, work)
         while not STOP:
             if PAUSE_TOGGLE:
                 desired = not desired
@@ -224,8 +322,9 @@ def record_worker(mode: str, geometry: str = "") -> int:
 
             if desired and process is None:
                 try:
-                    process = start_segment(mode, work, len(segments), geometry)
-                    segments.append(work / f"{len(segments):06d}.mkv")
+                    index = len(segments)
+                    process = start_segment(mode, work, index, geometry, output_name)
+                    segments.append(work / f"{index:06d}.mkv")
                     started = time.monotonic()
                 except (OSError, RuntimeError, ValueError, InterruptedError) as failure:
                     error = str(failure)
@@ -241,10 +340,7 @@ def record_worker(mode: str, geometry: str = "") -> int:
         publish(elapsed, None, not desired, saving=True)
         valid = [part for part in segments if part.exists() and part.stat().st_size > 0]
         if not valid:
-            if error:
-                notify(error)
-            else:
-                notify("No frames were recorded")
+            notify(error or "No frames were recorded")
             return 1
 
         manifest = work / "segments.txt"
@@ -268,9 +364,11 @@ def record_worker(mode: str, geometry: str = "") -> int:
             notify(f"Saved: {output}")
             return 0
 
+        output.unlink(missing_ok=True)
         notify(f"Merge failed; source segments were retained in {work}")
         return 1
     finally:
+        stop_outline(outline)
         STAMP.unlink(missing_ok=True)
 
 
@@ -284,27 +382,35 @@ def stop_signal() -> None:
     STOP = True
 
 
+def format_duration(seconds: float) -> str:
+    value = max(0, int(seconds))
+    if value >= 360000:
+        return "100h+"
+    if value < 6000:
+        return f"{value // 60:02}:{value % 60:02}"
+    return f"{value // 3600:02}h{value // 60 % 60:02}"
+
+
 def status() -> None:
     try:
         if not is_active():
             raise ValueError
-        data = json.loads(STAMP.read_text())
+        data = json.loads(STAMP.read_text(encoding="utf-8"))
         elapsed = float(data.get("elapsed", 0))
         if data.get("started") is not None and not data.get("paused"):
             elapsed += max(0, time.monotonic() - float(data["started"]))
-        seconds = int(elapsed)
-        label = f"{seconds // 60:02}:{seconds % 60:02}" if seconds < 6000 else f"{seconds // 3600:02}h{seconds // 60 % 60:02}"
+        label = format_duration(elapsed)
         if data.get("saving"):
-            label = "Saving " + label
+            label = label + " 󰔟"
             cls = "saving"
         elif data.get("paused"):
-            label = "Ⅱ " + label
+            label = label + " Ⅱ"
             cls = "paused"
         else:
-            label = "REC " + label
+            label = label + " 󰑋"
             cls = "recording"
         print(json.dumps({"text": label, "tooltip": "Wayland screen recording", "class": cls}))
-    except (OSError, ValueError, TypeError):
+    except (OSError, ValueError, TypeError, KeyError):
         print(json.dumps({"text": "", "tooltip": "No active screen recording", "class": "idle"}))
 
 
@@ -315,7 +421,8 @@ def menu() -> None:
         actions = ["Record a region", "Record the main display"]
     selection = subprocess.run(
         ["yad", "--list", "--title=Screen recording", "--column=Action",
-         "--no-headers", "--separator=", *actions],
+         "--no-headers", "--separator="],
+        input="\n".join(actions) + "\n",
         capture_output=True, text=True, check=False,
     )
     choice = selection.stdout.strip()
@@ -333,18 +440,29 @@ def menu() -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["menu", "start", "pause", "resume", "stop", "status", "worker"])
-    parser.add_argument("mode", nargs="?", choices=["region", "screen"])\n    parser.add_argument("geometry", nargs="?")
+    parser.add_argument(
+        "action", choices=["menu", "toggle", "start", "pause", "resume", "stop", "status", "worker"]
+    )
+    parser.add_argument("mode", nargs="?", choices=["region", "screen"])
+    parser.add_argument("geometry", nargs="?")
+    parser.add_argument("output", nargs="?")
     args = parser.parse_args()
+
     if args.action == "menu":
         menu()
+    elif args.action == "toggle":
+        if is_active():
+            toggle_pause()
+        else:
+            start("region")
     elif args.action == "start":
         if not args.mode:
             parser.error("start requires region or screen")
         start(args.mode)
-    elif args.action in {"pause", "resume"}:
-        if is_active():
-            toggle_pause()
+    elif args.action == "pause":
+        set_pause(True)
+    elif args.action == "resume":
+        set_pause(False)
     elif args.action == "stop":
         stop()
     elif args.action == "status":
@@ -352,7 +470,7 @@ def main() -> int:
     else:
         if not args.mode:
             parser.error("worker requires region or screen")
-        return record_worker(args.mode, args.geometry or "")
+        return record_worker(args.mode, args.geometry or "", args.output or "")
     return 0
 
 

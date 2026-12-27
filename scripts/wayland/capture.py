@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sway/Wayland screenshots with one-output geometry validation."""
+"""Sway/Wayland screenshots with one-output region selection and Satty annotation."""
 
 from __future__ import annotations
 
@@ -15,8 +15,8 @@ from typing import Any
 GEOMETRY = re.compile(r"^\s*(-?\d+),(-?\d+)\s+(\d+)x(\d+)\s*$")
 
 
-def run(*args: str, check: bool = True) -> subprocess.CompletedProcess:
-    result = subprocess.run(args, capture_output=True, text=True, check=False, timeout=3600)
+def run(*args: str, check: bool = True, timeout: int = 3600) -> subprocess.CompletedProcess:
+    result = subprocess.run(args, capture_output=True, text=True, check=False, timeout=timeout)
     if check and result.returncode:
         raise RuntimeError(result.stderr.strip() or f"{args[0]} failed")
     return result
@@ -28,9 +28,11 @@ def outputs() -> list[dict[str, Any]]:
 
 
 def main_output(items: list[dict[str, Any]]) -> dict[str, Any]:
+    if not items:
+        raise RuntimeError("Sway reports no active displays")
     identity_path = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "workstation/displays.json"
     try:
-        wanted = json.loads(identity_path.read_text()).get("main", {})
+        wanted = json.loads(identity_path.read_text(encoding="utf-8")).get("main", {})
     except (OSError, ValueError, TypeError):
         wanted = {}
     keys = ("make", "model", "serial")
@@ -45,7 +47,10 @@ def main_output(items: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def region() -> tuple[str, tuple[int, int, int, int]]:
-    selected = run("slurp", "-c", "#61AFEF", "-w", "2", "-f", "%x,%y %wx%h", check=False)
+    selected = run(
+        "slurp", "-b", "#00000080", "-c", "#61AFEF", "-w", "2",
+        "-f", "%x,%y %wx%h", check=False,
+    )
     if selected.returncode:
         raise InterruptedError("selection cancelled")
     match = GEOMETRY.fullmatch(selected.stdout.strip())
@@ -54,9 +59,9 @@ def region() -> tuple[str, tuple[int, int, int, int]]:
     x, y, width, height = map(int, match.groups())
     if min(width, height) < 2:
         raise ValueError("selected area is too small")
-    outputs_now = outputs()
+    active = outputs()
     matches = []
-    for output in outputs_now:
+    for output in active:
         rect = output.get("rect") or {}
         left, top = int(rect.get("x", 0)), int(rect.get("y", 0))
         right = left + int(rect.get("width", 0))
@@ -81,13 +86,57 @@ def save_path() -> Path:
     return target
 
 
+def notify(title: str, message: str) -> None:
+    subprocess.run(
+        ["notify-send", title, message],
+        check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+
+
+def annotated_region(geometry: str) -> None:
+    target = save_path()
+    capture = subprocess.Popen(
+        ["grim", "-g", geometry, "-t", "ppm", "-"],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    )
+    if capture.stdout is None:
+        raise RuntimeError("grim did not provide screenshot data")
+    try:
+        annotation = subprocess.run(
+            [
+                "satty", "--filename", "-", "--fullscreen",
+                "--output-filename", str(target), "--copy-command", "wl-copy",
+                "--save-after-copy", "--actions-on-enter", "save-to-clipboard",
+                "--actions-on-escape", "exit", "--early-exit", "all",
+                "--disable-notifications",
+            ],
+            stdin=capture.stdout, capture_output=True, text=True,
+            check=False, timeout=3600,
+        )
+    finally:
+        capture.stdout.close()
+    capture_error = capture.stderr.read().decode(errors="replace") if capture.stderr else ""
+    capture_return = capture.wait(timeout=30)
+    if capture_return:
+        target.unlink(missing_ok=True)
+        raise RuntimeError(capture_error.strip() or "grim failed to capture the selected region")
+    if annotation.returncode:
+        target.unlink(missing_ok=True)
+        raise RuntimeError(annotation.stderr.strip() or "satty annotation failed")
+    if target.is_file() and target.stat().st_size > 0:
+        notify("Screenshot saved", str(target))
+
+
 def screenshot(mode: str) -> None:
-    if mode == "region":
+    if mode in {"region", "clipboard"}:
         geometry, _ = region()
-        result = run("grim", "-g", geometry, str(save_path()))
-    elif mode == "screen":
+        annotated_region(geometry)
+        return
+
+    target = save_path()
+    if mode == "screen":
         output = main_output(outputs())
-        result = run("grim", "-o", str(output["name"]), str(save_path()))
+        result = run("grim", "-o", str(output["name"]), str(target))
     elif mode == "window":
         tree = json.loads(run("swaymsg", "-t", "get_tree", "-r").stdout)
         focused = next((node for node in walk(tree) if node.get("focused")), None)
@@ -95,31 +144,12 @@ def screenshot(mode: str) -> None:
             raise RuntimeError("no focused window rectangle")
         rect = focused["rect"]
         geometry = f"{rect['x']},{rect['y']} {rect['width']}x{rect['height']}"
-        result = run("grim", "-g", geometry, str(save_path()))
-    elif mode == "clipboard":
-        geometry, _ = region()
-        result = subprocess.run(
-            ["grim", "-g", geometry, "-"],
-            capture_output=True, check=False, timeout=30,
-        )
-        if result.returncode:
-            raise RuntimeError(result.stderr.decode(errors="replace").strip() or "grim failed")
-        copy = subprocess.run(
-            ["wl-copy", "--type", "image/png"], input=result.stdout,
-            check=False, timeout=10,
-        )
-        if copy.returncode:
-            raise RuntimeError("wl-copy failed")
-        return
+        result = run("grim", "-g", geometry, str(target))
     else:
         raise ValueError("unknown screenshot mode")
     if result.returncode:
         raise RuntimeError(result.stderr.strip() or "grim failed")
-    saved = Path(result.args[-1])
-    subprocess.run(
-        ["notify-send", "Screenshot saved", str(saved)],
-        check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
+    notify("Screenshot saved", str(target))
 
 
 def walk(node: dict[str, Any]):
@@ -138,6 +168,8 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except (OSError, RuntimeError, ValueError, InterruptedError, subprocess.TimeoutExpired) as error:
+    except InterruptedError:
+        raise SystemExit(0)
+    except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as error:
         print(f"workstation-capture: {error}", file=sys.stderr)
         raise SystemExit(1)
