@@ -18,7 +18,7 @@ Approved target: NixOS 26.11 stable, x86-64, Wayland/Sway, Waybar, Kitty, Yazi a
 - [Remaining application migration plan](docs/application-migration-plan.md)
 - [Documents and storage setup](docs/storage.md)
 - [Technical audit](docs/audit.md)
-- [Deferred configuration-management plan](docs/deferred-configuration-management.md) — saved for later; not part of the active migration
+- [Workstation configuration-management plan](docs/deferred-configuration-management.md) — Phase 1 audit complete; implementation is active
 
 ## Current project state
 
