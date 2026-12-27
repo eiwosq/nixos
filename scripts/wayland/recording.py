@@ -39,20 +39,48 @@ def outputs() -> list[dict[str, Any]]:
 def choose_main_output(items: list[dict[str, Any]]) -> dict[str, Any]:
     identity_path = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "workstation/displays.json"
     try:
-        wanted = json.loads(identity_path.read_text(encoding="utf-8")).get("main", {})
-    except (OSError, ValueError, TypeError):
-        wanted = {}
-    fields = ("make", "model", "serial")
-    if all(str(wanted.get(key, "")).strip() for key in fields):
+        settings = json.loads(identity_path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        settings = {}
+    except (OSError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"Cannot read main-display settings from {identity_path}: {error}") from error
+
+    main = settings.get("main") if isinstance(settings, dict) else None
+    if not isinstance(main, dict):
+        raise RuntimeError(
+            "The main display is not configured. Run workstation-display list --modes, "
+            "then workstation-display select-main <OUTPUT>."
+        )
+
+    kind = main.get("kind")
+    if kind == "edid":
+        identity = main.get("identity")
+        fields = ("make", "model", "serial")
+        if not isinstance(identity, dict) or any(not str(identity.get(key, "")).strip() for key in fields):
+            raise RuntimeError("The configured main-display EDID identity is incomplete.")
         matches = [
             item for item in items
-            if all(str(item.get(key, "")).strip() == str(wanted[key]).strip() for key in fields)
+            if all(str(item.get(key, "")).strip() == str(identity[key]).strip() for key in fields)
         ]
-        if len(matches) == 1:
-            return matches[0]
-    if not items:
-        raise RuntimeError("Sway reports no active displays")
-    return sorted(items, key=lambda item: str(item["name"]))[0]
+        selector = "EDID " + " / ".join(str(identity[key]) for key in fields)
+    elif kind == "connector":
+        connector = str(main.get("connector", "")).strip()
+        if not connector:
+            raise RuntimeError("The configured main-display connector is empty.")
+        matches = [item for item in items if str(item.get("name", "")) == connector]
+        selector = f"connector {connector}"
+    else:
+        raise RuntimeError(
+            "The main-display setting has an unsupported identity. "
+            "Select the main display again with workstation-display select-main <OUTPUT>."
+        )
+
+    if len(matches) != 1:
+        raise RuntimeError(
+            f"Configured main display ({selector}) is not connected or is ambiguous. "
+            "Reconnect it or select the main display again with workstation-display select-main <OUTPUT>."
+        )
+    return matches[0]
 
 
 def parse_geometry(value: str) -> tuple[int, int, int, int]:
@@ -85,6 +113,18 @@ def validate_single_output(
     return str(matches[0]["name"])
 
 
+def validate_main_output(
+    rectangle: tuple[int, int, int, int], items: list[dict[str, Any]],
+) -> str:
+    main = choose_main_output(items)
+    selected = validate_single_output(rectangle, items)
+    if selected != str(main["name"]):
+        raise ValueError(
+            f"region recording is restricted to the configured main display ({main['name']})"
+        )
+    return selected
+
+
 def select_region() -> tuple[tuple[int, int, int, int], str]:
     selected = run("workstation-selection-overlay", "select", check=False, timeout=3600)
     if selected.returncode == 2:
@@ -99,7 +139,7 @@ def select_region() -> tuple[tuple[int, int, int, int], str]:
         raise ValueError("selection overlay returned invalid data") from None
     if len(rectangle) != 4:
         raise ValueError("selection overlay returned invalid dimensions")
-    actual_output = validate_single_output(rectangle, outputs())
+    actual_output = validate_main_output(rectangle, outputs())
     if actual_output != output_name:
         raise ValueError("selected display changed during selection")
     return rectangle, output_name
@@ -264,13 +304,14 @@ def record_worker(mode: str, geometry: str = "", output_name: str = "") -> int:
 
     active = outputs()
     if mode == "screen":
-        if output_name not in {str(item["name"]) for item in active}:
-            output_name = str(choose_main_output(active)["name"])
+        main = choose_main_output(active)
+        if output_name != str(main["name"]):
+            raise ValueError("configured main display changed before recording started")
     elif mode == "region":
         rectangle = parse_geometry(geometry)
-        actual_output = validate_single_output(rectangle, active)
+        actual_output = validate_main_output(rectangle, active)
         if output_name != actual_output:
-            raise ValueError("selected display is no longer connected or changed")
+            raise ValueError("selected main display is no longer connected or changed")
     else:
         raise ValueError("unknown recording mode")
 
