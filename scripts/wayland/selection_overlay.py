@@ -37,18 +37,48 @@ def active_outputs() -> list[dict[str, Any]]:
 def choose_main_output(outputs: list[dict[str, Any]]) -> dict[str, Any]:
     identity_path = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "workstation/displays.json"
     try:
-        wanted = json.loads(identity_path.read_text(encoding="utf-8")).get("main", {})
-    except (OSError, ValueError, TypeError):
-        wanted = {}
-    keys = ("make", "model", "serial")
-    if all(str(wanted.get(key, "")).strip() for key in keys):
+        settings = json.loads(identity_path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        settings = {}
+    except (OSError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"Cannot read main-display settings from {identity_path}: {error}") from error
+
+    main = settings.get("main") if isinstance(settings, dict) else None
+    if not isinstance(main, dict):
+        raise RuntimeError(
+            "The main display is not configured. Run workstation-display list --modes, "
+            "then workstation-display select-main <OUTPUT>."
+        )
+
+    kind = main.get("kind")
+    if kind == "edid":
+        identity = main.get("identity")
+        fields = ("make", "model", "serial")
+        if not isinstance(identity, dict) or any(not str(identity.get(key, "")).strip() for key in fields):
+            raise RuntimeError("The configured main-display EDID identity is incomplete.")
         matches = [
             item for item in outputs
-            if all(str(item.get(key, "")).strip() == str(wanted[key]).strip() for key in keys)
+            if all(str(item.get(key, "")).strip() == str(identity[key]).strip() for key in fields)
         ]
-        if len(matches) == 1:
-            return matches[0]
-    return sorted(outputs, key=lambda item: str(item["name"]))[0]
+        selector = "EDID " + " / ".join(str(identity[key]) for key in fields)
+    elif kind == "connector":
+        connector = str(main.get("connector", "")).strip()
+        if not connector:
+            raise RuntimeError("The configured main-display connector is empty.")
+        matches = [item for item in outputs if str(item.get("name", "")) == connector]
+        selector = f"connector {connector}"
+    else:
+        raise RuntimeError(
+            "The main-display setting has an unsupported identity. "
+            "Select the main display again with workstation-display select-main <OUTPUT>."
+        )
+
+    if len(matches) != 1:
+        raise RuntimeError(
+            f"Configured main display ({selector}) is not connected or is ambiguous. "
+            "Reconnect it or select the main display again with workstation-display select-main <OUTPUT>."
+        )
+    return matches[0]
 
 
 def even(value: int) -> int:
@@ -177,26 +207,34 @@ class Selector:
             area.set_draw_func(lambda widget, context, width, height, key=name: self.draw(
                 key, context, width, height
             ))
-            drag = self.Gtk.GestureDrag.new()
-            drag.set_button(1)
-            drag.connect("drag-begin", self.drag_begin, name)
-            drag.connect("drag-update", self.drag_update, name)
-            drag.connect("drag-end", self.drag_end, name)
-            area.add_controller(drag)
-            motion = self.Gtk.EventControllerMotion.new()
-            motion.connect("enter", lambda controller, x, y, key=name: self.focus(key))
-            area.add_controller(motion)
-            keys = self.Gtk.EventControllerKey.new()
-            keys.connect("key-pressed", self.key_pressed, name)
-            window.add_controller(keys)
+            if name == str(self.main["name"]):
+                drag = self.Gtk.GestureDrag.new()
+                drag.set_button(1)
+                drag.connect("drag-begin", self.drag_begin, name)
+                drag.connect("drag-update", self.drag_update, name)
+                drag.connect("drag-end", self.drag_end, name)
+                area.add_controller(drag)
+                motion = self.Gtk.EventControllerMotion.new()
+                motion.connect("enter", lambda controller, x, y, key=name: self.focus(key))
+                area.add_controller(motion)
+                keys = self.Gtk.EventControllerKey.new()
+                keys.connect("key-pressed", self.key_pressed, name)
+                window.add_controller(keys)
             window.set_child(area)
             self.windows[name] = window
             self.areas[name] = area
 
-        for window in self.windows.values():
+        for name, window in self.windows.items():
             window.present()
+            if name != str(self.main["name"]):
+                # Keep secondary displays dimmed, but let pointer input pass through.
+                surface = window.get_surface()
+                if surface is not None:
+                    surface.set_input_region(self.cairo.Region())
 
     def focus(self, output_name: str) -> None:
+        if output_name != str(self.main["name"]):
+            return
         self.focus_output = output_name
         for name, window in self.windows.items():
             self.LayerShell.set_keyboard_mode(
@@ -206,6 +244,8 @@ class Selector:
             )
 
     def drag_begin(self, gesture: Any, x: float, y: float, output_name: str) -> None:
+        if output_name != str(self.main["name"]):
+            return
         self.focus(output_name)
         self.dragging = {"output": output_name, "start": (x, y), "end": (x, y)}
         self.selected = None
@@ -451,7 +491,8 @@ def main() -> int:
 
     outputs = active_outputs()
     if args.command == "select":
-        selection = Selector(outputs, choose_main_output(outputs)).run()
+        main = choose_main_output(outputs)
+        selection = Selector(outputs, main).run()
         if selection is None:
             return 2
         print(json.dumps(selection, separators=(",", ":")))
@@ -460,6 +501,9 @@ def main() -> int:
     target = next((item for item in outputs if item["name"] == args.output), None)
     if target is None:
         raise RuntimeError(f"selected output {args.output} is no longer connected")
+    main = choose_main_output(outputs)
+    if str(target["name"]) != str(main["name"]):
+        raise RuntimeError("recording outlines are restricted to the configured main display")
     try:
         point, dimensions = args.geometry.split(maxsplit=1)
         x_text, y_text = point.split(",", maxsplit=1)
