@@ -4,7 +4,7 @@
 >
 > Last source review: **2026-12-27**  
 > Branch reviewed: **main**  
-> Verified code revision: **c4d33140f60b725ddb48df4e50488e414e35e0ea**  
+> verified_code_revision: **b0b87e762d613d17dc6bffcc7c486c92343f4fde**  
 > Repository: **eiwosq/nixos**
 
 ## 1. How to trust this status
@@ -63,7 +63,7 @@ Only nixosConfigurations.audit exists. It is a deliberately non-deployable, eval
 |---|---|---|
 | NixOS host / Flake | audit output exists and imports the target profile | No physical workstation output; Nix evaluation and full build are not yet verified |
 | Sway | Declared in active desktop module; window rules, workspaces, input helpers, lock/idle, display and wallpaper helpers are represented | GUI behavior, lock/suspend/resume, hotplug, keyboard layouts and physical display identity require runtime checks |
-| Waybar | Active module with single-output runner, modules, audio/brightness controls, movable SNI overflow, timer, stopwatch and screen-recording indicator | CPU/RAM thresholds, compact Docker icon/status and custom network-rate formatting are not implemented; panel fit, popup positions and device-specific behavior need runtime checks |
+| Waybar | Active module with single-output runner, MPRIS, tray overflow, timer/stopwatch, recording, audio/brightness and device status; CPU/RAM/GPU now use threshold-aware custom indicators, Docker is icon-only with three semantic states, and network rates use a custom decimal MB/s formatter | Unit tests added but not yet executed; panel fit, popup positions and device-specific behavior need runtime checks |
 | Screen capture / recording | Wayland capture and recorder are declared; region selection is limited to the configured main output; secondary overlays are click-through; recording uses wf-recorder/FFmpeg | Main display EDID must be set on target; actual GTK/Wayland capture, fractional scaling, outline exclusion and pause/resume still require runtime acceptance |
 | Kitty | Active Home Manager module; One Dark, shell integration, tabs/panes and Yazi key handoff are configured | Nix build and actual terminal behavior / DnD are unverified |
 | Yazi | Active as the only file manager; plugins, previewers, archive support, MIME openers and shared bookmarks are declared | Preview, archive operations, trash, dual-instance bookmarks, clipboard and bidirectional Kitty DnD need runtime checks |
@@ -103,10 +103,7 @@ Current active/runtime ownership:
 
 ## 6. Immediate known gaps
 
-- Waybar CPU and memory still use stock Waybar modules without custom threshold/color behavior.
-- Docker widget still shows the number of running containers; the compact count-free icon behavior has not been implemented.
-- Network module still uses stock compact byte-rate placeholders; no project-specific rate formatter exists.
-- The Waybar resource refinements mentioned in the previous chat have not been implemented.
+- Waybar resource thresholds, icon-only Docker states and custom network-rate formatting are now implemented in the active source. Regression tests were added, but have not yet been executed.
 - Nix parsing/evaluation and full audit build have not been proven on the current source snapshot.
 - Expanded Python tests have not been proven on the current source snapshot.
 - Kitty/Yazi DnD, clipboard, trash, preview/archive plugins, and several Sway/Waybar GUI workflows need runtime testing.

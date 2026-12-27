@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import time
 import urllib.parse
 import urllib.error
 import urllib.request
@@ -30,13 +31,107 @@ def emit(text: str, tooltip: str, css_class: str = "") -> None:
     print(json.dumps(result, ensure_ascii=False))
 
 
+
+def resource_payload(
+    icon: str, percent: float | int | None, warning_at: int, label: str,
+    detail: str | None = None,
+) -> dict[str, str]:
+    if percent is None:
+        return {
+            "text": f"{icon} {'--':>3}%",
+            "tooltip": f"{label} utilization is unavailable",
+            "class": "unavailable",
+        }
+
+    value = max(0, min(100, round(float(percent))))
+    css_class = "critical" if value >= 90 else (
+        "warning" if value >= warning_at else "normal"
+    )
+    return {
+        "text": f"{icon} {value:3d}%",
+        "tooltip": detail or f"{label} utilization: {value}%",
+        "class": css_class,
+    }
+
+
+def emit_payload(payload: dict[str, str]) -> None:
+    emit(payload["text"], payload["tooltip"], payload["class"])
+
+
+def read_cpu_counters(path: Path = Path("/proc/stat")) -> tuple[int, int]:
+    line = next(
+        (item for item in path.read_text(encoding="ascii").splitlines()
+         if item.startswith("cpu ")),
+        "",
+    )
+    fields = line.split()[1:]
+    if len(fields) < 4:
+        raise ValueError("aggregate CPU counters are unavailable")
+    values = [int(value) for value in fields[:8]]
+    total = sum(values)
+    idle = values[3] + (values[4] if len(values) > 4 else 0)
+    return total, idle
+
+
+def cpu_percentage(interval: float = 0.15) -> float | None:
+    first_total, first_idle = read_cpu_counters()
+    time.sleep(interval)
+    second_total, second_idle = read_cpu_counters()
+    total_delta = second_total - first_total
+    idle_delta = second_idle - first_idle
+    if total_delta <= 0 or idle_delta < 0 or idle_delta > total_delta:
+        return None
+    return 100.0 * (total_delta - idle_delta) / total_delta
+
+
+def cpu() -> None:
+    try:
+        percent = cpu_percentage()
+    except (OSError, ValueError, StopIteration):
+        percent = None
+    emit_payload(resource_payload("󰻠", percent, 70, "CPU"))
+
+
+def parse_memory_stats(content: str) -> tuple[int, int]:
+    values: dict[str, int] = {}
+    for line in content.splitlines():
+        key, separator, remainder = line.partition(":")
+        if separator and key in {"MemTotal", "MemAvailable"}:
+            first = remainder.split()
+            if first:
+                values[key] = int(first[0])
+    total = values.get("MemTotal", 0)
+    available = values.get("MemAvailable", -1)
+    if total <= 0 or available < 0:
+        raise ValueError("memory totals are unavailable")
+    return total, min(total, available)
+
+
+def memory() -> None:
+    try:
+        total_kib, available_kib = parse_memory_stats(
+            Path("/proc/meminfo").read_text(encoding="ascii")
+        )
+        used_kib = total_kib - available_kib
+        percent = 100.0 * used_kib / total_kib
+        gib = 1024 * 1024
+        detail = (
+            f"RAM: {used_kib / gib:.1f} / {total_kib / gib:.1f} GiB used "
+            f"({round(percent)}%); {available_kib / gib:.1f} GiB available"
+        )
+    except (OSError, ValueError):
+        percent = None
+        detail = None
+    emit_payload(resource_payload("󰍛", percent, 75, "RAM", detail))
+
+
 def gpu() -> None:
     for path in sorted(Path("/sys/class/drm").glob("card*/device/gpu_busy_percent")):
         try:
             value = path.read_text(encoding="ascii").strip()
             if value.isdigit():
                 percent = max(0, min(100, int(value)))
-                emit(f"󰢮 {percent}%", "GPU utilization", "normal")
+                emit_payload(resource_payload("󰢮", percent, 70, "GPU"))
                 return
         except OSError:
             continue
@@ -48,12 +143,34 @@ def gpu() -> None:
         values = [line.strip() for line in result.stdout.splitlines()]
         valid = [int(value) for value in values if value.isdigit()]
         if result.returncode == 0 and valid:
-            percent = round(sum(valid) / len(valid))
-            emit(f"󰢮 {percent}%", "Average NVIDIA GPU utilization", "normal")
+            percent = sum(valid) / len(valid)
+            emit_payload(resource_payload("󰢮", percent, 70, "GPU"))
             return
     except (OSError, subprocess.TimeoutExpired):
         pass
     emit("", "GPU utilization is unavailable")
+
+
+def docker_payload(returncode: int, output: str) -> dict[str, str]:
+    icon = "󰡨"
+    if returncode != 0:
+        return {
+            "text": icon,
+            "tooltip": "Docker daemon is unavailable",
+            "class": "unavailable",
+        }
+    count = sum(bool(line.strip()) for line in output.splitlines())
+    if count:
+        return {
+            "text": icon,
+            "tooltip": f"{count} running Docker container(s)",
+            "class": "active",
+        }
+    return {
+        "text": icon,
+        "tooltip": "Docker daemon is running; no running containers",
+        "class": "normal",
+    }
 
 
 def docker() -> None:
@@ -62,17 +179,109 @@ def docker() -> None:
             "docker", "ps", "--filter", "status=running", "--format", "{{.ID}}",
             timeout=2.5,
         )
+        emit_payload(docker_payload(result.returncode, result.stdout))
     except (OSError, subprocess.TimeoutExpired):
-        emit("", "Docker is unavailable")
+        emit_payload(docker_payload(1, ""))
+
+
+def parse_default_route(content: str) -> str | None:
+    candidates: list[tuple[int, str]] = []
+    for line in content.splitlines()[1:]:
+        fields = line.split()
+        if len(fields) < 8 or fields[1] != "00000000":
+            continue
+        try:
+            flags = int(fields[3], 16)
+            metric = int(fields[6], 10)
+        except ValueError:
+            continue
+        if flags & 0x1 and re.fullmatch(r"[A-Za-z0-9_.:@-]+", fields[0]):
+            candidates.append((metric, fields[0]))
+    return min(candidates)[1] if candidates else None
+
+
+def parse_ipv6_default_route(content: str) -> str | None:
+    candidates: list[tuple[int, str]] = []
+    for line in content.splitlines():
+        fields = line.split()
+        if len(fields) < 10 or fields[0] != "0" * 32 or fields[1] != "00":
+            continue
+        try:
+            metric = int(fields[5], 16)
+        except ValueError:
+            continue
+        interface = fields[9]
+        if re.fullmatch(r"[A-Za-z0-9_.:@-]+", interface):
+            candidates.append((metric, interface))
+    return min(candidates)[1] if candidates else None
+
+
+def default_route_interface() -> str | None:
+    try:
+        interface = parse_default_route(
+            Path("/proc/net/route").read_text(encoding="ascii")
+        )
+        if interface:
+            return interface
+    except OSError:
+        pass
+    try:
+        return parse_ipv6_default_route(
+            Path("/proc/net/ipv6_route").read_text(encoding="ascii")
+        )
+    except OSError:
+        return None
+
+
+def read_network_counters(interface: str) -> tuple[int, int]:
+    if not re.fullmatch(r"[A-Za-z0-9_.:@-]+", interface):
+        raise ValueError("invalid network interface name")
+    stats = Path("/sys/class/net") / interface / "statistics"
+    received = int((stats / "rx_bytes").read_text(encoding="ascii").strip())
+    transmitted = int((stats / "tx_bytes").read_text(encoding="ascii").strip())
+    return received, transmitted
+
+
+def network_rate_sample(interval: float = 0.2) -> tuple[str, float, float] | None:
+    if interval <= 0:
+        raise ValueError("sampling interval must be positive")
+    interface = default_route_interface()
+    if not interface:
+        return None
+    started = time.monotonic()
+    first_rx, first_tx = read_network_counters(interface)
+    time.sleep(interval)
+    second_rx, second_tx = read_network_counters(interface)
+    elapsed = time.monotonic() - started
+    if elapsed <= 0 or second_rx < first_rx or second_tx < first_tx:
+        return None
+    return interface, (second_rx - first_rx) / elapsed, (second_tx - first_tx) / elapsed
+
+
+def network_rate_payload(
+    interface: str, received_per_second: float, transmitted_per_second: float,
+) -> dict[str, str]:
+    received = max(0.0, received_per_second) / 1_000_000
+    transmitted = max(0.0, transmitted_per_second) / 1_000_000
+    return {
+        "text": f"↓{received:5.2f} ↑{transmitted:5.2f}",
+        "tooltip": (
+            f"{interface}\nDownload: {received:.2f} MB/s"
+            f"\nUpload: {transmitted:.2f} MB/s"
+        ),
+        "class": "normal",
+    }
+
+
+def network_rate() -> None:
+    try:
+        sample = network_rate_sample()
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        sample = None
+    if sample is None:
+        emit("", "Network speed is unavailable")
         return
-    if result.returncode != 0:
-        emit("", "Docker daemon is unavailable")
-        return
-    count = sum(bool(line.strip()) for line in result.stdout.splitlines())
-    if count == 0:
-        emit("", "No running Docker containers")
-    else:
-        emit(f"󰡨 {count}", f"{count} running Docker container(s)", "active")
+    emit_payload(network_rate_payload(*sample))
 
 
 def _syncthing_config() -> tuple[str, str] | None:
@@ -340,7 +549,7 @@ def main() -> int:
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="module", required=True)
-    for name in ("gpu", "docker", "syncthing", "phone", "camera", "power-profile", "tray", "battery"):
+    for name in ("cpu", "memory", "gpu", "docker", "network-rate", "syncthing", "phone", "camera", "power-profile", "tray", "battery"):
         command = sub.add_parser(name)
         if name == "camera":
             command.add_argument("action", nargs="?", choices=["show", "details"], default="show")
@@ -349,6 +558,12 @@ def main() -> int:
     args = parser.parse_args()
     if args.module == "battery":
         battery()
+    elif args.module == "cpu":
+        cpu()
+    elif args.module == "memory":
+        memory()
+    elif args.module == "network-rate":
+        network_rate()
     elif args.module == "tray":
         tray()
     elif args.module == "gpu":

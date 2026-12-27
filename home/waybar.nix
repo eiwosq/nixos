@@ -161,8 +161,8 @@ let
       "sway/workspaces"
       "custom/syncthing"
       "custom/phone"
-      "cpu"
-      "memory"
+      "custom/cpu"
+      "custom/memory"
       "custom/gpu"
       "custom/docker"
       "custom/timer"
@@ -179,6 +179,7 @@ let
       "custom/microphone"
       "custom/camera"
       "network"
+      "custom/network-rate"
       "pulseaudio"
       "custom/brightness"
       "sway/language"
@@ -265,7 +266,6 @@ let
       format = "{text}";
       tooltip = true;
       "on-click" = "kitty --title Docker -- lazydocker";
-      "hide-empty-text" = true;
     };
 
     "custom/gpu" = {
@@ -340,8 +340,8 @@ let
 
     network = {
       interval = 3;
-      "format-wifi" = "󰖩 {essid:5} {signalStrength}% ↓{bandwidthDownBytesCompact} ↑{bandwidthUpBytesCompact}";
-      "format-ethernet" = "󰈀 {ifname} ↓{bandwidthDownBytesCompact} ↑{bandwidthUpBytesCompact}";
+      "format-wifi" = "󰖩 {essid:5} {signalStrength}%";
+      "format-ethernet" = "󰈀 {ifname}";
       "format-linked" = "󰈀 {ifname}";
       "format-disconnected" = "󰖪";
       "format-disabled" = "󰖪";
@@ -353,16 +353,29 @@ let
       "max-length" = 38;
     };
 
-    cpu = {
+    "custom/cpu" = {
+      exec = "${status}/bin/workstation-waybar-status cpu";
+      "return-type" = "json";
       interval = 2;
-      format = "󰻠 {usage}%";
+      format = "{text}";
       tooltip = true;
     };
 
-    memory = {
+    "custom/memory" = {
+      exec = "${status}/bin/workstation-waybar-status memory";
+      "return-type" = "json";
       interval = 3;
-      format = "󰍛 {percentage}%";
+      format = "{text}";
       tooltip = true;
+    };
+
+    "custom/network-rate" = {
+      exec = "${status}/bin/workstation-waybar-status network-rate";
+      "return-type" = "json";
+      interval = 2;
+      format = "{text}";
+      tooltip = true;
+      "hide-empty-text" = true;
     };
 
     "custom/battery" = {
@@ -485,8 +498,9 @@ in
     #custom-tray-overflow,
     #custom-music,
     #network,
-    #cpu,
-    #memory,
+    #custom-network-rate,
+    #custom-cpu,
+    #custom-memory,
     #custom-battery,
     #pulseaudio,
     #clock {
@@ -495,7 +509,7 @@ in
 
     /* Quiet dividers mark groups without touching either edge or the center. */
     #custom-syncthing,
-    #cpu,
+    #custom-cpu,
     #custom-timer,
     #custom-music,
     #tray,
@@ -540,7 +554,6 @@ in
     #custom-syncthing.pending,
     #custom-phone.critical,
     #custom-battery.warning,
-    #custom-docker.active,
     #custom-power-profile.performance {
       color: ${theme.yellow};
     }
@@ -593,6 +606,29 @@ in
 
     #custom-power-profile.performance {
       color: ${theme.yellow};
+    }
+
+    #custom-cpu.warning,
+    #custom-memory.warning,
+    #custom-gpu.warning {
+      color: ${theme.yellow};
+    }
+
+    #custom-cpu.critical,
+    #custom-memory.critical,
+    #custom-gpu.critical {
+      color: ${theme.red};
+    }
+
+    #custom-cpu.unavailable,
+    #custom-memory.unavailable,
+    #custom-gpu.unavailable,
+    #custom-docker.unavailable {
+      color: ${theme.muted};
+    }
+
+    #custom-docker.active {
+      color: ${theme.green};
     }
 
     #custom-phone.unknown,
