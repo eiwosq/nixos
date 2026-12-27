@@ -86,6 +86,22 @@ def capture(config: WorkstationConfig, value: str) -> None:
     relative, target = validate_target(config, value, must_exist=True)
     if relative in config.managed_files:
         raise CommandError(f"Already managed: {relative}. Use workstation snapshot instead.")
+
+    managed = run(
+        _prefix(config) + ["managed", "--path-style", "absolute"],
+        check=False,
+        capture=True,
+    )
+    if managed.returncode:
+        detail = (managed.stderr or managed.stdout).strip()
+        raise CommandError(f"Could not inspect existing chezmoi entries: {detail}", managed.returncode)
+    existing = {line.strip() for line in managed.stdout.splitlines() if line.strip()}
+    if str(target) in existing:
+        raise CommandError(
+            f"{relative} is already managed by chezmoi but is absent from workstation.toml. "
+            "Review the source state and manifest manually before continuing."
+        )
+
     if not confirm(
         f"Capture {relative} into Git-managed application settings? "
         "Review the file for credentials and private data first."
