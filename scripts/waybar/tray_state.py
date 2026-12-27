@@ -59,3 +59,38 @@ def save_hidden(values: set[str]) -> None:
         os.chmod(path, 0o600)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def overflow_count_path() -> Path:
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+    return runtime / "workstation-waybar" / "overflow-count"
+
+
+def load_overflow_count() -> int:
+    try:
+        value = int(overflow_count_path().read_text(encoding="ascii").strip())
+        return max(0, value)
+    except (OSError, ValueError):
+        return 0
+
+
+def save_overflow_count(count: int) -> None:
+    if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+        raise ValueError("overflow count must be a non-negative integer")
+
+    path = overflow_count_path()
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    os.chmod(path.parent, 0o700)
+    fd, temporary_name = tempfile.mkstemp(
+        prefix=".overflow-count-", suffix=".tmp", dir=path.parent
+    )
+    temporary = Path(temporary_name)
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="ascii") as stream:
+            stream.write(f"{count}\\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
