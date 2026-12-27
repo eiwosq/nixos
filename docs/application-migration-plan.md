@@ -2,6 +2,8 @@
 
 **Snapshot:** 2026-12-27. This is the execution order for the remaining migration work, not a declaration that listed applications have been runtime-validated.
 
+**Updated order:** complete the desktop foundation, then proceed directly to documents and storage. Browser/communication applications are already declared in the active profile; no separate settings migration is planned. Windhawk has already been reconciled and will not be audited again. Multimedia applications are handled as package dependencies, not as a separate application-settings migration. Google Drive OAuth and Git Key profiles remain one-time local setup tasks.
+
 ## How to measure completion
 
 For each application, keep these states separate:
@@ -31,42 +33,23 @@ This phase completes the applications that provide the environment used by every
 
 **Exit gate:** shell, Git identity switching, VS Code tasks/debugging, reusable templates, Codex launcher and rootless Docker are all accepted. Rootless Docker is already configured in `modules/development.nix`; still test login-time socket activation, `docker compose`, builds, networking limitations and the 20 GB BuildKit cache policy.
 
-## Phase 1 — browsers, communication and desktop utilities
+## Phase 1 — selected multimedia packages
 
-| Application/workflow | Current state | Remaining work | Acceptance |
-|---|---|---|---|
-| Chrome | Installed and selected as default HTTP/HTML handler; no Windows profile export | Configure user preferences/extensions manually after first launch; install Bitwarden browser extensions manually | Default handlers work; no Windows profile/session copied |
-| Firefox | Six portable preferences are declaratively seeded; secondary browser | Verify profile preferences and bookmarks/toolbar behavior; install desired extensions manually | Clean Linux profile retains the reviewed preferences |
-| Telegram | Package and URL handler are declared | Sign in manually; verify tray, autostart policy, file downloads and `tg:` URLs | Telegram opens links and handles files as intended |
-| AmneziaVPN | Package is declared | Import VPN profile manually; verify networking and disconnect behavior on the real host | No automatic connection; tunnel and DNS behavior are understood |
-| Crow Translate | Portable settings, Tesseract languages and config seed are present | Add approved Sway D-Bus shortcuts; test selection translation, speech, region OCR and tray. Pinned Crow Translate 4.0.2 may lack the upstream Wayland selected-text fix available in 4.1.0 | Selection and region workflows work under Sway without app-owned global shortcut registration |
-| KDE Connect | User service and indicator are declared; Waybar status module exists | Pair the phone manually; test clipboard and file transfer; inspect the supported D-Bus transfer signals before adding transfer status. Add firewall rules only for a reviewed trusted interface | Pairing, clipboard and file transfer work; panel does not report unverified activity |
-| Google Drive | rclone FUSE mount is implemented declaratively; personal OAuth is not part of Nix | Create a personal Google OAuth client, register the `gdrive:` remote locally, and start `google-drive-mount.service`. Use `~/Cloud/GoogleDrive` in Yazi and other apps. Sync indicators are deferred | The mount is supervised by the user service and behaves as an ordinary directory; OAuth tokens and cache remain outside Git/Nix Store |
-| Windhawk behaviours | 16 saved mod records inspected; backup has no per-mod enabled flag | Audit actual enabled mods when their list is available; classify every behavior as Port/Adapt/Recreate/Exclude/Unavailable. Keyboard decisions are already recorded in `windows-migration.md` | Useful behavior is mapped to Sway/Waybar/application owner; rejected shortcuts remain excluded |
-| PowerToys equivalents | PowerToys Run/Explorer helpers/PowerDisplay are covered by Vicinae/Yazi/Waybar | No further equivalents are required. Always on Top, Color Picker, File Locksmith, Find My Mouse, Measure Tool, PowerRename and Image Resizer are explicitly rejected | No new packages, scripts or shortcuts are added for the rejected functions |
-| FogramGuard / Site Blocker | Purpose and configuration are unknown/incomplete | Keep on hold until intended behavior and source configuration are established | No unknown Windows executable or opaque policy is reproduced |
+Multimedia does not require a separate settings-migration phase. Add the needed packages as dependencies of the active workstation profile, without importing the legacy `home/media.nix` module wholesale.
 
-**Exit gate:** browser and communication setup completed, keyboard/input audit closed, KDE Connect verified. Do not interpret the saved Windhawk records as evidence that all 16 mods were active.
+| Package / group | Current state | Action |
+|---|---|---|
+| MPD / rmpc | Not in active workstation imports | Add package dependencies only when selected; MPD service/library setup remains separate and depends on the final music path. |
+| mpv / nsxiv | Already provided through Yazi's runtime dependencies and MIME openers | No further migration work required for package availability. |
+| OBS Studio | Not in active profile | Add the package if required; do not copy device IDs or credentials. |
+| GIMP | Not in active profile | Add the package if required; leave legacy seed activation out unless explicitly selected. |
+| Parabolic / yt-dlp | Not in active profile | Add packages; do not import the unreadable source application database. |
+| Shotcut | Not in active profile | Defer unless it remains required. |
+| FFmpeg / wf-recorder | Already included in the Wayland recorder runtime | Keep recorder dependencies owned by the Wayland capture module. |
 
-## Phase 2 — multimedia
+**Excluded:** HandBrake, Flameshot and maim. `home/media.nix` remains inactive because it contains legacy X11 capture code and excluded software.
 
-The existing `home/media.nix` is **not imported into the active workstation profile**. It still contains X11 capture dependencies and rejected software. Do not import it unchanged. First split the useful settings from the legacy capture code and remove HandBrake, Flameshot/maim capture paths and other superseded X11 pieces.
-
-| Application/workflow | Current state | Remaining work | Acceptance |
-|---|---|---|---|
-| MPD + rmpc | Playback configuration and MusicBee-derived startup policy are present in the non-imported media module | Integrate only after reviewing service ownership; set library path after filesystem decisions; migrate rmpc keymap and queue actions | Local library scans, playback, ReplayGain album mode, repeat/shuffle, paused startup and Waybar MPRIS all behave as specified |
-| mpv | Basic settings exist in the media module; Yazi already routes audio/video to mpv | Bring the profile into the active app layer; validate hardware decode and subtitle/audio selection | Yazi opens media in mpv and playback preferences persist |
-| OBS Studio | Profile and scene seeds exist in `home/media.nix`; no real device IDs should be copied | Integrate the OBS seed separately; choose actual monitor/camera/microphone and portal sources on the host; check both 16:10 and 16:9 profiles | PipeWire screen/window capture, camera, mic/system audio, recording paths and hotkeys work |
-| GIMP | Portable shortcuts/preferences are seeded in the media module | Integrate the seed and inspect UI/tool behavior after first run; import only compatible brushes/presets if separately reviewed | Preferences survive app updates and image editing workflow works |
-| Shotcut | Package is listed in the non-imported module; settings export is absent | Install only if the editing workflow is still needed; configure UI and export presets manually | A representative project can be edited/exported with the selected codecs |
-| Parabolic + yt-dlp | Packages are listed; source application database was unreadable in the backup | Recreate desired download preferences manually; keep histories and authentication outside Git | Downloads, format selection, subtitles and destination behave correctly |
-| nsxiv | Used as Yazi image opener | Validate standalone and Yazi integration | Image viewing and multi-image navigation work |
-
-**Explicit exclusion:** HandBrake is not part of the target. FFmpeg remains required for Wayland recording segmentation/merge and media processing. Region screen recording is implemented by the desktop's `wf-recorder` workflow and is independent of OBS.
-
-**Exit gate:** media packages are in clean, Wayland-compatible modules; no X11 screen capture helper, HandBrake, Flameshot or maim dependency is reintroduced.
-
-## Phase 3 — documents and storage
+## Phase 2 — documents and storage
 
 | Application/workflow | Current state | Remaining work | Acceptance |
 |---|---|---|---|
@@ -79,11 +62,11 @@ The existing `home/media.nix` is **not imported into the active workstation prof
 | qBittorrent | Package is listed in unimported storage module | Recreate download paths, categories, RSS and watched folders manually; BT_backup/session state was not available | Downloads go to the selected data paths; no stale Windows paths or restored sessions |
 | 7-Zip / archives | Yazi archive integration and RAR-capable 7-Zip dependency are configured | Runtime-test create/extract/preview, including encrypted archives and Unicode paths | All archive operations occur inside Yazi; no second archive manager |
 
-**Important:** do not import `home/storage.nix` before removing `xarchiver` and its MIME associations. The target requirement is Yazi as the only file manager/archive UI.
+**Important:** `home/storage.nix` is not imported into the active profile. Integrate its individual services only after removing Xarchiver and its MIME associations. The target requirement is Yazi as the only file manager/archive UI.
 
 **Exit gate:** documents verified, storage services configured only after the filesystem and data directories are decided, and all synchronization tests done on disposable copies first.
 
-## Phase 4 — full integration and acceptance
+## Phase 3 — final integration and acceptance
 
 1. Run Python compilation and the full test suite, including static Nix regression tests.
 2. Resolve Flake inputs from the committed lock, parse Nix files and evaluate `nixosConfigurations.audit`.
