@@ -1,7 +1,7 @@
 ---
 last_source_review: 2026-12-28
 branch_reviewed: main
-verified_code_revision: 71fea9919f60173466fc45ab72e8bd18539126a4
+verified_code_revision: bc958a88d335f2ee528c96e6690f015f15f45c0e
 repository: eiwosq/nixos
 ---
 
@@ -181,6 +181,6 @@ If two documents disagree, inspect the active source/import graph and CI evidenc
 
 ## 9. Active infrastructure work — configuration management
 
-The user explicitly resumed the separate configuration-management workstream on 2026-12-28. Phases 1–3 (audit, tool/source setup and `workstation` CLI implementation) are complete at source level. The active NixOS profile imports `modules/configuration-management.nix` and enables native `programs.nh` with nh cleanup disabled. The active Home Manager profile imports `home/configuration-management.nix`, declares `chezmoi` and the TOML-enabled Python runtime, and exposes the `workstation` launcher. The CLI modules under `scripts/workstation/` implement all ten commands, repository discovery, explicit allowlist handling, path and symlink checks, confirmations, fast-forward-only updates, Nix output guards, untracked-Nix detection and operation locking. `workstation.toml` has an empty allowlist; no application settings have been captured. The five Phase 2 static tests and the new CLI behavior have not been run. Python compilation, Nix parsing/evaluation, builds and runtime availability remain unverified. See [workstation configuration management](docs/deferred-configuration-management.md).
+The user explicitly resumed the separate configuration-management workstream on 2026-12-28. Phases 1–3 (audit, tool/source setup and `workstation` CLI implementation) are complete at source level. The active NixOS profile imports `modules/configuration-management.nix` and enables native `programs.nh` with nh cleanup disabled. The active Home Manager profile imports `home/configuration-management.nix`, declares `chezmoi` and the TOML-enabled Python runtime, and exposes the `workstation` launcher. The CLI modules under `scripts/workstation/` implement all ten commands: `status`, `doctor`, `update`, `snapshot`, `capture`, `restore`, `preview`, `test`, `apply` and `rollback`. Repository discovery, explicit allowlist handling, path and symlink checks, confirmations, fast-forward-only updates, Nix output guards, untracked-Nix detection and operation locking are present. `workstation.toml` has an empty allowlist; no application settings have been captured. The Phase 2 static tests and new CLI behavior have not been run. Python compilation, Nix parsing/evaluation, builds and runtime availability remain unverified. See [workstation configuration management](docs/deferred-configuration-management.md).
 
 This workstream is separate from the desktop/application migration order. The repository still exposes only the evaluation-only `nixosConfigurations.audit`; the CLI refuses to use it for system changes. Physical acceptance remains blocked until the real `hosts/workstation` and `nixosConfigurations.workstation` are created.
