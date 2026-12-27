@@ -1,11 +1,13 @@
+---
+last_source_review: 2026-12-27
+branch_reviewed: main
+verified_code_revision: de89c9cb1df15ef16d0ecf1f5f7b4666f79a8d3e
+repository: eiwosq/nixos
+---
+
 # NixOS workstation — current project state
 
 > **Read this file before every new task.** It describes the checked-in repository; it does not claim that the system was successfully built or run.
->
-> Last source review: **2026-12-27**  
-> Branch reviewed: **main**  
-> verified_code_revision: **b0b87e762d613d17dc6bffcc7c486c92343f4fde**  
-> Repository: **eiwosq/nixos**
 
 ## 1. How to trust this status
 
