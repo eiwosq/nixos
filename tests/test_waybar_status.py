@@ -8,9 +8,12 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+import sys
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts" / "waybar"))
+import tray_state
 spec = importlib.util.spec_from_file_location(
     "waybar_status_test", ROOT / "scripts/waybar/status.py"
 )
@@ -46,13 +49,11 @@ class StatusTests(unittest.TestCase):
         self.assertEqual(data["text"], "›")
         self.assertEqual(data["class"], "idle")
 
-    def test_tray_status_reports_hidden_icon_count(self):
+    def test_tray_status_reports_count_written_by_tray_state(self):
         with tempfile.TemporaryDirectory() as temporary, patch.dict(
             os.environ, {"XDG_RUNTIME_DIR": temporary}
         ):
-            path = Path(temporary) / "workstation-waybar"
-            path.mkdir()
-            (path / "overflow-count").write_text("4", encoding="ascii")
+            tray_state.save_overflow_count(4)
             from contextlib import redirect_stdout
             from io import StringIO
             output = StringIO()
