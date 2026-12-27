@@ -20,7 +20,7 @@ from gi.repository import Gdk, GLib, Gtk, GtkLayerShell
 from nwg_panel.modules.sni_system_tray.host import StatusNotifierHostInterface
 from nwg_panel.modules.sni_system_tray.tray import Tray
 
-from tray_state import item_key, load_hidden, save_hidden
+from tray_state import item_key, load_hidden, save_hidden, save_overflow_count
 
 
 SETTINGS = {
@@ -66,6 +66,11 @@ class OverflowTray(Tray):
                 super().update_item(item, changed_properties)
         elif full_name in self.items:
             super().remove_item(item)
+        if self.on_change:
+            GLib.idle_add(self.on_change)
+
+    def remove_item(self, item: Any) -> None:
+        super().remove_item(item)
         if self.on_change:
             GLib.idle_add(self.on_change)
 
@@ -146,6 +151,11 @@ class TrayPopup:
 
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, self.toggle_popup)
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR2, self.show_manager)
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, self.stop)
+
+    def stop(self) -> bool:
+        Gtk.main_quit()
+        return False
 
     def set_output_monitor(self) -> None:
         wanted = selected_output_rect()
@@ -161,8 +171,14 @@ class TrayPopup:
                 return
 
     def update_visibility(self) -> None:
-        has_icons = bool(self.tray.items)
-        self.window.set_title("Workstation tray overflow" if has_icons else "Workstation tray overflow (empty)")
+        hidden_count = len(self.tray.items)
+        self.window.set_title(
+            "Workstation tray overflow" if hidden_count else "Workstation tray overflow (empty)"
+        )
+        try:
+            save_overflow_count(hidden_count)
+        except OSError as error:
+            print(f"workstation tray: could not update overflow count: {error}", file=sys.stderr)
         # Keep the popup available even when empty: its Manage button is the
         # only way to move a currently visible icon into the overflow area.
 
@@ -240,6 +256,10 @@ def main() -> int:
     try:
         Gtk.main()
     finally:
+        try:
+            save_overflow_count(0)
+        except OSError as error:
+            print(f"workstation tray: could not clear overflow count: {error}", file=sys.stderr)
         popup.window.destroy()
     return 0
 
