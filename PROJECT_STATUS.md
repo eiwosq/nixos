@@ -1,5 +1,5 @@
 ---
-last_source_review: 2026-12-27
+last_source_review: 2026-12-28
 branch_reviewed: main
 verified_code_revision: 36055dd898b48a9d3f6fb59d89132f07d6ae1a6b
 repository: eiwosq/nixos
@@ -73,7 +73,7 @@ Only nixosConfigurations.audit exists. It is a deliberately non-deployable, eval
 | Yazi | Active as the only file manager; plugins, previewers, archive support, MIME openers and shared bookmarks are declared | Preview, archive operations, trash, dual-instance bookmarks, clipboard and bidirectional Kitty DnD need runtime checks |
 | Zsh | Active; prompt, shell helpers, backup utilities, file-reference clipboard helpers are declared | Prompt rendering, path edge cases, backup behavior and clipboard round-trip are unverified |
 | Git Key | Implementation and Home Manager integration are in the active Zsh/Git setup | Import SSH keys locally, register personal profiles and test real SSH authentication |
-| VS Code | Active; curated extensions, settings, keybindings, tasks and language tooling are declared | Source migration is partial; reconcile remaining settings/bindings, finish project templates and verify task/debug flows |
+| VS Code | Active Home Manager module; declarative settings/keybindings/tasks, curated extensions including Makefile Tools, and C17/C++17/Make/CMake templates are present; Bear is in the active development package set | Current-revision Nix evaluation/build and physical-workstation acceptance; validate Makefile Tools and Bear integration at runtime |
 | Development tools | Active packages include C/C++ toolchain, JDK 25, Maven/Gradle/JDTLS, Python/uv, Node, Docker Compose, Codex and Nix tooling; rootless Docker is configured system-wide | Test rootless Docker after login, compose/build/cache; verify language workflows and Codex window/CWD behavior |
 | Browsers / communications | Chrome, Firefox, Telegram, AmneziaVPN, Crow Translate and KDE Connect are declared in active modules | Accounts/profiles/VPN, Crow Translate shortcuts, KDE Connect pairing and transfer workflows are manual/runtime tasks; do not restart a separate migration of these apps |
 | Google Drive | home/google-drive.nix is active; rclone/FUSE mount and user service are declared | Create OAuth client and local gdrive remote; test mount/read/write on target |
@@ -135,6 +135,8 @@ See `docs/storage.md` for pairing, folder and acceptance procedures.
 - Waybar resource thresholds, icon-only Docker states and custom network-rate formatting are implemented in the active source. The active Waybar behavior is covered by `tests/test_waybar.py`, `tests/test_waybar_music.py`, `tests/test_waybar_modules.py`, `tests/test_waybar_nix.py`, `tests/test_waybar_resources.py` and `tests/test_waybar_status.py`; the suite has not yet been run against the current revision.
 - The obsolete `tests/test_panel.py` was removed in `36055dd` after CI exposed three assertions against the inactive legacy Polybar implementation. Those expectations conflicted with the approved Waybar no-track/paused-widget behavior; the active Waybar tests cover that behavior separately. The legacy Polybar implementation remains inactive and was not changed.
 - `tests/test_storage_nix.py` adds eight static checks for active imports, selected packages, Syncthing defaults and Yazi-only archive ownership; it has not yet been executed.
+- `tests/test_vscode.py` adds static regression checks for active VS Code integration, extension exclusions, task JSON and the four reusable project templates; the full repository suite has not yet run against this revision.
+- C17 and C++17 starters were compiled and run; the Make starter built and ran; the CMake starter configured with Ninja, built, generated `build/compile_commands.json` and passed its CTest smoke test in the validation environment. Bear was not installed in that environment, so the `bear -- make clean all` capture command still requires runtime acceptance on the NixOS profile.
 - Nix parsing/evaluation, build-plan inspection and a full audit build have not been verified on the current source revision.
 - Kitty/Yazi DnD, clipboard, trash, preview/archive plugins, and several Sway/Waybar GUI workflows need runtime testing.
 - Theme switching is incomplete: the current profile exports `one-dark`, but there is no `theme` command and no per-theme workstation Flake outputs. Implement this only after the real workstation host exists; `audit` must never be used as an activation target.

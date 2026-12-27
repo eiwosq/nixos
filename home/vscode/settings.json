@@ -87,7 +87,6 @@
   "security.workspace.trust.untrustedFiles": "prompt",
   "debug.onTaskErrors": "showErrors",
   "cmake.configureOnOpen": false,
-  "cmake.copyCompileCommands": "${workspaceFolder}/build/compile_commands.json",
   "cmake.configureSettings": {
     "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
   },
@@ -141,7 +140,6 @@
     "editor.formatOnSave": true
   },
   "clangd.arguments": [
-    "--compile-commands-dir=build",
     "--background-index",
     "--header-insertion=iwyu"
   ],

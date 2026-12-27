@@ -1,54 +1,47 @@
-# VS Code migration — initial implementation
+# VS Code migration
 
-Source: windows-backups Apps/VSCode/User/settings.json, keybindings.json, extensions.txt. Fresh removed from editor, terminal and Yazi modules. Original settings parsed as JSONC; 92 settings and 77 keybindings retained/adapted. Removed settings: github.copilot.nextEditSuggestions.enabled, github.copilot.enable, gitblame.inlineMessageEnabled, git-blame.config.showBlameInline, git-blame.config.inlineBlame.hoverMessage.activeLine, terminal.integrated.profiles.windows, terminal.integrated.defaultProfile.windows, security.allowedUNCHosts, launch, dev.containers.defaultExtensions, java.configuration.runtimes, java.jdt.ls.java.home, sonarlint.focusOnNewCode, projectManager.tags, clangd.path, clangd.arguments. Windows launch configuration and Spotless task shortcut deferred until project tasks are ported. Codex CLI retained; editor AI shortcuts deferred. Theme is provisional Dark Modern palette, not exact Atom One Dark. Safer paste warning, workspace trust prompt and deletion confirmation selected. JDK and clangd use Nix paths. Extension candidates are not yet installed; existing three managed extensions retained pending pinned package verification.
+**Reviewed:** 2026-12-28  
+**Active module:** `home/editor.nix`, imported from `home/workstation.nix`.  
+**Profile files:** `home/vscode/settings.json`, `keybindings.json`, `tasks.json`.
 
-| Original extension | Decision |
-|---|---|
-| akamud.vscode-theme-onedark@2.3.0 | Candidate: verify package availability and compatibility before enabling |
-| alefragnani.project-manager@13.1.0 | Candidate: verify package availability and compatibility before enabling |
-| chadalen.vscode-jetbrains-icon-theme@2.40.0 | Candidate: verify package availability and compatibility before enabling |
-| christian-kohler.path-intellisense@2.10.0 | Candidate: verify package availability and compatibility before enabling |
-| davidanson.vscode-markdownlint@0.62.1 | Candidate: verify package availability and compatibility before enabling |
-| github.vscode-pull-request-github@0.166.1 | Candidate: verify package availability and compatibility before enabling |
-| hediet.vscode-drawio@1.17.0 | Candidate: verify package availability and compatibility before enabling |
-| llvm-vs-code-extensions.vscode-clangd@0.6.0 | Managed already |
-| magicstack.magicpython@1.1.0 | Exclude: Windows-only, duplicate, or redundant language server/pack |
-| mhutchie.git-graph@1.30.0 | Candidate: verify package availability and compatibility before enabling |
-| ms-azuretools.vscode-containers@2.5.3 | Candidate: verify package availability and compatibility before enabling |
-| ms-python.debugpy@2026.6.0 | Candidate: verify package availability and compatibility before enabling |
-| ms-python.python@2026.10.0 | Candidate: verify package availability and compatibility before enabling |
-| ms-python.vscode-pylance@2026.4.1 | Exclude: Windows-only, duplicate, or redundant language server/pack |
-| ms-python.vscode-python-envs@1.40.0 | Candidate: verify package availability and compatibility before enabling |
-| ms-vscode-remote.remote-containers@0.469.0 | Candidate: verify package availability and compatibility before enabling |
-| ms-vscode-remote.remote-wsl@1.104.6 | Exclude: Windows-only, duplicate, or redundant language server/pack |
-| ms-vscode.cmake-tools@1.24.42 | Managed already |
-| ms-vscode.cpp-devtools@0.6.18 | Review separately |
-| ms-vscode.cpptools@1.34.4 | Candidate: verify package availability and compatibility before enabling |
-| mtxr.sqltools@0.28.6 | Candidate: verify package availability and compatibility before enabling |
-| mtxr.sqltools-driver-pg@0.5.8 | Candidate: verify package availability and compatibility before enabling |
-| oderwat.indent-rainbow@8.3.1 | Candidate: verify package availability and compatibility before enabling |
-| openai.chatgpt@26.1021.22027 | Review separately |
-| openai.codex-audio@26.1021.22027 | Exclude: Windows-only, duplicate, or redundant language server/pack |
-| redhat.java@1.58.0 | Managed already |
-| redhat.vscode-xml@0.29.3 | Candidate: verify package availability and compatibility before enabling |
-| redhat.vscode-yaml@2.0.0 | Candidate: verify package availability and compatibility before enabling |
-| repreng.csv@1.5.1 | Candidate: verify package availability and compatibility before enabling |
-| streetsidesoftware.code-spell-checker@4.10.0 | Candidate: verify package availability and compatibility before enabling |
-| streetsidesoftware.code-spell-checker-russian@3.0.1 | Candidate: verify package availability and compatibility before enabling |
-| tamasfe.even-better-toml@0.21.2 | Candidate: verify package availability and compatibility before enabling |
-| tomoki1207.pdf@1.2.2 | Candidate: verify package availability and compatibility before enabling |
-| usernamehw.errorlens@3.30.0 | Candidate: verify package availability and compatibility before enabling |
-| vscjava.vscode-gradle@3.18.1 | Candidate: verify package availability and compatibility before enabling |
-| vscjava.vscode-java-debug@0.60.0 | Candidate: verify package availability and compatibility before enabling |
-| vscjava.vscode-java-dependency@0.27.7 | Candidate: verify package availability and compatibility before enabling |
-| vscjava.vscode-java-pack@0.31.2 | Exclude: Windows-only, duplicate, or redundant language server/pack |
-| vscjava.vscode-java-test@0.47.0 | Candidate: verify package availability and compatibility before enabling |
-| vscjava.vscode-maven@0.46.0 | Candidate: verify package availability and compatibility before enabling |
-| yzane.markdown-pdf@2.2.0 | Candidate: verify package availability and compatibility before enabling |
-| yzhang.markdown-all-in-one@3.6.3 | Candidate: verify package availability and compatibility before enabling |
+## Current implementation
 
-No full build or interactive test yet. Verify global i3 shortcut conflicts, extension commands, snippets/tasks and project templates in next pass.
+VS Code is the only graphical code editor in the workstation profile. Home Manager declares its extensions, portable user settings and keybindings. Settings use the Stylix-generated theme; C/C++ Microsoft IntelliSense is disabled in favor of clangd, and the Nix-managed clangd executable is selected explicitly.
 
-## Agreed follow-up
+The profile includes:
+- C/C++: clangd, cpptools for GDB integration (Microsoft IntelliSense disabled), GCC/G++, CMake Tools, Makefile Tools.
+- Python: Python, Python Environments and debugpy.
+- Java: Red Hat Java, Java Extension Pack, Java debugger/test/dependency support, Maven and Gradle.
+- General workflow: EditorConfig, Markdown Checkboxes, JetBrains icons, Project Manager, Git Graph, YAML/XML/TOML, CSV, PDF/Markdown PDF, English/Russian spell checking, SQLTools and its PostgreSQL driver, ChatGPT and Codex Audio.
 
-Manage extensions declaratively with pinned inputs or verified Marketplace VSIX hashes. Keep Codex extension, Codex Audio and CLI; exclude Pylance, C++ DevTools, Remote WSL and IntelliJ IDEA from initial setup. Keep cpptools for GDB with IntelliSense disabled, add Makefile Tools and Bear. Support standalone C17/C++17 files, Make and CMake projects. Python and Java format-on-save disabled; C/C++ enabled. Hide menu/title bar, enable trash and skip ordinary deletion confirmation. Preserve permanent deletion confirmation where supported. Exact theme, full extension inventory, keybindings, launch/tasks and runtime verification remain pending. Do not force clangd compilation database into build/ for Make projects.
+The extension set is declarative. Packages from Nixpkgs follow the repository's locked Nixpkgs revision; Marketplace packages use the locked `nix-vscode-extensions` input. Makefile Tools is available in that pinned Marketplace cache as release **0.13.37**, with a declared VS Code engine range of **^1.74.0**. Bear is already declared in the active `home/development.nix`; it is not duplicated in the editor module.
+
+Intentionally excluded from the active profile: the separate One Dark theme extension (Stylix owns the theme), Path IntelliSense, Markdown All in One, Markdownlint, Error Lens, Pylance, C++ DevTools and Remote WSL. clangd remains the C/C++ language server; cpptools is retained for GDB integration.
+
+## Tasks and templates
+
+The global task file provides:
+- C17 active-file build.
+- C++17 active-file build.
+- Maven verify and test.
+
+Reusable project starters live in [`templates/vscode`](../templates/vscode/README.md):
+- `c17` — one-file C17 starter.
+- `cpp17` — one-file C++17 starter.
+- `make` — Make + C++17 starter using Bear to regenerate a root-level `compile_commands.json`.
+- `cmake` — CMake + C++17 starter using Ninja, CTest and a build-local compilation database.
+
+The global clangd arguments no longer force `--compile-commands-dir=build`. A Make project therefore uses Bear's root-level database through clangd's normal discovery. The CMake template contains a project-local `.clangd` file pointing to `build`, where CMake exports its compilation database. This keeps database paths project-specific rather than imposing one build layout on every workspace.
+
+## Deliberate omissions
+
+- No Spotless task or Spotless keybinding.
+- No C/C++ `launch.json`; the reusable templates focus on build/run/test tasks and do not impose a debugger configuration on every project.
+- No Windows terminal profile, Windows executable paths or Windows-specific launch configuration.
+- No separate One Dark theme extension; Stylix provides the theme.
+
+## Validation state
+
+Source-level checks cover the active Home Manager import, managed/excluded extensions, task definitions, template JSON and compile-database ownership. In the available validation environment, the C17 and C++17 starters compiled and ran, the Make starter built and ran, and the CMake starter configured with Ninja, built, generated its compile database and passed CTest.
+
+The validation environment did not include Bear, so the Bear capture invocation has not been executed there. The Nix evaluation/build and full repository test workflow have not been run for the resulting revision. Makefile Tools discovery, VS Code tasks, extensions and debugger integration still require acceptance in a live VS Code session on the physical workstation.

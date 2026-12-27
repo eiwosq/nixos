@@ -14,6 +14,7 @@ Approved target: NixOS 26.11 stable, x86-64, Wayland/Sway, Waybar, Kitty, Yazi a
 - [Project instructions](AGENTS.md)
 - [Windows migration backlog](docs/windows-migration.md)
 - [Application settings migration audit](docs/application-migration.md)
+- [VS Code project templates](templates/vscode/README.md)
 - [Remaining application migration plan](docs/application-migration-plan.md)
 - [Documents and storage setup](docs/storage.md)
 - [Technical audit](docs/audit.md)

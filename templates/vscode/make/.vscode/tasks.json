@@ -1,0 +1,43 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Make: Build and refresh compile database",
+      "type": "shell",
+      "command": "bear -- make clean all",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [
+        "$gcc"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "Make: Run",
+      "type": "process",
+      "command": "${workspaceFolder}/build/app",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "dependsOn": "Make: Build and refresh compile database",
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Make: Clean",
+      "type": "process",
+      "command": "make",
+      "args": [
+        "clean"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    }
+  ]
+}

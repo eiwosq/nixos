@@ -1,0 +1,51 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "C17: Create build directory",
+      "type": "shell",
+      "command": "mkdir -p build",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "C17: Build active file",
+      "type": "process",
+      "command": "gcc",
+      "args": [
+        "-std=c17",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Wpedantic",
+        "${file}",
+        "-o",
+        "${workspaceFolder}/build/${fileBasenameNoExtension}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "dependsOn": "C17: Create build directory",
+      "problemMatcher": [
+        "$gcc"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "C17: Run active file",
+      "type": "process",
+      "command": "${workspaceFolder}/build/${fileBasenameNoExtension}",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "dependsOn": "C17: Build active file",
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    }
+  ]
+}

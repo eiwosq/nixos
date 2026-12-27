@@ -73,6 +73,7 @@ in
           bierner.markdown-checkbox
           mtxr.sqltools
           mtxr.sqltools-driver-pg
+          ms-vscode.makefile-tools
           openai.codex-audio
           openai.chatgpt
           streetsidesoftware.code-spell-checker-russian
