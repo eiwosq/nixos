@@ -60,6 +60,12 @@ class KittyConfigurationTests(unittest.TestCase):
             with self.subTest(binding=binding):
                 self.assertIn(binding, KITTY)
 
+    def test_codex_opens_in_new_os_window_at_current_cwd(self):
+        self.assertIn(
+            '"ctrl+alt+shift+c" = "launch --type=os-window --cwd=current --title=Codex codex";',
+            KITTY,
+        )
+
     def test_zsh_shell_integration_uses_the_no_cursor_mode(self):
         self.assertIn('mode = "no-cursor";', KITTY)
         self.assertIn("enableZshIntegration = true;", KITTY)

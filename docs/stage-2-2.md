@@ -122,6 +122,14 @@ Implemented declaratively:
 
 Runtime checks remain required: verify KDE Connect and GNOME Calendar executable names on the built system, test playerctl with MPD/mpv, check separator placement and one-line fit at actual display scales.
 
+## 2.2.9 — Codex adjacent-window launcher
+
+- Added Ctrl+Alt+Shift+C to Kitty. It starts the Codex CLI in a new Kitty OS window, inherits the active terminal's current working directory, and uses a distinct Codex title.
+- Because Kitty's OS window is a normal top-level Wayland window, Sway manages and tiles it with the current workspace instead of replacing the editor or taking over its terminal.
+- Added a static configuration regression test.
+
+Runtime validation remains required: open the editor in a project directory, invoke the shortcut, confirm Codex starts in that same directory, and confirm Sway places the new terminal next to the editor without changing the editor's saved state.
+
 ## Still pending within the broader desktop migration
 
 - **Physical display finalization:** run workstation-display list --modes, select the actual main display, then set real modes, logical positions and scales. Test panel fit, popup anchoring, tray overflow, hotplug/reconnect, DDC/backlight access and brightness steps.

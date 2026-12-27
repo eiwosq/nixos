@@ -1,3 +1,9 @@
+## Codex adjacent-window launcher — implemented declaratively 2026-12-27
+
+- Added Ctrl+Alt+Shift+C in Kitty to launch `codex` in a new OS window with the active Kitty window's current working directory.
+- The new Kitty OS window remains a normal Sway-managed top-level window and is tiled by the compositor; it does not replace the editor or execute inside the editor's integrated terminal.
+- Static configuration coverage added. Runtime placement and Codex session behavior remain unverified.
+
 ## Waybar interaction refinement — code added 2026-12-27
 
 - Reordered the panel to the accepted left/right module groups and added muted One Dark separators.

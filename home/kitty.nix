@@ -91,6 +91,9 @@ in
       "ctrl+alt+right" = "neighboring_window right";
       "ctrl+alt+up" = "neighboring_window up";
       "ctrl+alt+down" = "neighboring_window down";
+
+      # Launch Codex in another Sway-managed Kitty OS window at the active CWD.
+      "ctrl+alt+shift+c" = "launch --type=os-window --cwd=current --title=Codex codex";
     };
   };
 
