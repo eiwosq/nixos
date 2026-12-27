@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - name: Install Python test dependency
+        run: python3 -m pip install tomlkit==0.15.2
       - run: python3 -m compileall -q scripts
       - run: python3 -m unittest discover -s tests -v
   nix:
