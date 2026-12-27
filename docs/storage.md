@@ -22,36 +22,40 @@ No further package declarations are needed for these applications. The remaining
 
 ## Syncthing
 
-The active `home/storage.nix` module enables the Home Manager user service and disables the Syncthing tray. The Web UI is explicitly bound to `127.0.0.1:8384`; it is not exposed on the LAN. No firewall ports are opened.
+The active `home/storage.nix` module enables the Home Manager user service and disables the Syncthing tray. The Web UI is bound to `127.0.0.1:8384`; it is available only on the local machine. No firewall ports are opened.
 
-The module preserves devices and folders added through the local GUI (`overrideDevices = false`, `overrideFolders = false`). This is intentional: device IDs, pairing state and the eventual data paths are mutable machine-specific values and must not be put in Git.
+The module keeps devices and folders GUI-managed (`overrideDevices = false`, `overrideFolders = false`). This is deliberate, not a temporary omission caused by an unknown filesystem layout:
 
-New folders inherit these defaults:
+- The Home Manager version pinned in `flake.lock` is `5d530c2d34fbaeb586fa426147423f66966a2048`.
+- In that version, declared folder entries are sent through the Syncthing REST API as complete folder objects. A POST for an existing folder replaces that folder's configuration; it is not a field-by-field merge.
+- `overrideFolders = false` only prevents deletion of folders that are absent from the Nix declaration. It does not preserve GUI-only fields inside a folder that Nix itself declares.
+- Declaring a folder without its remote device association can therefore replace the GUI configuration with a folder whose `devices` list is empty. Managing the association declaratively would also require the real peer ID in `services.syncthing.settings.devices`.
+
+For the current design, keep both the phone pairing and the complete folder definitions in the local GUI. Do not add partial `settings.folders` declarations to `home/storage.nix`. The existing Nix-managed defaults still apply to newly added folders:
 
 - File-system watching enabled.
 - 10-second watcher debounce.
 - Full rescan every 3,600 seconds (one hour).
 
-The reviewed folder plan is:
+### Confirmed workstation folder layout
 
-| Label | Stable folder ID | Folder type | Local path |
+| Label | Stable folder ID | Local path | Sync direction |
 |---|---|---|---|
-| Mine | `mine` | `sendonly` | Pending filesystem layout |
-| Shared | `shared` | `sendreceive` | Pending filesystem layout |
-| Obsidian | `obsidian` | `sendreceive` | Pending actual vault location |
+| Data | `data` | `~/Data` | Not finalized |
+| Notes / Obsidian | `notes` | `~/Data/Notes` | Not finalized |
 
-Folder types are intentional: Mine is the source copy on this workstation; Shared and Obsidian are two-way folders. Syncthing's `sendonly` mode does not accept remote changes into the local source folder, while `sendreceive` accepts and propagates changes. Keep the folder IDs identical on every peer.
+These are the only two planned Syncthing shares. `~/Data/Inbox/Shared` remains an ordinary subdirectory, not a separate share; quick file exchange with the phone uses KDE Connect. The Android phone is the only planned remote peer. Its Device ID is paired locally and is never committed.
 
-### Pairing and safe acceptance
+The `notes` folder is nested inside the `data` folder. Syncthing's FAQ says nested shares are possible, but are not supported, recommended or specifically designed for. The chosen layout is retained with that caveat. The user will create and maintain `.stignore` manually; do not generate it in Nix or commit it. The parent `data` share must ignore the nested Notes directory and `Local/Google Drive`, so those contents are not included in both shares.
 
-1. After the target system is installed, open `http://127.0.0.1:8384` and pair the intended peer(s) manually. Do not commit device IDs or use an invented peer.
-2. Establish the final local directory paths before adding the three real folders. The Obsidian path must point to the actual Linux vault, not a guessed location.
-3. First create disposable test directories on both peers. Add test folders with the intended IDs and types, then test create/change/delete propagation in each direction. Test the send-only folder separately and confirm remote modifications do not overwrite the local source.
-4. Test conflict copies, offline peer recovery, ignored paths, service restart and a Home Manager re-activation. Confirm locally added devices and folder definitions persist.
-5. Only after the tests pass, add the real Mine, Shared and Obsidian folders. Never use the original data as the first sync test.
+Folder direction types have not been finalized. Do not create the real shares with assumed send-only/send-and-receive settings. Once the direction is confirmed:
+
+1. After the target system is installed, open `http://127.0.0.1:8384` and pair the Android phone manually.
+2. Add disposable test folders on both peers using the IDs `data` and `notes`, and the intended direction modes. Test create, edit and delete propagation in each direction.
+3. Check ignored paths, conflicts, offline peer recovery, service restart and a Home Manager re-activation. Confirm GUI-created device and folder definitions persist.
+4. Only after the tests pass, add the real `~/Data` and `~/Data/Notes` folders. Never use the original data as the first sync test.
 
 Syncthing configuration and identity live in the user's mutable state/config directories. Do not copy Windows Syncthing identity, device IDs, certificates or databases.
-
 ## VeraCrypt
 
 VeraCrypt is installed as an application only. No container, password, mount history or Windows device path is migrated. No broad sudo rule, setuid wrapper or blanket privilege grant is added. Create or mount containers locally and verify authentication, unmount behavior and logout cleanup on the actual workstation before storing important data there.
@@ -66,4 +70,4 @@ Yazi remains the only file manager and archive UI. Its active package wrapper al
 
 ## Google Drive
 
-Google Drive is a separate active integration at `~/Cloud/GoogleDrive` using rclone + FUSE. Its OAuth remote and tokens remain local setup; see [google-drive.md](google-drive.md). It is not a Syncthing folder and should not be nested inside one of the three planned Syncthing folders.
+Google Drive uses rclone + FUSE and is not a separate Syncthing share. Its approved target mount path is `~/Data/Local/Google Drive`; exclude that path from the parent `data` share using the user-maintained `.stignore`. The active `home/google-drive.nix` still mounts at `~/Cloud/GoogleDrive`; changing it to the target path remains outstanding. OAuth remote and tokens remain local setup; see [google-drive.md](google-drive.md).

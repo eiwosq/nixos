@@ -6,9 +6,10 @@
     qbittorrent
   ];
 
-  # Syncthing's mutable device IDs and folder definitions are configured
-  # locally through its loopback-only GUI. Preserve those choices across
-  # Home Manager activations until the final filesystem layout is known.
+  # Keep the peer identity and complete folder definitions in local Syncthing
+  # state. Home Manager POSTs every declared folder as a whole object, so a
+  # partial Nix definition could overwrite its GUI-managed device associations.
+  # overrideFolders = false preserves GUI-only folders across activations.
   services.syncthing = {
     enable = true;
     guiAddress = "127.0.0.1:8384";

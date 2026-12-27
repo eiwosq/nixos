@@ -99,7 +99,29 @@ This document records design decisions, not implementation status.
 ## Documents and storage
 - Obsidian, Okular, LibreOffice, Qalculate (CLI too), yad calendar. No Glow, TeX Live, Pandoc, Zathura.
 - Document viewer script: PDF directly in Okular; DOCX/PPTX/XLSX convert headlessly in LibreOffice and open in Okular tabs. Cache under XDG cache/document-viewer, key by content hash (also include format/converter version where needed), 256 MB target, 30-day unused expiration, LRU, manual clear, concurrent conversion protection and atomic output; avoid deleting open PDF, handle oversized files and failure gracefully. Originals unchanged. Verify true inversion and tab behavior. Conversion fidelity may differ from Office.
-- Google Drive is approved through `rclone mount` + FUSE at `~/Cloud/GoogleDrive`, exposed as an ordinary filesystem directory to Yazi and other applications. Use a user systemd service and VFS cache. OAuth configuration, tokens and cache remain mutable user data outside Git and the Nix Store. This is an on-demand remote filesystem, not a full offline mirror. Per-file sync indicators for Google Drive and Syncthing in Yazi are deferred future enhancements. Syncthing, VeraCrypt and qBittorrent can be configured independently later; do not spend this migration phase on their service/data setup. Keep Yazi as the only file manager/archive UI. Do not add FreeFileSync, Restic or Borg. Git tracks declarative configuration, not mutable app data or personal files.
+- Google Drive is approved through `rclone mount` + FUSE at the target path `~/Data/Local/Google Drive`, exposed as an ordinary filesystem directory to Yazi and other applications. Use a user systemd service and VFS cache. OAuth configuration, tokens and cache remain mutable user data outside Git and the Nix Store. This is an on-demand remote filesystem, not a full offline mirror. The active `home/google-drive.nix` still uses the old `~/Cloud/GoogleDrive` path; migrating the mount is a separate implementation task. Per-file sync indicators for Google Drive and Syncthing in Yazi are deferred future enhancements. Keep Yazi as the only file manager/archive UI. Do not add FreeFileSync, Restic or Borg. Git tracks declarative configuration, not mutable app data or personal files.
+
+### Data directory and Syncthing
+
+- The root user-data directory is `~/Data`, with this approved structure:
+  ```
+  ~/Data/
+  ├── Backup/
+  ├── Documents/
+  ├── Inbox/
+  │   └── Shared/
+  ├── Local/
+  │   └── Google Drive/
+  ├── Media/
+  ├── Notes/
+  ├── Private/
+  └── Projects/
+  ```
+- Syncthing has exactly two planned shares on the workstation: folder ID `data` at `~/Data`, and folder ID `notes` at `~/Data/Notes`. Folder IDs are lowercase and must match on both peers.
+- `Inbox/Shared` is an ordinary subdirectory, not a third Syncthing share. Use KDE Connect for quick device-to-device file exchange.
+- The Android phone is the only planned remote peer. Pair it manually; keep its device ID and other mutable Syncthing identity out of Git.
+- Folder direction types are not finalized. Do not silently assume send-only or send-and-receive modes before the first real sync.
+- The `notes` share is physically nested inside `data`. This layout is retained as an explicit trade-off: Syncthing permits nested shares but documents them as unsupported and not recommended. The user will maintain `.stignore`; do not generate or manage it. The parent `data` share must exclude the nested Notes directory and the Google Drive mount path to avoid syncing those contents twice.
 
 
 ## Approved Waybar refinements (migrated from the former Polybar design; supersede earlier conflicting panel requirements)
