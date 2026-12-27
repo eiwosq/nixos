@@ -113,15 +113,25 @@ Use three complementary mechanisms:
 
 A single Python CLI named `workstation` will provide the user-facing commands. Home Manager remains integrated as a NixOS module; do not create a second standalone Home Manager activation path.
 
-## Phase 2 — install the tools
+## Phase 2 — install tools and initialize storage (source changes complete)
 
-- Add `programs.nh.enable = true` through the native NixOS module.
-- Keep `programs.nh.clean.enable = false`; do not set `programs.nh.flake` until the physical host and actual clone path are known.
-- Add `pkgs.chezmoi` through Home Manager `home.packages`.
-- Do not enable Home Manager's separate `programs.nh` module.
-- Do not create a separate Home Manager Flake output or standalone activation path.
+Implemented on 2026-12-28:
 
-**Exit condition:** both tools are available from the generated system configuration, with one activation owner and no duplicate garbage-collection service.
+- Added `modules/configuration-management.nix` and imported it from the active `modules/workstation.nix`.
+- Enabled the native NixOS `programs.nh` module. Its cleanup service is explicitly disabled; the existing `nix.gc.automatic` remains the sole garbage-collection owner.
+- Left `programs.nh.flake` unset. The actual repository path is machine-specific and `nixosConfigurations.workstation` does not exist yet.
+- Added `home/configuration-management.nix` and imported it from the active Home Manager profile.
+- Installed `pkgs.chezmoi` and `pkgs.python3Packages.tomlkit` through Home Manager.
+- Did not enable Home Manager's separate `programs.nh` module.
+- Created root `workstation.toml` with the explicit future host/output, repository-relative chezmoi source path and an initially empty managed-file allowlist.
+- Initialized `local-state/chezmoi/.chezmoiignore`. It contains no target entries; the source state is empty until a specific application file is inspected and approved.
+- Added `tests/test_configuration_management_nix.py` with static checks for active imports, nh cleanup being disabled, absence of a hard-coded Flake path, and the chezmoi/TOML package declarations. These tests have been added but not executed.
+
+The empty allowlist is intentional: the Okular file remains only a candidate until the real target machine's live file is inspected. Obsidian remains excluded pending a separate review.
+
+**Source-level exit condition:** both tools and the TOML dependency are declared in active configuration; source storage and manifest exist; there is one nh activation owner and no duplicate cleanup service. Complete.
+
+**Validation state:** Nix evaluation, package build, Python test execution and runtime availability are not verified. The evaluation-only `audit` output has not been activated or built as part of this step.
 
 ## Phase 3 — selected application-settings store
 
