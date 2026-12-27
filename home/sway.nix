@@ -67,6 +67,8 @@ let
     # F3 is not a workspace. Neither Alt+F3 nor Alt+Shift+F3 is assigned.
     "Mod1+F3" = null;
     "Mod1+Shift+F3" = null;
+    # Reserved for the monitor-local application switcher (not focus mode_toggle).
+    "Mod1+Tab" = null;
   };
 
   workspaceBindings = {
@@ -239,7 +241,6 @@ in
           "Mod1+u" = "resize shrink width 5 ppt or 5 px";
           "Mod1+p" = "resize grow width 5 ppt or 5 px";
           "Mod1+t" = "floating toggle";
-          "Mod1+Tab" = "focus mode_toggle";
           "Mod1+h" = "splith";
           "Mod1+v" = "splitv";
           "Mod1+w" = "layout tabbed";
@@ -252,15 +253,17 @@ in
           "Mod4+Shift+s" = "exec workstation-screenshot-region";
           "Mod4+e" = "exec kitty -- yazi";
 
-          # These type literal Unicode characters in any focused application.
-          "Ctrl+Mod1+Shift+g" = "exec workstation-type-backtick";
+          # Type literal characters independently of the active keyboard layout.
+          "Ctrl+Escape" = "exec workstation-type-backtick";
           "Ctrl+Mod1+Shift+t" = "exec workstation-type-tilde";
         };
 
       keycodebindings = {
         # On a standard PC keyboard keycode 49 is the physical grave/tilde key.
-        # Shift+49 (tilde) switches layouts; bare grave remains printable text.
-        "Shift+49" = "input type:keyboard xkb_switch_layout next";
+        # Bare grave switches US/RU layouts; Super+grave toggles fullscreen.
+        # Fullscreen is independent of floating/tiling state: a floating window
+        # remains floating and returns to its previous floating geometry.
+        "49" = "input type:keyboard xkb_switch_layout next";
         "Mod4+49" = "fullscreen toggle";
       };
 

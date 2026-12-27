@@ -124,9 +124,9 @@ Implemented in the legacy VM prototype: Xorg/i3 session, Ly, US/RU layouts, keyd
 
 Pending:
 - Full shared GTK/Qt and Vicinae/Ly themes and app assignments.
-- Super+Alt+C outside Yazi and additional ShareX-style capture bindings.
+- Yazi-only Ctrl+Shift+C selected-path copying; verify Kitty does not consume the binding and selected paths reach the Wayland clipboard.
 - Alt+U/P currently resize width; verify vertical and floating resizing before finalising.
-- Physical X11 grave key (49) switches layout; Super+grave toggles fullscreen. Verify keyboard mapping and both languages; bare grave is reserved for layout switching.
+- Physical grave key (keycode 49, no modifiers) switches US/RU layout; Ctrl+Esc types a literal grave; Ctrl+Alt+Shift+T types a tilde; Super+grave toggles fullscreen without converting floating windows to tiled. Verify keyboard mapping and both layouts.
 - The legacy VM prototype still uses WezTerm under X11/software rendering. It is not the physical target. Replace it with the minimal Kitty baseline above. Revisit only actual key conflicts once Yazi's keymap is configured.
 - Existing Zsh and Oh My Posh config files have not been supplied.
 - Hardware/boot modules and flake.lock must be generated on the target. No Nix evaluation, build or GUI tests performed yet. Inspect the exact locked Nixpkgs/Home Manager revision before claiming compatibility.
@@ -172,7 +172,7 @@ References:
 
 Legacy implementation note: the earlier prototype installed IntelliJ IDEA and Fresh. This is superseded. The target contains VS Code as the only graphical editor; Java is handled in VS Code through JDK 25 and JDTLS. Codex CLI is mandatory and is run in an adjacent Kitty/Sway window. Preserve the partial Atom One Dark theme and 30-second autosave, but finish the VS Code configuration and install only necessary language extensions. No second IDE/editor is to be installed.
 
-VS Code migration decisions: `chat.disableAIFeatures = true` disables the built-in VS Code AI/Copilot features; the separately selected OpenAI ChatGPT and Codex Audio extensions remain installed. The Spotless task is not part of the final profile. F5 remains unbound, including the development-mode reload action. `Ctrl+Alt+Shift+G` (backtick) and `Ctrl+Alt+Shift+T` (tilde) are system-level shortcuts configured in `home/sway.nix` through `wtype`, not editor keybindings. Their behavior still needs runtime verification.
+VS Code migration decisions: `chat.disableAIFeatures = true` disables the built-in VS Code AI/Copilot features; the separately selected OpenAI ChatGPT and Codex Audio extensions remain installed. The Spotless task is not part of the final profile. F5 remains unbound, including the development-mode reload action. `Ctrl+Esc` (backtick) and `Ctrl+Alt+Shift+T` (tilde) are system-level shortcuts configured in `home/sway.nix` through `wtype`, not editor keybindings. Their behavior still needs runtime verification.
 
 Added GCC/GDB/Clang/clangd/CMake/Ninja/Make/GoogleTest, JDK 25, Maven/Gradle/JDTLS, Python/uv, Node.js 26, Docker Compose/Lazydocker, Posting, nixfmt/nixd. Rootless Docker selected for safer access, with DOCKER_HOST set. The rootless daemon now enables BuildKit cache garbage collection with a 20 GB `defaultKeepStorage` limit and `experimental = false`, migrated from the reviewed Windows daemon preferences. Privileged containers, some network operations and low ports may need different setup. Test Docker/Compose and cache collection after login. Project-specific libraries (including GTest) should be explicitly supplied in a Nix devShell; installing a library in the user profile does not guarantee automatic header/library lookup.
 

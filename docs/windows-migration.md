@@ -35,7 +35,7 @@ The initial source review has now been performed; see the source audit below. Re
 | Item | Status / work | Acceptance |
 | --- | --- | --- |
 | GlazeWM → Sway | Existing i3 file is a legacy reference, not the target. Port only approved mappings and behavior to Sway; use eight workspaces (1/2/3/F1/F2/4/5/6), zero gaps and Alt+F4. F3 is not a workspace; both Alt+F3 and Alt+Shift+F3 stay unbound. Inspect floating/transient rules and monitor behavior. | Test rules with actual applications and two displays; verify both keyboard layouts |
-| Windhawk → Sway/Waybar/Yazi | Review monitor-local Alt+Tab, classic context menus/file sizes/navigation, F1 blocker, folder picker, menu cleanup; preserve compact panel, volume wheel, media, time tools, tray refinements | Equivalent useful workflows without forcing Windows UI or stealing approved Alt+F1/F2 workspace bindings or the deliberately unbound Alt+F3 combinations |
+| Windhawk → Sway/Waybar/Yazi | Preserve reviewed useful behaviors: per-hotkey controls, Right Alt remap, grave/tilde input, held scrolling, monitor-local Alt+Tab, Yazi path copying, volume wheel/mute, media, timer/stopwatch and movable tray. Exclude F1 blocker, Win+Alt+Tab, CapsLock remaps, Alt+Q/Alt+W remaps, Left Win+SC029, standalone Win/Alt blocking and TimeTools Ctrl+Alt+H. | Match the per-action decisions in the Windhawk audit below; do not import rejected or obsolete shortcuts |
 | Polybar → Waybar | Reimplement the approved module layout and interactions for Wayland. Existing Polybar scripts are behavior references only; do not carry XRandR/xdotool/stalonetray dependencies into the target. | Stable one-panel placement on main output; widget actions and tray overflow work on actual target |
 | PowerToys | Review Always On Top, Color Picker, File Explorer helpers, File Locksmith, Find My Mouse, Image Resizer, Measure Tool, PowerDisplay, PowerRename; Vicinae replaces Run | Select Linux equivalents only for features user still needs; test hotkeys and avoid collisions |
 | Twinkle Tray | Hardware + software brightness and monitor mapping | Independent display sliders, wheel affects panel display; preserve approved 5% step |
@@ -107,7 +107,10 @@ Source: [eiwosq/windows-backups](https://github.com/eiwosq/windows-backups), mai
 | `Apps/PowerToys/settings.json` | Enabled AlwaysOnTop, ColorPicker, File Explorer helpers, File Locksmith, FindMyMouse, Image Resizer, Measure Tool, PowerDisplay, PowerRename, PowerToys Run. Map functionality to Linux tools, not Windows binaries. |
 | `Apps/Twinkle Tray/settings.json` | Source hotkey step 10%, scroll step 2%, startup brightness enabled. Approved NixOS controls supersede steps; implement per-display controls with hardware and software dimming. |
 | `Apps/ShareX/HotkeysConfig.json` | Source Shift+E region, PrintScreen entire screen, Alt+PrintScreen active window, Shift+X screen recorder. Do not silently replace approved Linux shortcuts; compare coverage. |
-| `ProgramsSetup-v16.1/Assets/Windhawk/taskbar-time-tools.wh.cpp` | Found actual mod source v0.2.3. Defaults timer 30 min, adjustment 20 s; left start/pause, right reset paused timer, Shift+left/right adds/subtracts step with hold-repeat after 450 ms, accelerated after 2 s. Stopwatch left start/pause, right paused saves session, next right assigns category, middle opens actions; sessions.tsv; default visibility Ctrl+Alt+H; finish sound. These are source defaults, not verified actual user overrides. Review against NixOS implementation; preserve approved new short time display. |
+| `ProgramsSetup-v16.1/Assets/Windhawk/taskbar-time-tools.wh.cpp` and `Windhawk/UserData.whbackup` | The standalone source file is v0.2.3 and documents 30 min / 20 s defaults. The saved UserData snapshot contains v0.2.6 settings: timer 35 min, adjustment step 60 s, timer and stopwatch visible, widget visible, finish notification enabled, Ctrl+Alt+H visibility hotkey enabled. Port widget interactions and session history; use saved values as initial settings except omit Ctrl+Alt+H. |
+| `Windhawk/UserData.whbackup`: Taskbar Volume Control v1.3.1 | Scroll area is taskbar; middle-click mute enabled; Ctrl+scroll disabled; all scroll-anywhere modifiers disabled; full-screen scrolling disabled; volume step is 2. | Adapt taskbar wheel and middle-click mute in Waybar; do not add modifier-based scroll-anywhere behavior. |
+| `Windhawk/UserData.whbackup`: Taskbar Fluent Media Player v1.6.0-fix3 | Player left-click opens mini-player, right-click opens context menu; album-art double-left-click opens app; wheel over player switches tracks, wheel over album art switches sessions. Buttons are Repeat/Previous/Play/Next. | Adapt useful controls to the existing MPRIS/Waybar player, preserving the approved compact presentation. |
+| `Windhawk/UserData.whbackup`: Alt+Tab per monitor v1.2.1 | Alt+Tab switcher location is cursor monitor and visible windows are from cursor monitor; Win+Alt+Tab settings select primary monitor and all outputs' windows. | Port Alt+Tab only, scoped to the output under the pointer; omit Win+Alt+Tab. |
 | Windhawk tray/media source under `ProgramsSetup-v16.1/Assets/Windhawk/` | Split tray and media player sources present; Windows-specific implementation should not be compiled on Linux. Use for behavior comparison only; approved compact Polybar player popup and tray design remain. |
 | `Apps/Docker Desktop/CLI/daemon.json` | BuildKit GC enabled, defaultKeepStorage 20GB, experimental=false. Adapt to native rootless Engine; verify support rather than importing blindly. |
 | `Apps/Firefox/SafePrefs.js` | Bookmarks toolbar always, download button stays visible, top sites and new-tab widgets disabled. Containers and handlers present; review and selectively map, not raw browser sessions. |
@@ -119,9 +122,42 @@ Source: [eiwosq/windows-backups](https://github.com/eiwosq/windows-backups), mai
 | GIMP, VLC, SumatraPDF, qBittorrent | Text configs present/read at preliminary level; SumatraPDF dark theme verified, VLC has active UI/subtitle/playback/key settings. Deeper option-by-option review pending. |
 | Obsidian, Steam, DaVinci, PowerToys state, other application data | Inventoried but not exhaustively read. Review only needed settings and selected program-specific configuration; exclude caches/session/account state. The backup includes database/session/cookie filenames and Docker CLI state; this is a risk indicator, not confirmation of exposed live secrets. Do not mirror whole directories into NixOS. |
 
+## Windhawk hotkey and input decision register — 2026-12-27
+
+Source: `Windhawk/UserData.whbackup`, format `windhawk-user-data-v1`, with 16 stored mod records. The backup contains mod IDs, versions, source text and settings, but no explicit per-mod enabled/running flag. The values below are saved settings, not proof that each mod was active at backup time.
+
+| Saved source behavior | Saved setting | Target decision |
+| --- | --- | --- |
+| Right Alt acts as Left Ctrl | Enabled | Port through a low-level keyboard remapper; test modifier release and chords |
+| Ctrl+Esc inserts grave | Enabled | Keep as a system-level Sway binding |
+| Ctrl+Alt+G / Ctrl+Alt+Shift+G inserts grave/tilde | Disabled | Exclude; Ctrl+Esc is the grave-entry shortcut |
+| Ctrl+Alt+D / Ctrl+Alt+Shift+D inserts ё/Ё | Disabled | Exclude |
+| CapsLock tap switches language | Disabled | Exclude; physical grave switches US/RU |
+| Ctrl+CapsLock / CapsLock+Ctrl toggles Caps Lock | Enabled | Exclude; preserve native Caps Lock behavior |
+| Left Alt+Q → Alt+F4 | Enabled in source settings | Exclude; Alt+F4 remains Sway's close-window shortcut; Alt+Q has no custom action |
+| Left Alt+W → Alt+Q | Enabled in source settings | Exclude; Alt+W remains Sway's tabbed-layout command |
+| Ctrl+Alt+T launches Windows Terminal | Enabled | Adapt to the already-approved Kitty binding |
+| Left Win + physical SC029 → Win+Up | Enabled | Exclude; no replacement needed |
+| Win+Alt+C copies Explorer paths | Enabled | Replace with Ctrl+Shift+C inside Yazi only; copy selected filesystem paths |
+| Fn-like Menu/Help navigation | Enabled; source=auto (Menu and Help) | Adapt: Menu/Help + arrows → Home/End/Page Up/Page Down; + Backspace → Delete |
+| Standalone Win blocking | Enabled | Exclude; no blocking needed in Sway |
+| Standalone Left Alt blocking | Enabled | Exclude; no blocking needed |
+| Win+A / Win+Z held scroll | Enabled | Adapt to Super+A / Super+Z; preserve hold-to-scroll semantics |
+| Win+Alt+A speed toggle | Enabled; slow=20, fast=45 | Adapt to Super+Alt+A; starts in slow mode each session |
+| XButton2 / XButton1 held scroll | Enabled | Adapt to mouse-input handler; up/down respectively |
+| Alt+Tab monitor-local switcher | cursor output; cursor-output windows | Port as a separate switcher scoped to the output under the pointer |
+| Win+Alt+Tab switcher | primary output; all outputs' windows | Exclude |
+| TimeTools Ctrl+Alt+H visibility hotkey | Enabled | Exclude; retain timer/stopwatch widget interactions without this shortcut |
+| F1 Blocker | Mod record present; no settings payload | Exclude as requested |
+| Taskbar Volume Control | middle-click mute enabled; volume wheel over taskbar | Adapt volume wheel and middle-click mute in Waybar |
+
+The per-shortcut panel must expose an independent switch for each retained key or input action. Related pairs are not forced into one switch: the two mouse buttons, scroll directions, speed toggle, grave entry, tilde entry, layout switch, Right Alt remap, Fn-like navigation and monitor-local switcher are individually controllable. No global all-hotkeys switch replaces these controls.
+
+The layout switch is the unmodified physical grave key (standard PC keyboard XKB keycode 49). `Ctrl+Esc` types the literal grave; `Ctrl+Alt+Shift+T` types a literal tilde. The latter is retained in the target design even though the saved `graveTilde` setting in this backup is disabled.
+
 ## Windhawk audit status — pending
 
-The current review is preliminary, not a complete Windhawk audit. The backup inventory identifies the taskbar TimeTools source (v0.2.3) and separate tray/media source files, but the complete set of installed/enabled mods and each mod's actual user-specific configuration has not yet been established. The TimeTools notes describe source defaults and do not prove that those values match the user's active settings. It would therefore be inaccurate to claim that all Windhawk ideas have already been analysed or that their migration is complete.
+The saved `Windhawk/UserData.whbackup` has now been inspected: it contains 16 mod records with embedded source and saved settings, including the Hotkeys (AHK port) v1.1.0 configuration. The backup does not contain an explicit enabled/running flag per mod, so it establishes saved settings but not which mods were active at the moment of backup. The complete migration of all 16 mods and their non-keyboard behaviors remains pending; accepted and rejected keyboard/input behaviors are recorded in the decision register below.
 
 Before final integration, review the installed mod list and available configuration/source for every active mod. For each one, record its intended user-visible behavior, distinguish portable intent from Windows-only implementation, classify it as Port / Adapt / Recreate / Exclude / Unavailable, map it to a Linux-native component where possible, and document any lost behavior, dependencies, hotkey collisions and runtime acceptance tests. Do not execute Windows mod binaries on Linux.
 
