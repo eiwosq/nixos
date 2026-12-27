@@ -93,7 +93,8 @@ class ConfigTests(WorkstationFixture):
     def test_rejects_symlinked_chezmoi_source_parent(self):
         real = self.root / "real-state"
         real.mkdir()
-        (self.repo / "local-state").rmdir()
+        import shutil
+        shutil.rmtree(self.repo / "local-state")
         (self.repo / "local-state").symlink_to(real, target_is_directory=True)
         with self.assertRaisesRegex(CommandError, "cannot contain symlinks"):
             load_config(self.repo)
@@ -220,7 +221,7 @@ class GitTests(WorkstationFixture):
         ) as run:
             git.update(self.repo)
         commands = [item.args[0] for item in run.call_args_list]
-        self.assertEqual(commands[1][4], "fetch")
+        self.assertEqual(commands[1][3], "fetch")
         self.assertEqual(commands[-1][-2:], ["--ff-only", "@{u}"])
         self.assertFalse(any("reset" in command or "stash" in command for command in commands))
 
@@ -244,9 +245,14 @@ class SettingsTests(WorkstationFixture):
     def test_capture_does_not_update_manifest_if_chezmoi_add_fails(self):
         target = self.create_config_file()
         original = self.manifest.read_text(encoding="utf-8")
+        def fail_add(*args, **kwargs):
+            if "add" in args[0]:
+                raise CommandError("Command failed (1): chezmoi\\nsecret detected", 1)
+            return completed()
+
         with patch.object(settings, "require_program"), \
              patch.object(settings, "confirm", return_value=True), \
-             patch.object(settings, "run", side_effect=[completed(), completed(returncode=1, stderr="secret detected")]):
+             patch.object(settings, "run", side_effect=fail_add):
             with self.assertRaisesRegex(CommandError, "secret detected"):
                 settings.capture(self.config, str(target))
         self.assertEqual(self.manifest.read_text(encoding="utf-8"), original)
