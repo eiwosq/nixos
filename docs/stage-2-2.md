@@ -13,7 +13,7 @@
 - System input remapping is configured with keyd: Right Alt → Left Ctrl, and holding Menu or Help activates the navigation layer (arrows → Home/End/PageUp/PageDown; Backspace → Delete). Hardware IDs remain wildcard until the physical keyboard inventory is available.
 - Held scrolling is implemented for Super+A/Super+Z and XButton1/XButton2. Each direction has independent persisted enablement; Super+Alt+A switches slow/fast rates. The backend uses a dedicated uinput wheel device. NixOS uinput support and the user's uinput group are enabled declaratively.
 - Per-application floating rules are implemented through the Vicinae script command **Window behavior for this application**. It identifies Wayland apps by `app_id`, XWayland apps by `class`, and includes `instance` only when multiple distinct instances share a class. The three actions are Always tile, Always float and Reset to default. Choices are stored atomically under `$XDG_STATE_HOME/sway/window-rules.json`; one Sway IPC subscription applies them to newly created windows without polling.
-- Alt+Tab and Alt+Shift+Tab cycle ordinary application windows on the output containing the focused window. This is an explicit fallback: Sway IPC does not expose pointer coordinates, so the implementation does not yet meet the stricter "output under pointer" requirement. Dialogs and transient utility windows are excluded from the switcher.
+- Alt+Tab and Alt+Shift+Tab query pointer coordinates through the pinned Nixpkgs wl-find-cursor client and select ordinary application windows only on the Sway output rectangle containing that position. The switcher uses the tree's focus order, includes floating application windows, excludes dialogs/transient windows, and reports errors instead of silently switching on another output if the pointer query or rectangle match fails. The client's global-coordinate behavior still requires confirmation on the actual Sway/wlroots session.
 - Screen locking and display power management are implemented declaratively: one systemd user lock service handles manual, 300-second idle, logind-requested and pre-suspend locking; it reports readiness only after swaylock confirms the compositor lock. A separate swayidle instance starts at that transition, powers every connected output off after 60 seconds without input, powers them on after activity or resume, and leaves swaylock active until authentication.
 
 ## 2.2.2 — Yazi file manager
@@ -41,13 +41,13 @@ Implemented declaratively for the Sway session:
 - Super+Shift+X starts a region recording; while a recording is active the same shortcut pauses or resumes it. Pauses close the current wf-recorder segment and resume with a new segment, so paused time contributes no frames or elapsed recording time. Segments are merged on stop; if merging fails, source segments are retained for recovery.
 - The recorder status command emits Waybar custom-module JSON with recording, paused, saving and idle states. The actual Waybar module/panel is still a separate pending integration item.
 
-The main output is selected by the configured make/model/serial tuple when available. Until the real monitor identity is recorded, the existing deterministic output-name fallback remains in effect.
+The main output is selected with the workstation-display select-main command after inspecting workstation-display list --modes. Unique make/model/serial identity is preferred; connector-based selection requires the explicit --allow-connector-fallback option and remains bound to that connector. The workstation-display set command validates the selected mode against Sway's reported mode list and saves position/scale values to a mutable Sway include file. No EDID, mode, scale or position is pre-populated or guessed.
 
 ## 2.2.4 — Waybar
 
 Implemented declaratively in Home Manager:
 
-- The panel is 25 px high, uses the shared Atom One Dark palette and runs at the bottom of exactly one selected Sway output. The runner selects the configured make/model/serial identity when available, otherwise uses a deterministic active-output fallback; output events and hotplug restart only the panel and its tray host.
+- The panel is 25 px high, uses the shared Atom One Dark palette and runs at the bottom of exactly one selected Sway output. Before an explicit main-output selection, the runner uses a deterministic first-run fallback. Once a main output is selected, its unique make/model/serial identity (or explicitly opted-in connector fallback) becomes authoritative; if it is disconnected or ambiguous, the runner keeps Waybar off rather than moving it to a different monitor. Output events and hotplug restart only the panel and its tray host.
 - Preserved Sway workspaces, timer, stopwatch, recording and default-microphone modules. Timer/stopwatch state and append-only action history remain under `$XDG_STATE_HOME/workstation-panel`; timer duration can be set from the panel and stopwatch values can be copied to the Wayland clipboard.
 - Added CPU and memory utilization, GPU utilization where the AMD sysfs or NVIDIA interface is available, running Docker container count, averaged battery charge, power profile, US/RU keyboard layout, network connection/Wi-Fi signal and default-route throughput.
 - Added PipeWire output and input controls. The output indicator uses the current default sink; its menu can switch devices without changing their stored volume/mute levels, apply a level or mute. The microphone menu operates on the current default source; the global Ctrl+Alt+M shortcut continues to toggle only its mute state. The microphone status may show a direct active capture link, which is not proof of audible recording.
@@ -75,12 +75,44 @@ Validation:
 - Added static regression checks for Kitty settings/keybindings, module imports, duplicate package ownership, Wayland-native Zsh helpers and the Kitty/Yazi conditional-key handoff. They have not yet been executed.
 - Nix evaluation/build, Kitty/Yazi preview and bidirectional drag-and-drop, clipboard PRIMARY/CLIPBOARD semantics, tab/pane interaction, running-process close confirmation, font metrics and Shell Integration require final/physical validation.
 
+## 2.2.6 — Pointer-local switching and display configuration
+
+Implemented declaratively:
+
+- Added the locked Nixpkgs wl-find-cursor client to the window-switcher runtime. Alt+Tab queries pointer coordinates, maps them against active Sway output rectangles (including negative logical origins) and cycles application windows in that output's focus order.
+- If the pointer query fails, no output contains the position, or the position overlaps multiple active outputs, the switcher reports an error and does not change focus. It does not fall back to the focused window's output.
+- Added the workstation-display command: list [--modes], select-main, set, remove, show and apply.
+- Stable make/model/serial identities are preferred. Connector binding requires the explicit --allow-connector-fallback option and is documented as connector-dependent.
+- Requested modes are verified against the mode list Sway reports before being stored. Scale is range-checked; positions accept signed logical coordinates. Settings are kept outside the Nix store under XDG_CONFIG_HOME/workstation/displays.json; generated Sway directives live in a writable outputs.conf include.
+- When an explicitly selected main EDID is missing or ambiguous, Waybar remains off instead of moving to another active output. Before the first selection only, it uses a deterministic temporary fallback.
+
+Usage after starting the Sway session:
+
+    workstation-display list --modes
+    workstation-display select-main DP-1
+    workstation-display set DP-1 --mode 2560x1440@144 --scale 1.25 --position 0,0
+    workstation-display show
+
+The sample connector and mode values above demonstrate syntax only; use values reported by workstation-display list --modes. If the monitor does not expose a stable serial, connector fallback must be explicitly opted into.
+
+Runtime validation still required: verify that wl-find-cursor -p provides coordinates matching Sway's global logical output rectangles on the installed Sway/wlroots versions, test Alt+Tab on both displays and during rapid pointer movement, and verify hotplug and mixed-DPI positions/scales. No display values are set in the repository.
+
+## 2.2.7 — Wallpaper and Simp1e One Dark cursor
+
+Implemented declaratively:
+
+- Added a Sway-session swaybg service controlled by the workstation-wallpaper command. Its initial selection is the existing One Dark background color.
+- Commands: workstation-wallpaper set PATH, solid #RRGGBB, current and reset.
+- The selected image path or solid color is persisted in private mutable state under XDG_STATE_HOME/workstation-wallpaper. It is independent from Stylix and does not change the active Base16 palette.
+- Added a reproducible post-generation Xcursor recoloring step to the existing Nixpkgs Simp1e package. Dark pixels become #282C34, neutral fills become #ABB2BF, and colored details map to the approved One Dark accents while preserving Xcursor geometry, hotspots, alpha and animation timing.
+- The active Home Manager pointer cursor now selects the generated Simp1e-One-Dark theme.
+
+Runtime validation still required: build the recolored cursor derivation, visually inspect pointer roles and shapes, test GTK and XWayland cursor integration, and verify wallpaper image/solid persistence after relogin. The recoloring is a deterministic binary post-processing step over the Nixpkgs-generated Simp1e cursors; it does not patch upstream source files or modify upstream files in the Nix store.
+
 ## Still pending within the broader desktop migration
 
-- **Pointer-local Alt+Tab:** the current implementation uses the output containing the focused window. It does not satisfy the accepted cursor-output behavior. Sway IPC does not expose pointer coordinates; do not substitute the current fallback and claim equivalence.
-- **Custom Simp1e One Dark cursor:** the current profile still selects the packaged `Simp1e-Breeze-Dark` variant. The custom One Dark recolouring/package is not implemented.
-- **Physical display finalization:** collect EDIDs, choose the designated main display, set actual output positions/scales and verify panel fit, popup anchoring, tray overflow, hotplug/reconnect, DDC/backlight access and brightness step behavior.
-- **Wayland runtime acceptance:** verify Kitty/Yazi graphics previews, clipboard separation, trash/restore, all plugins, archive actions, shared bookmarks, MIME handlers and native DnD with both Wayland and XWayland applications. Verify Sway bindings in both keyboard layouts, floating rules, keyd/uinput mouse/keyboard behavior, locking/suspend/resume and capture/recording on each output.
+- **Physical display finalization:** run workstation-display list --modes, select the actual main display, then set real modes, logical positions and scales. Test panel fit, popup anchoring, tray overflow, hotplug/reconnect, DDC/backlight access and brightness steps.
+- **Wayland runtime acceptance:** verify pointer-local Alt+Tab and wl-find-cursor coordinate semantics; Kitty/Yazi previews, clipboard separation, trash/restore, plugins, archive actions, shared bookmarks, MIME handlers and bidirectional DnD with Wayland and XWayland applications; Sway keymaps in both layouts; keyd/uinput; locking/suspend/resume; wallpaper and cursor appearance; capture/recording on each output.
 - **Windhawk migration:** finish the mod-by-mod audit for the 16 saved records. The backup does not record whether each mod was enabled, so saved settings alone are not evidence of active behavior.
 - **Other desktop integrations:** verify KDE Connect pairing/transfers, Crow Translate's Sway D-Bus actions, and the remaining Waybar device-dependent behavior on the actual workstation.
 

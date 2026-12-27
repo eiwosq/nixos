@@ -317,8 +317,14 @@ def cmd_set(args: argparse.Namespace) -> int:
         x, y = parse_position(args.position)
         entry["position"] = {"x": x, "y": y}
     state["outputs"] = entries
-    apply_config(state)
+    render_output_config(entries)
+    previous = load_state()
     save_state(state)
+    try:
+        apply_config(state)
+    except Exception:
+        save_state(previous)
+        raise
     print(f"Saved output settings for {selector['selector']}")
     return 0
 
@@ -333,8 +339,13 @@ def cmd_remove(args: argparse.Namespace) -> int:
     if len(state["outputs"]) == before:
         print(f"No saved output settings for {selector['selector']}")
         return 0
-    apply_config(state)
+    previous = load_state()
     save_state(state)
+    try:
+        apply_config(state)
+    except Exception:
+        save_state(previous)
+        raise
     print(f"Removed output settings for {selector['selector']}")
     return 0
 

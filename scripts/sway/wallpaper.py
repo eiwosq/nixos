@@ -42,9 +42,11 @@ def load(default_color: str) -> dict[str, str]:
     except (OSError, ValueError) as error:
         print(f"wallpaper: cannot read selection: {error}", file=sys.stderr)
         return {"kind": "solid", "color": default_color}
+    if not isinstance(value, dict):
+        print("wallpaper: invalid saved selection; using default", file=sys.stderr)
+        return {"kind": "solid", "color": default_color}
     if (
-        isinstance(value, dict)
-        and value.get("kind") == "solid"
+        value.get("kind") == "solid"
         and isinstance(value.get("color"), str)
         and COLOR_RE.fullmatch(value["color"])
     ):

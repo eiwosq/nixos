@@ -1,3 +1,14 @@
+## Pointer-local switching, displays, wallpaper and cursor — code added 2026-12-27
+
+- Replaced focused-output Alt+Tab selection with a Wayland pointer query through the locked Nixpkgs wl-find-cursor client. The helper maps coordinates against active Sway output rectangles and cycles the focus order on that display; query failures do not trigger a different-output fallback.
+- Added workstation-display for output inventory/modes, main-output selection, validated mode/scale/position changes and applying or removing saved output rules. Its state and Sway include file live outside the Nix store.
+- Waybar treats an explicit main-output selection as authoritative. If that display is absent or ambiguous, the panel stays off rather than jumping to a different monitor. A deterministic temporary fallback is used only before the first explicit selection.
+- Added a user-session swaybg service and workstation-wallpaper selector for images and solid colors. Wallpaper state is mutable user data and cannot alter Stylix's selected One Dark palette.
+- Recolored Nixpkgs-generated Simp1e Xcursor assets in a reproducible Nix derivation and selected the new Simp1e-One-Dark pointer theme.
+- Added tests for pointer/output mapping, display identity and mode validation, output config generation, and Xcursor recoloring. These tests have not yet been executed.
+
+Nix evaluation/build and all GUI/runtime tests remain pending. In particular, wl-find-cursor -p coordinate semantics must be confirmed on the target Sway/wlroots session before treating monitor-local Alt+Tab as operationally accepted. Actual monitor EDIDs, modes, scales and positions have deliberately not been guessed.
+
 ## Kitty terminal — implemented declaratively 2026-12-27
 
 - Added a dedicated Home Manager Kitty module to the active Wayland desktop profile and removed duplicate package ownership from Sway.
@@ -42,7 +53,7 @@ Validation:
 - Held scrolling for Super+A/Super+Z and XButton1/XButton2 uses a dedicated uinput wheel device. The four directions and the speed toggle keep independent mutable state outside the Nix store. NixOS `hardware.uinput.enable` and user group access are configured.
 - Fixed the held-scroll worker CLI: background processes now use the explicit `worker <action>` subcommand instead of an invalid `--worker` option. Per-direction locks, PID ownership checks and worker-owned cleanup avoid stale-PID signalling and cleanup races.
 - Added the Vicinae script command "Window behavior for this application". Wayland identities use `app_id`; XWayland defaults to `class` and uses `instance` only where simultaneous same-class instances require disambiguation. Per-app rules are persisted atomically and applied to new windows through one Sway IPC event subscription.
-- Alt+Tab / Alt+Shift+Tab cycle normal application windows on the focused window's output. This remains an explicit fallback, not pointer-local behavior: Sway IPC does not expose pointer coordinates.
+- Alt+Tab / Alt+Shift+Tab now query pointer position through the Wayland wl-find-cursor helper and target the output rectangle under that position. Coordinate semantics and actual multi-monitor behavior remain to be verified on the target Sway/wlroots session.
 
 Validation:
 - Added hardware-independent unit tests for worker CLI dispatch and lifecycle, XWayland identity/rule matching, and output-scoped window cycling.
