@@ -120,7 +120,7 @@ This document records design decisions, not implementation status.
 - Syncthing has exactly two planned shares on the workstation: folder ID `data` at `~/Data`, and folder ID `notes` at `~/Data/Notes`. Folder IDs are lowercase and must match on both peers.
 - `Inbox/Shared` is an ordinary subdirectory, not a third Syncthing share. Use KDE Connect for quick device-to-device file exchange.
 - The Android phone is the only planned remote peer. Pair it manually; keep its device ID and other mutable Syncthing identity out of Git.
-- Folder direction types are not finalized. Do not silently assume send-only or send-and-receive modes before the first real sync.
+- Approved sync directions: on the workstation, `data` is `sendonly` and the phone's matching `data` share is `receiveonly`; `notes` is `sendreceive` on both peers. Keep the same folder IDs on both devices.
 - The `notes` share is physically nested inside `data`. This layout is retained as an explicit trade-off: Syncthing permits nested shares but documents them as unsupported and not recommended. The user will maintain `.stignore`; do not generate or manage it. The parent `data` share must exclude the nested Notes directory and the Google Drive mount path to avoid syncing those contents twice.
 
 

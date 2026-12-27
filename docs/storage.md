@@ -41,17 +41,17 @@ For the current design, keep both the phone pairing and the complete folder defi
 
 | Label | Stable folder ID | Local path | Sync direction |
 |---|---|---|---|
-| Data | `data` | `~/Data` | Not finalized |
-| Notes / Obsidian | `notes` | `~/Data/Notes` | Not finalized |
+| Data | `data` | `~/Data` | Workstation: `sendonly`; phone: `receiveonly` |
+| Notes / Obsidian | `notes` | `~/Data/Notes` | `sendreceive` on both peers |
 
 These are the only two planned Syncthing shares. `~/Data/Inbox/Shared` remains an ordinary subdirectory, not a separate share; quick file exchange with the phone uses KDE Connect. The Android phone is the only planned remote peer. Its Device ID is paired locally and is never committed.
 
 The `notes` folder is nested inside the `data` folder. Syncthing's FAQ says nested shares are possible, but are not supported, recommended or specifically designed for. The chosen layout is retained with that caveat. The user will create and maintain `.stignore` manually; do not generate it in Nix or commit it. The parent `data` share must ignore the nested Notes directory and `Local/Google Drive`, so those contents are not included in both shares.
 
-Folder direction types have not been finalized. Do not create the real shares with assumed send-only/send-and-receive settings. Once the direction is confirmed:
+These direction types are approved. Configure them exactly as shown on the workstation and phone. Before adding the real data, test the behavior with disposable folders:
 
 1. After the target system is installed, open `http://127.0.0.1:8384` and pair the Android phone manually.
-2. Add disposable test folders on both peers using the IDs `data` and `notes`, and the intended direction modes. Test create, edit and delete propagation in each direction.
+2. Add disposable test folders on both peers using the IDs `data` and `notes`: workstation `data` = Send Only, phone `data` = Receive Only; `notes` = Send & Receive on both. Test create, edit and delete propagation in each direction.
 3. Check ignored paths, conflicts, offline peer recovery, service restart and a Home Manager re-activation. Confirm GUI-created device and folder definitions persist.
 4. Only after the tests pass, add the real `~/Data` and `~/Data/Notes` folders. Never use the original data as the first sync test.
 
