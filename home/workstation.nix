@@ -16,6 +16,7 @@
   # Stylix is imported by the NixOS integration. Keep both widget toolkits
   # explicitly enabled for the central One Dark palette.
   stylix.targets = {
+    vscode.enable = true;
     gtk.enable = true;
     qt = {
       enable = true;

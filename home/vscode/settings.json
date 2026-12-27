@@ -45,7 +45,7 @@
   "git.openRepositoryInParentFolders": "never",
   "window.customTitleBarVisibility": "never",
   "editor.emptySelectionClipboard": false,
-  "workbench.colorTheme": "Default Dark Modern",
+  "workbench.colorTheme": "Stylix",
   "window.restoreWindows": "all",
   "window.openFoldersInNewWindow": "off",
   "window.openFilesInNewWindow": "off",
@@ -145,19 +145,6 @@
     "--background-index",
     "--header-insertion=iwyu"
   ],
-  "workbench.colorCustomizations": {
-    "editor.background": "#282C34",
-    "editor.foreground": "#ABB2BF",
-    "sideBar.background": "#21252B",
-    "activityBar.background": "#21252B",
-    "activityBar.foreground": "#ABB2BF",
-    "statusBar.background": "#21252B",
-    "statusBar.foreground": "#ABB2BF",
-    "titleBar.activeBackground": "#21252B",
-    "titleBar.activeForeground": "#ABB2BF",
-    "titleBar.inactiveBackground": "#21252B",
-    "titleBar.inactiveForeground": "#5C6370"
-  },
   "files.enableTrash": true,
   "window.titleBarStyle": "native",
   "window.menuBarVisibility": "hidden",

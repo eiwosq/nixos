@@ -9,13 +9,13 @@
 - Imported `stylix.nixosModules.stylix` into the evaluation target.
 - Extended `home/theme.nix` into the single `one-dark` theme profile. The original semantic colors remain unchanged; matching Base16 slots reference those values. The remaining Base16 neutral/accent slots come from the published OneDark scheme.
 - Enabled Stylix with dark polarity and an explicit Base16 scheme. There is no wallpaper configured, and Stylix therefore cannot infer or silently replace the selected palette from an image.
-- Enabled the Stylix GTK and Qt Home Manager targets. Qt uses the `qtct` platform theme and Stylix's Base16 Kvantum theme.
+- Enabled the Stylix VS Code, GTK and Qt Home Manager targets. VS Code uses Stylix's generated Base16 theme; its existing FiraCode editor font and Noto Sans GTK/Qt font are supplied as the Stylix font families. Its One Dark panel colors come from the shared semantic palette. Qt uses the `qtct` platform theme and Stylix's Base16 Kvantum theme.
 - Added `/etc/workstation/theme` containing `one-dark` so the active theme ID is available to future tools.
 
 ## Scope deliberately left for later parts
 
 - Sway, Waybar and Kitty target settings are not enabled as those applications are not implemented yet.
-- Font, cursor and icon configuration belongs to later desktop stages.
+- The remaining font sizes, emoji package confirmation, cursor and icon configuration belong to later desktop stages.
 - Wallpaper selection remains a separate feature.
 - The theme-switching CLI remains deferred until a physical workstation output and another validated theme exist.
 
