@@ -66,9 +66,9 @@ Nix evaluation/build and runtime acceptance for the new packages remain pending.
 | qBittorrent | Package and BitTorrent/magnet MIME associations are active | Recreate download paths, categories, RSS and watched folders manually; BT_backup/session state was not available | Downloads use the final paths; no stale Windows paths or restored sessions |
 | 7-Zip / archives | Yazi archive integration and RAR-capable 7-Zip dependency are configured | Runtime-test create/extract/preview, encrypted archives and Unicode paths | All archive operations occur inside Yazi; no second archive manager |
 
-**Important:** The active storage implementation is selective. \`home/storage.nix\` does not import the legacy archive GUI, p7zip package or Xarchiver MIME associations. Syncthing's peer IDs, folder paths and folder definitions remain local mutable setup; \`overrideDevices = false\` and \`overrideFolders = false\` preserve GUI-created state.
+**Important:** The active storage implementation is selective. `home/storage.nix` does not import the legacy archive GUI, p7zip package or Xarchiver MIME associations. Syncthing's peer IDs, folder paths and folder definitions remain local mutable setup; `overrideDevices = false` and `overrideFolders = false` preserve GUI-created state.
 
-See [storage.md](storage.md) for the folder IDs, sync modes and safe setup procedure. The planned stable folder IDs are \`mine\`, \`shared\` and \`obsidian\`; paths must be chosen after filesystem planning. Test each sync mode against disposable copies before adding real data.
+See [storage.md](storage.md) for the folder IDs, sync modes and safe setup procedure. The planned stable folder IDs are `mine`, `shared` and `obsidian`; paths must be chosen after filesystem planning. Test each sync mode against disposable copies before adding real data.
 
 **Exit gate:** Documents are runtime-verified; the real Obsidian path is set; Syncthing is paired and tested with disposable folders before real folders; VeraCrypt mount/unmount and qBittorrent download paths are verified; all archive operations remain inside Yazi.
 
