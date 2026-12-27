@@ -1,3 +1,10 @@
+## Waybar interaction refinement — code added 2026-12-27
+
+- Reordered the panel to the accepted left/right module groups and added muted One Dark separators.
+- Replaced the MPRIS widget's empty stopped state with a custom renderer that always shows a no-track placeholder; playing/paused metadata is rendered compactly with full metadata in the tooltip.
+- Wired microphone click to mute the current default source, right-click to input selection, and middle-click to advanced sound settings. The phone indicator opens KDE Connect; date opens GNOME Calendar; battery opens power profiles.
+- Added pure music-formatting and static module-configuration tests. They have not been executed.
+
 ## Pointer-local switching, displays, wallpaper and cursor — code added 2026-12-27
 
 - Replaced focused-output Alt+Tab selection with a Wayland pointer query through the locked Nixpkgs wl-find-cursor client. The helper maps coordinates against active Sway output rectangles and cycles the focus order on that display; query failures do not trigger a different-output fallback.

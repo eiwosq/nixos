@@ -109,6 +109,19 @@ Implemented declaratively:
 
 Runtime validation still required: build the recolored cursor derivation, visually inspect pointer roles and shapes, test GTK and XWayland cursor integration, and verify wallpaper image/solid persistence after relogin. The recoloring is a deterministic binary post-processing step over the Nixpkgs-generated Simp1e cursors; it does not patch upstream source files or modify upstream files in the Nix store.
 
+## 2.2.8 — Waybar interaction refinement
+
+Implemented declaratively:
+
+- Reordered Waybar to the approved arrangement: workspaces; sync/phone; CPU/RAM/GPU/Docker; timer/stopwatch; music; tray; then recording/microphone/camera, network, sound, brightness/layout, date and battery.
+- Added a dedicated MPRIS status renderer that always emits a visible "No track" state when no player or active track is available. Playing/paused tracks display a 12-cell title; full artist/title/album/player remain in the tooltip. Unicode wide characters count as two display cells.
+- Music left-click toggles playback, middle-click stops, right-click opens rmpc, and the wheel adjusts the active player's volume. Previous/next/repeat/shuffle remain in rmpc.
+- Microphone left-click toggles mute on the current default source without switching devices; right-click opens the input selection/gain menu; middle-click opens advanced input settings.
+- The phone widget opens KDE Connect; the clock opens GNOME Calendar and shows the weekday; the computer-battery widget opens the power-profile menu.
+- Added muted One Dark dividers between module groups, without a divider at the bar edges or center.
+
+Runtime checks remain required: verify KDE Connect and GNOME Calendar executable names on the built system, test playerctl with MPD/mpv, check separator placement and one-line fit at actual display scales.
+
 ## Still pending within the broader desktop migration
 
 - **Physical display finalization:** run workstation-display list --modes, select the actual main display, then set real modes, logical positions and scales. Test panel fit, popup anchoring, tray overflow, hotplug/reconnect, DDC/backlight access and brightness steps.

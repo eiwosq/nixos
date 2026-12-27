@@ -61,6 +61,14 @@ let
     '';
   };
 
+  music = pkgs.writeShellApplication {
+    name = "workstation-music";
+    runtimeInputs = [ pkgs.python3 pkgs.playerctl ];
+    text = ''
+      exec python3 ${../scripts/waybar/music.py}
+    '';
+  };
+
   recordingStatus = pkgs.writeShellApplication {
     name = "workstation-recording-status";
     runtimeInputs = with pkgs; [ python3 systemd ];
@@ -151,32 +159,32 @@ let
 
     "modules-left" = [
       "sway/workspaces"
-      "custom/timer"
-      "custom/stopwatch"
-      "mpris"
       "custom/syncthing"
       "custom/phone"
+      "cpu"
+      "memory"
+      "custom/gpu"
       "custom/docker"
+      "custom/timer"
+      "custom/stopwatch"
+      "custom/music"
+      "tray"
+      "custom/tray-overflow"
     ];
 
     "modules-center" = [ ];
 
     "modules-right" = [
-      "cpu"
-      "memory"
-      "custom/gpu"
-      "network"
-      "custom/brightness"
-      "pulseaudio"
-      "custom/microphone"
-      "sway/language"
-      "custom/camera"
       "custom/recording"
-      "custom/battery"
-      "custom/power-profile"
-      "tray"
-      "custom/tray-overflow"
+      "custom/microphone"
+      "custom/camera"
+      "network"
+      "pulseaudio"
+      "custom/brightness"
+      "sway/language"
       "clock"
+      "custom/power-profile"
+      "custom/battery"
     ];
 
     "sway/workspaces" = {
@@ -216,29 +224,21 @@ let
       "on-scroll-down" = "${panel}/bin/workstation-panel stopwatch down";
     };
 
-    mpris = {
+    "custom/music" = {
+      exec = "${music}/bin/workstation-music";
+      "return-type" = "json";
       interval = 2;
-      format = "{player_icon} {dynamic}";
-      "format-paused" = "Ⅱ {dynamic}";
-      "format-stopped" = "";
-      "dynamic-len" = 18;
-      "title-len" = 18;
-      "artist-len" = 12;
-      "player-icons" = {
-        default = "󰐊";
-        mpd = "󰝚";
-        mpv = "󰐊";
-      };
-      "status-icons" = {
-        playing = "󰏤";
-        paused = "󰐊";
-        stopped = "󰓛";
-      };
-      "on-click" = "playerctl play-pause";
-      "on-click-middle" = "playerctl previous";
-      "on-click-right" = "playerctl next";
+      format = "{text}";
       tooltip = true;
+      escape = true;
+      "max-length" = 20;
+      "on-click" = "playerctl play-pause";
+      "on-click-right" = "kitty --title Music -- rmpc";
+      "on-click-middle" = "playerctl stop";
+      "on-scroll-up" = "playerctl volume 0.05+";
+      "on-scroll-down" = "playerctl volume 0.05-";
     };
+
 
     "custom/syncthing" = {
       exec = "${status}/bin/workstation-waybar-status syncthing";
@@ -255,7 +255,7 @@ let
       interval = 30;
       format = "{text}";
       tooltip = true;
-      "on-click" = "kdeconnect-cli --refresh";
+      "on-click" = "kdeconnect-app";
     };
 
     "custom/docker" = {
@@ -303,8 +303,9 @@ let
       interval = 2;
       format = "{text}";
       tooltip = true;
-      "on-click" = "${audio}/bin/workstation-audio mic menu";
-      "on-click-right" = "pavucontrol --tab=4";
+      "on-click" = "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
+      "on-click-right" = "${audio}/bin/workstation-audio mic menu";
+      "on-click-middle" = "pavucontrol --tab=4";
     };
 
     pulseaudio = {
@@ -370,6 +371,7 @@ let
       interval = 10;
       format = "{text}";
       tooltip = true;
+      "on-click" = "${status}/bin/workstation-waybar-status power-profile menu";
       "hide-empty-text" = true;
     };
 
@@ -403,8 +405,9 @@ let
 
     clock = {
       interval = 30;
-      format = "{:%d/%m %H:%M}";
+      format = "{:%a %d/%m %H:%M}";
       "tooltip-format" = "{:%A, %d %B %Y}";
+      "on-click" = "gnome-calendar";
     };
   };
 in
@@ -416,6 +419,8 @@ in
     pkgs.kdePackages.kdeconnect-kde
     pkgs.pavucontrol
     pkgs.networkmanagerapplet
+    pkgs.gnome-calendar
+    music
     panel
     status
     audio
@@ -478,7 +483,7 @@ in
     #custom-brightness,
     #custom-power-profile,
     #custom-tray-overflow,
-    #mpris,
+    #custom-music,
     #network,
     #cpu,
     #memory,
@@ -486,6 +491,30 @@ in
     #pulseaudio,
     #clock {
       padding: 0 5px;
+    }
+
+    /* Quiet dividers mark groups without touching either edge or the center. */
+    #custom-syncthing,
+    #cpu,
+    #custom-timer,
+    #custom-music,
+    #tray,
+    #network,
+    #pulseaudio,
+    #clock,
+    #custom-battery {
+      border-left: 1px solid ${theme.muted};
+      margin-left: 4px;
+      padding-left: 6px;
+    }
+
+    #custom-music.playing {
+      color: ${theme.foreground};
+    }
+
+    #custom-music.paused,
+    #custom-music.stopped {
+      color: ${theme.muted};
     }
 
     #custom-timer.running {

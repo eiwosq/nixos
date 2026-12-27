@@ -59,14 +59,33 @@ class WaybarNixInterpolationTests(unittest.TestCase):
                 end = config.index("\n    };", start)
                 self.assertIn('"hide-empty-text" = true;', config[start:end])
 
-    def test_battery_widget_has_no_unrelated_power_profile_action(self):
+    def test_battery_widget_opens_available_power_profiles(self):
         config_start = SOURCE.index("  config = {")
         config_end = SOURCE.index("\nin\n{", config_start)
         config = SOURCE[config_start:config_end]
         start = config.index('"custom/battery" = {')
         end = config.index("\n    };", start)
 
-        self.assertNotIn("power-profile menu", config[start:end])
+        self.assertIn('power-profile menu', config[start:end])
+
+    def test_waybar_uses_the_approved_module_order(self):
+        self.assertIn('"custom/syncthing"\n      "custom/phone"\n      "cpu"', SOURCE)
+        self.assertIn('"custom/timer"\n      "custom/stopwatch"\n      "custom/music"', SOURCE)
+        self.assertIn('"custom/recording"\n      "custom/microphone"\n      "custom/camera"', SOURCE)
+
+    def test_waybar_click_interactions_follow_the_approved_owners(self):
+        self.assertIn('"on-click" = "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";', SOURCE)
+        self.assertIn('"on-click-right" = "${audio}/bin/workstation-audio mic menu";', SOURCE)
+        self.assertIn('"on-click" = "gnome-calendar";', SOURCE)
+        self.assertIn('"on-click" = "kdeconnect-app";', SOURCE)
+
+    def test_music_module_has_a_persistent_no_track_state(self):
+        self.assertIn('"custom/music" = {', SOURCE)
+        self.assertIn('exec = "${music}/bin/workstation-music";', SOURCE)
+        self.assertNotIn('"format-stopped" = "";', SOURCE)
+
+    def test_waybar_group_dividers_use_the_shared_muted_color(self):
+        self.assertIn('border-left: 1px solid ${theme.muted};', SOURCE)
 
 
 if __name__ == "__main__":
