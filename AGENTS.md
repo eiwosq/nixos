@@ -9,10 +9,10 @@ Before planning, estimating completion, or changing files:
 3. Trace the active configuration from `flake.nix` through `hosts/audit`, `modules/workstation.nix`, and `home/workstation.nix`. A file existing in the repository does not mean it is imported or active.
 4. Read `docs/requirements.md` for approved user intent and `docs/application-migration-plan.md` for the current work order. Read detailed implementation documents only for the component being changed.
 5. For workstation configuration-management changes, read `docs/workstation-cli.md` for operator behavior and `docs/deferred-configuration-management.md` for implementation history and validation limits.
-5. Treat old audit snapshots and chronological implementation notes as evidence, not as current status. In particular, `docs/windows-coverage-audit.md` is a dated inventory snapshot; `PROJECT_STATUS.md` overrides its status claims.
-6. Separate these states in every answer: source reviewed, declared in an active module, evaluated, tests passed, package built, user setup completed, runtime accepted. Never collapse them into a single "implemented" label.
-7. Check actual CI/workflow runs before saying tests, evaluation or builds passed. A workflow definition, a test file, or a previous assistant statement is not evidence that the current HEAD passed.
-8. Do not ask the user to repeat decisions already recorded in the requirements/status files. If repository access is unavailable, say so and request the repository or relevant files rather than guessing.
+6. Treat old audit snapshots and chronological implementation notes as evidence, not as current status. In particular, `docs/windows-coverage-audit.md` is a dated inventory snapshot; `PROJECT_STATUS.md` overrides its status claims.
+7. Separate these states in every answer: source reviewed, declared in an active module, evaluated, tests passed, package built, user setup completed, runtime accepted. Never collapse them into a single "implemented" label.
+8. Check actual CI/workflow runs before saying tests, evaluation or builds passed. A workflow definition, a test file, or a previous assistant statement is not evidence that the current HEAD passed.
+9. Do not ask the user to repeat decisions already recorded in the requirements/status files. If repository access is unavailable, say so and request the repository or relevant files rather than guessing.
 
 After any implementation that changes project state, update `PROJECT_STATUS.md` and the affected migration/implementation document in the same work sequence. Record tests and builds as passed only when they were actually executed, and link the run/commit when available.
 
