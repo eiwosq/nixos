@@ -22,7 +22,10 @@ let
   base16Scheme = {
     slug = "atom-one-dark";
     scheme = "Atom One Dark";
-    author = "Lalit Magant; workstation semantic palette adaptation";
+    author = "Lalit Magant";
+    description = "OneDark palette with the workstation semantic roles preserved";
+    variant = "dark";
+    system = "base16";
     base00 = withoutHash background;
     base01 = "353B45";
     base02 = "3E4451";

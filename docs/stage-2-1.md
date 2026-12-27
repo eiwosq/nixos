@@ -1,6 +1,6 @@
 # Stage 2.1 — Stylix and Atom One Dark
 
-**Status:** configuration added; validation pending.
+**Status:** implemented; final automated validation deferred.
 
 ## Implemented
 
@@ -21,9 +21,9 @@
 
 ## Verification
 
-The Stylix and Base16 module definitions were checked against the locked 26.11-compatible sources. The Flake lock graph was assembled from the Stylix release lock and checked for dangling references before publication.
+The Stylix and Base16 module definitions were reviewed against the locked 26.11-compatible sources. The Flake lock graph was assembled from the Stylix release lock and checked for dangling references before publication. The locked module APIs and font package names were also checked against the selected Nixpkgs/Home Manager revisions.
 
-Nix parsing, evaluation, build-plan and CI results are still pending. GTK/Qt appearance, tray integration and application refresh behavior require a running graphical session. This stage does not make the `audit` output deployable: that output retains its deliberately invalid hardware placeholder and must never be booted or activated.
+Per the project workflow, automated CI is not run during intermediate stages. Final Nix parsing, evaluation, build-plan inspection and the full build are deferred to the final integration stage. GTK/Qt appearance, VS Code theme refresh and application behavior require a running graphical session. This stage does not make the `audit` output deployable: that output retains its deliberately invalid hardware placeholder and must never be booted or activated.
 
 ## Sources
 

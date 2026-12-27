@@ -1,3 +1,20 @@
+## Stage 2.1 — Stylix and Atom One Dark — implemented 2026-12-27
+
+Implemented:
+- Added Stylix from `release-26.11`, pinned to commit `7ccb2c037ad09d7e4e9ea4a6c3550409c907786e`; its Nixpkgs input follows the repository's locked Nixpkgs.
+- Corrected the nested `nur -> flake-parts` lock reference so the Stylix dependency graph resolves within the embedded Flake input.
+- Imported Stylix into the target NixOS profile and enabled Dconf for its GTK integration.
+- Turned `home/theme.nix` into the sole `one-dark` theme profile. Existing semantic roles retain their original values; the Base16 scheme supplies the remaining OneDark neutral/accent slots.
+- Enabled an explicit dark Base16 scheme, so the active palette does not depend on the wallpaper.
+- Set Stylix's monospace and sans-serif families to the existing FiraCode Nerd Font Mono and Noto Sans choices.
+- Enabled Stylix targets for VS Code, GTK and Qt in the target Home Manager profile. VS Code uses Stylix's generated theme and reads the extra panel roles from the shared semantic palette; Qt uses `qtct` and the generated Base16 Kvantum theme.
+- Exposed the active profile ID as `/etc/workstation/theme` (`one-dark`).
+
+Validation:
+- The Stylix module interfaces, Base16 scheme format, pinned font package names and lock graph were reviewed against the selected 26.11 sources.
+- CI is manual-dispatch-only while implementation is in progress. The final Nix parse/evaluation/build checks and GUI verification are deferred to the final integration stage.
+- The audit output remains evaluation-only and must never be booted or activated.
+
 ## System-wide theme switching — design accepted 2026-12-27
 
 - Atom One Dark remains the initial and only selected palette.
@@ -21,11 +38,11 @@ Implemented:
 - The old i3/X11 and Thunar modules are explicitly named as legacy and are no longer imported by the audit output.
 - No physical host or VM boot configuration was fabricated. The former broken VM Flake output was removed because the referenced boot and hardware files are not present in the repository.
 
-The new Wayland desktop entry points are placeholders only. Stage 2 implements the actual Sway session and graphical foundation. CI validation of the new audit target is pending; no full build or GUI/runtime verification is claimed.
+The Wayland entry points for Sway/session behavior remain placeholders. Stage 2.1 has implemented the Stylix theme foundation; Sway, Ly, lock/display power behavior, Waybar and Kitty are still pending. Automated checks are deferred until final integration; no full build or GUI/runtime verification is claimed.
 
 ## Historical status clarification — 2026-12-26
 
-This note described the repository state before the host split on 2026-12-27. At that time, the audit output and Home Manager profile still imported the legacy i3/X11/Polybar/WezTerm stack. Stage 1 has since separated the evaluation-only target from that prototype; see the preceding "Host split" section. The Wayland entry points are still placeholders, so this does not imply that Sway, Waybar, Kitty or Stylix have been implemented.
+This note described the repository state before the host split on 2026-12-27. At that time, the audit output and Home Manager profile still imported the legacy i3/X11/Polybar/WezTerm stack. Stage 1 has since separated the evaluation-only target from that prototype; see the preceding "Host split" section. The Wayland entry points are still placeholders, so this does not imply that Sway, Waybar or Kitty have been implemented. Stylix itself was added in Stage 2.1.
 
 ## Approved Waybar behavior updates — 2026-12-26
 
