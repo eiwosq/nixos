@@ -4,6 +4,8 @@ Personal terminal-first, keyboard-first NixOS environment for `ilumjin`, targeti
 
 Approved target: NixOS 26.11 stable, x86-64, Wayland/Sway, Waybar, Kitty, Yazi as the sole file manager, Home Manager as a NixOS module, Stylix and a centralized Atom One Dark palette. Hyprland remains a possible future alternative, not the initial target.
 
+- [Current project status](PROJECT_STATUS.md)
+- [New-chat starter prompt](docs/new-chat-prompt.md)
 - [Approved requirements](docs/requirements.md)
 - [Theme profiles and switching](docs/themes.md)
 - [Stage 2.1 implementation](docs/stage-2-1.md)
