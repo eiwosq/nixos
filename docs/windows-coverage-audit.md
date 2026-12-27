@@ -1,5 +1,8 @@
 # Windows → NixOS coverage audit
 
+> **Historical snapshot — not the current implementation status.** This audit was produced from an earlier repository revision (cfcadabda8f180de7ecba28201ab577463058db0) and predates later commits that added Git Key, Google Drive and other active modules. Do not use its "state in NixOS" claims as current facts. For current implementation status, active imports and remaining work, read the repository-root [PROJECT_STATUS.md](../PROJECT_STATUS.md). This document remains useful only as a Windows source-coverage inventory.
+
+
 **Дата аудита:** 2026-12-27  
 **Результат:** инвентаризационная сверка; конфигурация NixOS этим документом не изменяется.  
 **Проект NixOS:** main, исходный HEAD cfcadabda8f180de7ecba28201ab577463058db0.  
