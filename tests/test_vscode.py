@@ -55,14 +55,14 @@ class VSCodeIntegrationTests(unittest.TestCase):
             with self.subTest(extension=extension):
                 self.assertNotIn(extension, EDITOR)
 
-    def test_clangd_database_location_is_not_forced_globally(self):
+    def test_clangd_database_is_published_under_build(self):
         self.assertEqual(
             SETTINGS["clangd.arguments"],
             ["--background-index", "--header-insertion=iwyu"],
         )
         self.assertEqual(
             SETTINGS["cmake.copyCompileCommands"],
-            "${workspaceFolder}/compile_commands.json",
+            "${workspaceFolder}/build/compile_commands.json",
         )
         self.assertEqual(
             SETTINGS["cmake.configureSettings"]["CMAKE_EXPORT_COMPILE_COMMANDS"],
@@ -110,6 +110,8 @@ class VSCodeIntegrationTests(unittest.TestCase):
         self.assertFalse((TEMPLATES / "cmake/.vscode").exists())
         self.assertIn("CMAKE_CXX_STANDARD 17", cmake)
         self.assertIn("CMAKE_EXPORT_COMPILE_COMMANDS ON", cmake)
+        self.assertIn("/build/", (TEMPLATES / "cmake/.gitignore").read_text(encoding="utf-8"))
+        self.assertIn("build/compile_commands.json", (TEMPLATES / "cmake/README.md").read_text(encoding="utf-8"))
         self.assertIn("add_test(", cmake)
 
     def test_templates_do_not_add_launch_json(self):

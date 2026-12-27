@@ -29,9 +29,9 @@ Reusable project starters live in [`templates/vscode`](../templates/vscode/READM
 - `c17` — one-file C17 starter.
 - `cpp17` — one-file C++17 starter.
 - `make` — Make + C++17 starter using Bear to regenerate a root-level `compile_commands.json`.
-- `cmake` — CMake + C++17 starter using Ninja and CTest; global CMake Tools settings publish the compilation database for clangd.
+- `cmake` — CMake + C++17 starter using Ninja and CTest; global CMake Tools settings publish the compilation database under `build/` for clangd.
 
-The global clangd arguments do not force a fixed `--compile-commands-dir`. CMake Tools receives `CMAKE_EXPORT_COMPILE_COMMANDS=ON` globally and copies the generated database to `${workspaceFolder}/compile_commands.json` after every successful configure. clangd discovers that root-level file automatically. Consequently, ordinary CMake projects do not need a project-level `.vscode/settings.json`, `.clangd` file or manual compile-database path. The global `cmake.configureOnOpen` remains disabled; when opening a new CMake project, run `CMake: Configure` once. The copy is then refreshed on subsequent successful configurations. Make projects continue to generate the same root-level database using Bear.
+The global clangd arguments do not force a fixed `--compile-commands-dir`. CMake Tools receives `CMAKE_EXPORT_COMPILE_COMMANDS=ON` globally and publishes the generated database at `${workspaceFolder}/build/compile_commands.json` after every successful configure. clangd discovers the `build/` database automatically. Consequently, ordinary CMake projects do not need a project-level `.vscode/settings.json`, `.clangd` file or manual compile-database path. The global `cmake.configureOnOpen` remains disabled; when opening a new CMake project, run `CMake: Configure` once. The copy is then refreshed on subsequent successful configurations. Make projects continue to generate a root-level database using Bear.
 
 ## Deliberate omissions
 

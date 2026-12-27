@@ -164,5 +164,5 @@
     "Work"
   ],
   "workbench.iconTheme": "vscode-jetbrains-icon-theme-2023-dark",
-  "cmake.copyCompileCommands": "${workspaceFolder}/compile_commands.json"
+  "cmake.copyCompileCommands": "${workspaceFolder}/build/compile_commands.json"
 }
