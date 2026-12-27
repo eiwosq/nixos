@@ -1,4 +1,4 @@
-# Stage 2.2 — Sway session foundation
+# Stage 2.2 — Wayland desktop migration
 
 **Status:** in progress. This is the first implementation slice of the broader Wayland desktop stage, not completion of all 2.x work.
 
@@ -16,10 +16,23 @@
 - Alt+Tab and Alt+Shift+Tab cycle ordinary application windows on the output containing the focused window. This is an explicit fallback: Sway IPC does not expose pointer coordinates, so the implementation does not yet meet the stricter "output under pointer" requirement. Dialogs and transient utility windows are excluded from the switcher.
 - Screen locking and display power management are implemented declaratively: one systemd user lock service handles manual, 300-second idle, logind-requested and pre-suspend locking; it reports readiness only after swaylock confirms the compositor lock. A separate swayidle instance starts at that transition, powers every connected output off after 60 seconds without input, powers them on after activity or resume, and leaves swaylock active until authentication.
 
+## 2.2.2 — Yazi file manager
+
+Implemented declaratively in Home Manager:
+
+- Replaced the preliminary configuration with the approved Yazi-only workflow; removed the Thunar directory association, Xarchiver opener and custom Ctrl file-operation mappings.
+- Preserved the native three-column layout, tabs and stock file-operation/navigation keymap. Configured hidden files, symlink targets, natural case-insensitive sorting, directories first and size linemode; left preview dimensions, wrapping and cache defaults unchanged.
+- Added the approved `Ctrl+Shift+C` Yazi-only `copy path` action. It is not registered in Sway or the system input backend.
+- Added declarative, revision-pinned `yamb`, `what-size`, `ouch`, `exifaudio`, `git` and `toggle-pane` plugins. `what-size` and `exifaudio` are vendored from immutable upstream commits; the other four use the already locked Nixpkgs plugin set.
+- Configured Git status fetchers and Atom One Dark status colors, audio metadata/cover preview through ExifTool, archive preview/compression through ouch, persistent shared bookmarks and on-demand size calculation.
+- Added VS Code, document-viewer/Okular, nsxiv, mpv and Chrome associations. Archive extraction remains Yazi's native action. The XDG directory handler now launches Yazi in a new Kitty window.
+- Overrode the pinned Yazi wrapper dependencies to use RAR-capable 7-Zip and the selected preview backends; Chafa is not added. Required tools are in Yazi's runtime PATH.
+
+Runtime checks still required: Kitty graphics previews, Wayland clipboard, trash/restore, plugin actions, archive operations, two simultaneous Yazi instances sharing bookmarks, Kitty DnD in both directions with Wayland and XWayland applications, and all MIME associations. No physical or GUI testing is claimed.
+
 ## Still pending within the broader desktop migration
 
 - The pointer-local Alt+Tab scope; this needs a reliable pointer-position source beyond the currently available Sway IPC data.
-- The Yazi-only Ctrl+Shift+C selected-path copy action; implement it in Yazi's own keymap, not in Sway or the system input controls panel.
 - Waybar modules, tray overflow and hotplug behavior; Wayland screenshot annotation and the remaining recording workflows.
 - Simp1e One Dark cursor generation, final font package/size configuration, output identity and scale configuration, and physical monitor tests.
 - Complete Windhawk mod-by-mod migration audit and Waybar/desktop adaptations for reviewed useful behaviors. The saved backup identifies 16 mod records but does not encode whether each one was enabled at backup time.
@@ -32,4 +45,4 @@ The panel must not manage or duplicate Sway bindings. In particular, Super+grave
 
 ## Validation status
 
-The NixOS 26.11 Sway, Ly, swaylock, swayidle and Home Manager interfaces were inspected against the locked sources. The lock/display-power path is implemented declaratively and has six hardware-independent Python tests, but it has not yet been evaluated, built or runtime-tested in a Sway session. Manual/idle/logind/pre-suspend entry, wake-on-input while remaining locked, output hotplug during lock and resume from suspend still require runtime verification. Other GUI, input, session and hardware behavior is also untested. Repository-wide automated checks remain deferred until final integration. The audit Flake output is evaluation-only and must never be booted or activated.
+The NixOS 26.11 Sway, Ly, swaylock, swayidle, Home Manager and Yazi interfaces were inspected against the locked sources. The Sway lock/display-power path and Yazi configuration are implemented declaratively, but neither has yet been evaluated or built. Manual/idle/logind/pre-suspend entry, wake-on-input while remaining locked, output hotplug during lock and resume from suspend still require runtime verification. Yazi plugin loading, MIME dispatch, clipboard, preview, archive and Kitty DnD behavior remain untested, as do other GUI, input, session and hardware behaviors. Repository-wide automated checks remain deferred until final integration. The audit Flake output is evaluation-only and must never be booted or activated.

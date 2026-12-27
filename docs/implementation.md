@@ -1,3 +1,18 @@
+## Yazi file manager — implemented declaratively 2026-12-27
+
+- Replaced the transitional `home/yazi.nix` with the approved Yazi-only configuration. Thunar, Xarchiver and the non-approved Ctrl-based file-operation mappings were removed from this module.
+- Preserved the stock Yazi navigation, selection, copy/cut/paste, create, rename, trash, permanent-delete and tab operations. The only custom file-operation shortcut is Yazi-local `Ctrl+Shift+C` → `copy path`; it is not a Sway binding.
+- Kept the native three-column layout and standard preview settings. Enabled hidden files and symlink targets; configured natural, case-insensitive ascending sort, directories first and size linemode.
+- Added the six approved plugins. `yamb`, `ouch`, `git` and `toggle-pane` are provided by the locked Nixpkgs Yazi plugin set. `what-size` and `exifaudio` are vendored at immutable upstream commits recorded in `home/yazi-plugins/README.md`.
+- Configured persistent bookmarks in the shared user config directory, on-demand size calculation, archive preview/compression, audio metadata/cover preview, Git status fetchers and the preview-pane toggle.
+- Configured the approved One Dark theme roles and native file associations: source/text → VS Code, PDF/Office → `document-viewer`, images → nsxiv, audio/video → mpv, HTML → Chrome. Archives continue to use Yazi's built-in extraction.
+- Added the XDG directory handler `kitty-yazi.desktop`, which opens directories in a separate Kitty window running Yazi. The Home Manager shell wrapper `y` remains enabled and returns to the last directory.
+- Overrode the pinned Yazi wrapper's optional dependencies to use RAR-capable 7-Zip and the selected preview backends without adding Chafa. `file` remains part of the upstream wrapper's mandatory runtime path.
+
+Validation:
+- The Yazi 26.9.1 Home Manager option schema and pinned Nixpkgs plugin package set were inspected. The vendored plugin source commits are recorded in the repository.
+- Nix parsing/evaluation/build and GUI/runtime testing have not been run. Kitty image rendering, clipboard, trash/restore, plugin actions, archives, MIME associations, shared bookmarks and bidirectional DnD still require runtime verification.
+
 ## Sway system input and window behavior — implemented declaratively 2026-12-27
 
 - keyd provides Right Alt → Left Ctrl and the held Menu/Help navigation layer.
@@ -177,11 +192,11 @@ References:
 
 Added Home Manager Zsh with completion, autosuggestions, syntax highlighting, shared history, prefix-based arrow search, fzf/zoxide, eza/bat/delta and provisional two-line Oh My Posh prompt. Basic Git aliases and provisional Linux-native opn/reveal/cc helpers; cf/pf, backup/backup_size, git key and exact alias/prompt migration deferred until original files are supplied. No credentials or invented Git identities.
 
-Yazi design is finalized in `docs/requirements.md`. The current `home/yazi.nix` is still a legacy preliminary configuration, not the approved target: it contains custom Ctrl mappings that conflict with Kitty, fixed preview bounds, an Xarchiver opener and a Thunar directory association. Rewrite that module to match the final requirements rather than incrementally preserving those obsolete choices. The target uses Yazi as the only file manager, Home Manager-managed and revision-pinned plugins, the native Yazi keymap, Kitty's native bidirectional DnD, the FreeDesktop trash, Wayland clipboard via `wl-clipboard`, and the XDG directory handler launching Yazi in Kitty. The default file operations and keymap are intentionally retained; do not add the previously proposed Ctrl-based file-operation mappings or process detection.
+Yazi is implemented in `home/yazi.nix` as the sole file manager for the Wayland workstation. It retains the stock keymap and file operations, adds only Yazi-local `Ctrl+Shift+C` path copying and plugin actions, uses Kitty as the directory launch host, and keeps the standard preview settings. The six approved plugins are declared through Home Manager; Nixpkgs supplies `yamb`, `ouch`, `git` and `toggle-pane` from the locked package set, while `what-size` and `exifaudio` are vendored at immutable commits under `home/yazi-plugins`. No Thunar, Xarchiver, Chafa or second file manager is added by the target Yazi module.
 
-The final plugin set is `yamb.yazi`, `what-size.yazi`, `ouch.yazi`, `exifaudio.yazi`, `git.yazi` and `toggle-pane.yazi`; `gridview.yazi` plus Swayimg is optional. Pin plugin sources/commits and verify compatibility with the locked Yazi 26.9.1 instead of tracking upstream HEAD or allowing independent automatic upgrades. Home Manager's `programs.yazi.plugins` supports declarative plugin packages; use it rather than mutable one-off installation in the user's config directory. Required support packages: `file`, `wl-clipboard`, FFmpeg, a Yazi-compatible non-standalone 7-Zip package, `jq`, Poppler, `fd`, ripgrep, `resvg`, ImageMagick >= 7.1.1, `exiftool` and `ouch`; `fzf` and `zoxide` already belong to the shell toolset.
+Yazi's wrapper uses the RAR-capable 7-Zip package and only the selected preview dependencies. Its associations route source/text to VS Code, PDF and Office documents to `document-viewer`, images to nsxiv, audio/video to mpv and HTML to Chrome. Archive extraction stays with Yazi. Git status is read-only; bookmark state is mutable user data shared by all Yazi instances. This is declarative implementation status, not runtime verification.
 
-Implementation and verification still pending: rewrite `home/yazi.nix`; configure the One Dark theme, icon/status presentation, natural directory-first sorting, associations and XDG directory launcher; install and pin plugins; verify Kitty image protocol, system clipboard, FreeDesktop trash/restore, MIME handlers, preview formats, archive operations, shared bookmarks across two Yazi instances, Git status and native DnD in both directions for Wayland and XWayland. Do not claim a build or runtime success before these checks pass.
+Still required before activation: Nix evaluation/build; verify Kitty image protocol, clipboard and trash/restore; plugin loading and operations; previews for supported formats; archive compression/extraction; MIME and XDG directory handling; shared bookmarks across two Yazi instances; and Kitty DnD in both directions for Wayland and XWayland applications. No physical or GUI test has been performed.
 
 References:
 - https://yazi-rs.github.io/docs/configuration/keymap/
