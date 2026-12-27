@@ -1,0 +1,133 @@
+"""Allowlisted chezmoi operations for selected mutable application settings."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import tempfile
+
+import tomlkit
+
+from .config import WorkstationConfig
+from .process import CommandError, require_program, run, confirm
+from .safety import validate_target
+
+
+def _prefix(config: WorkstationConfig) -> list[str]:
+    require_program("chezmoi")
+    return [
+        "chezmoi",
+        "--source", str(config.source_dir),
+        "--working-tree", str(config.repo),
+    ]
+
+
+def _target_paths(config: WorkstationConfig) -> list[str]:
+    paths = []
+    for relative in config.managed_files:
+        checked, target = validate_target(config, relative, must_exist=False)
+        if checked != relative:
+            raise CommandError(f"Manifest path is not canonical: {relative}")
+        paths.append(str(target))
+    return paths
+
+
+def status(config: WorkstationConfig) -> str:
+    if not config.managed_files:
+        return "No application settings are managed yet (allowlist is empty)."
+    outputs = []
+    for target in _target_paths(config):
+        result = run(_prefix(config) + ["status", target], check=False, capture=True)
+        if result.returncode:
+            detail = (result.stderr or result.stdout).strip()
+            raise CommandError(f"chezmoi status failed for {target}: {detail}", result.returncode)
+        if result.stdout.strip():
+            outputs.append(result.stdout.strip())
+    return "\n".join(outputs) if outputs else "All allowlisted settings match their source state."
+
+
+def snapshot(config: WorkstationConfig) -> None:
+    if not config.managed_files:
+        print("No managed settings; snapshot has nothing to do.")
+        return
+    targets = _target_paths(config)
+    for target in targets:
+        if not Path(target).is_file():
+            raise CommandError(f"Managed settings file is missing: {target}")
+    run(_prefix(config) + ["re-add", *targets], cwd=str(config.repo))
+    run(["git", "-C", str(config.repo), "diff", "--", "local-state/chezmoi"], cwd=str(config.repo))
+
+
+def _write_manifest(config: WorkstationConfig, relative: str) -> None:
+    manifest = config.repo / "workstation.toml"
+    document = tomlkit.parse(manifest.read_text(encoding="utf-8"))
+    entries = document["chezmoi"]["managed_files"]
+    if relative in entries:
+        return
+    entries.append(relative)
+    old_mode = manifest.stat().st_mode & 0o777
+    descriptor, temporary = tempfile.mkstemp(prefix=".workstation.toml.", dir=config.repo)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            stream.write(tomlkit.dumps(document))
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary, old_mode)
+        os.replace(temporary, manifest)
+    except Exception:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+        raise
+
+
+def capture(config: WorkstationConfig, value: str) -> None:
+    relative, target = validate_target(config, value, must_exist=True)
+    if relative in config.managed_files:
+        raise CommandError(f"Already managed: {relative}. Use workstation snapshot instead.")
+    if not confirm(
+        f"Capture {relative} into Git-managed application settings? "
+        "Review the file for credentials and private data first."
+    ):
+        print("Capture cancelled.")
+        return
+
+    run(_prefix(config) + ["add", "--secrets=error", str(target)], cwd=str(config.repo))
+    try:
+        _write_manifest(config, relative)
+    except Exception as error:
+        raise CommandError(
+            f"chezmoi added the source file, but workstation.toml could not be updated: {error}. "
+            "Do not commit; inspect local-state/chezmoi and remove the unintended source entry."
+        ) from error
+    print(f"Captured {relative}. Review both workstation.toml and the Git diff before committing.")
+
+
+def restore(config: WorkstationConfig) -> None:
+    if not config.managed_files:
+        print("No managed settings; restore has nothing to do.")
+        return
+    prefix = _prefix(config)
+    targets = _target_paths(config)
+    diffs: list[tuple[str, str]] = []
+    for target in targets:
+        result = run(prefix + ["diff", target], check=False, capture=True)
+        if result.returncode:
+            detail = (result.stderr or result.stdout).strip()
+            raise CommandError(f"chezmoi diff failed for {target}: {detail}", result.returncode)
+        if result.stdout.strip():
+            diffs.append((target, result.stdout.rstrip()))
+    if not diffs:
+        print("No settings differ from the repository source.")
+        return
+
+    for target, diff in diffs:
+        print(f"--- {target} ---")
+        print(diff)
+    if not confirm("Apply the repository versions of these settings?"):
+        print("Restore cancelled.")
+        return
+    for target, _ in diffs:
+        run(prefix + ["apply", target], cwd=str(config.repo))
+    print("Allowlisted settings restored.")
