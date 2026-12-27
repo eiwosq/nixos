@@ -42,8 +42,8 @@ def _assert_manifest_is_managed(config: WorkstationConfig, targets: list[str]) -
     missing = sorted(set(targets) - managed)
     if missing:
         raise CommandError(
-            "workstation.toml lists files that are not managed by chezmoi:\\n"
-            + "\\n".join(f"  - {path}" for path in missing)
+            "workstation.toml lists files that are not managed by chezmoi:\n"
+            + "\n".join(f"  - {path}" for path in missing)
         )
 
 
@@ -67,7 +67,7 @@ def status(config: WorkstationConfig) -> str:
         lines.extend(f"  - {path}" for path in unlisted)
     if not config.managed_files and not managed:
         lines.append("No application settings are managed yet (allowlist is empty).")
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def snapshot(config: WorkstationConfig) -> None:
