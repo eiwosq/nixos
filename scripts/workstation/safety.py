@@ -61,6 +61,8 @@ def validate_target(config: WorkstationConfig, value: str, *, must_exist: bool =
     relative = resolved.relative_to(config.home).as_posix()
     if not relative or relative == ".":
         raise CommandError("The home directory itself cannot be captured.")
+    if not relative.startswith(".config/"):
+        raise CommandError("Only individual application configuration files under ~/.config may be captured.")
     parts = set(Path(relative).parts)
     lowered = relative.lower()
     blocked_prefixes = tuple(item.lower() for item in BLOCKED_PREFIXES)
