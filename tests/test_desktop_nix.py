@@ -11,6 +11,7 @@ KITTY = (ROOT / "home" / "kitty.nix").read_text(encoding="utf-8")
 DESKTOP = (ROOT / "home" / "desktop-wayland.nix").read_text(encoding="utf-8")
 SWAY = (ROOT / "home" / "sway.nix").read_text(encoding="utf-8")
 ZSH = (ROOT / "home" / "zsh.nix").read_text(encoding="utf-8")
+YAZI = (ROOT / "home" / "yazi.nix").read_text(encoding="utf-8")
 
 
 class KittyConfigurationTests(unittest.TestCase):
@@ -67,6 +68,31 @@ class KittyConfigurationTests(unittest.TestCase):
         package_block = SWAY.split("home.packages = with pkgs; [", 1)[1].split("];", 1)[0]
         self.assertNotIn("kitty", package_block)
         self.assertNotIn("yazi", package_block)
+
+
+    def test_kitty_yields_yazi_native_keybindings(self):
+        for key in ("ctrl+c", "ctrl+n", "ctrl+w", "ctrl+f"):
+            with self.subTest(key=key):
+                self.assertIn(
+                    f"map --when-focus-on var:in_yazi {key}",
+                    KITTY,
+                )
+
+
+class YaziKittyIntegrationTests(unittest.TestCase):
+    def test_yazi_wrapper_sets_and_clears_kitty_user_variable(self):
+        self.assertIn("SetUserVar=in_yazi=MQ==", YAZI)
+        self.assertIn("SetUserVar=in_yazi", YAZI)
+        self.assertIn('if [ -n "$KITTY_WINDOW_ID" ]; then', YAZI)
+        self.assertIn("trap 'printf", YAZI)
+        self.assertIn("' EXIT", YAZI)
+
+    def test_yazi_wrapper_keeps_the_selected_runtime_dependencies(self):
+        for package in ("exiftool", "ouch", "wl-clipboard", "nsxiv", "mpv"):
+            with self.subTest(package=package):
+                self.assertIn(package, YAZI)
+        self.assertIn('name = "yazi-workstation";', YAZI)
+        self.assertIn('substituteInPlace "$out/bin/yazi"', YAZI)
 
 
 class ZshWaylandHelperTests(unittest.TestCase):

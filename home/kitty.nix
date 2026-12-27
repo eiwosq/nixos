@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 let
   theme = import ./theme.nix;
 in
@@ -93,4 +93,14 @@ in
       "ctrl+alt+down" = "neighboring_window down";
     };
   };
+
+  # Yazi 26.9.1 owns these keys in its manager/input/completion layers.
+  # Its wrapper sets this Kitty user variable only while Yazi is running,
+  # so the general Kitty actions are disabled just for that terminal window.
+  programs.kitty.extraConfig = lib.mkAfter ''
+    map --when-focus-on var:in_yazi ctrl+c
+    map --when-focus-on var:in_yazi ctrl+n
+    map --when-focus-on var:in_yazi ctrl+w
+    map --when-focus-on var:in_yazi ctrl+f
+  '';
 }

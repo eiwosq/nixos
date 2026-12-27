@@ -66,13 +66,13 @@ Implemented declaratively through Home Manager:
 - Added `home/kitty.nix` to the active Wayland profile. Kitty uses the same semantic One Dark palette as Sway/Waybar/Yazi, FiraCode Nerd Font Mono at 10 pt, opaque background, no programming ligatures and a static beam cursor.
 - Forced Kitty's native Wayland backend. Scrollback is 100,000 lines; the scrollbar is disabled. Internal padding is 4 points (not guaranteed to equal 4 physical pixels at every scale).
 - The `splits` layout is the startup layout; `tall`, `grid` and `stack` remain enabled. The tab bar appears only with two or more tabs. Closing an OS window prompts when child processes are still active.
-- Added the approved Ctrl bindings for tabs, copy/paste-or-interrupt, scrollback search, font-size adjustment, vertical/horizontal splits and neighboring-pane focus. Unspecified Kitty defaults remain in place.
+- Added the approved Ctrl bindings for tabs, copy/paste-or-interrupt, scrollback search, font-size adjustment, vertical/horizontal splits and neighboring-pane focus. A Yazi wrapper sets a Kitty per-window user variable while Yazi is running; conditional Kitty mappings yield `Ctrl+C`, `Ctrl+N`, `Ctrl+W` and `Ctrl+F` back to Yazi's native close/history/navigation actions. `Ctrl+V` remains Kitty paste because Yazi 26.9.1 does not bind it.
 - Enabled Kitty's Zsh shell integration in `no-cursor` mode. Removed duplicate Kitty/Yazi package declarations from the Sway module because their dedicated Home Manager modules own them.
 - Replaced the remaining Thunar/X11-based Zsh helpers: `reveal` opens the target directory in a new Kitty/Yazi window, and `cc` now uses `wl-copy` instead of xclip.
 
 Validation:
 - The Home Manager module was checked against the project's pinned `release-26.11` source; Kitty's configuration keys/actions were checked against the pinned Kitty 0.51.1 interface.
-- Added static regression checks for Kitty settings/keybindings, module imports, duplicate package ownership and Wayland-native Zsh helpers. They have not yet been executed.
+- Added static regression checks for Kitty settings/keybindings, module imports, duplicate package ownership, Wayland-native Zsh helpers and the Kitty/Yazi conditional-key handoff. They have not yet been executed.
 - Nix evaluation/build, Kitty/Yazi preview and bidirectional drag-and-drop, clipboard PRIMARY/CLIPBOARD semantics, tab/pane interaction, running-process close confirmation, font metrics and Shell Integration require final/physical validation.
 
 ## Still pending within the broader desktop migration

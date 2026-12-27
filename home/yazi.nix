@@ -9,35 +9,53 @@ in
     enableZshIntegration = true;
     shellWrapperName = "y";
 
-    # The pinned Nixpkgs wrapper normally adds Chafa. Keep only the preview
-    # backends selected for this workstation, and use the RAR-capable 7-Zip.
-    package = pkgs.yazi.override {
-      _7zz = pkgs._7zz-rar;
-      optionalDeps = with pkgs; [
-        jq
-        poppler-utils
-        _7zz-rar
-        ffmpeg-headless
-        fd
-        ripgrep
-        fzf
-        zoxide
-        imagemagick
-        resvg
-      ];
-    };
-
-    # These executables are exposed to Yazi's opener/previewer processes.
-    # The main application packages are managed by their owning Home Manager
-    # modules; nsxiv and mpv are included here because the media module is
-    # deliberately not imported into the Wayland workstation profile yet.
-    extraPackages = with pkgs; [
-      exiftool
-      ouch
-      wl-clipboard
-      nsxiv
-      mpv
-    ];
+    # The pinned Nixpkgs wrapper normally adds Chafa. Keep only the
+    # selected preview dependencies and use RAR-capable 7-Zip. Wrap the
+    # executable so Kitty can temporarily yield Yazi's native Ctrl mappings.
+    package =
+      let
+        base = pkgs.yazi.override {
+          _7zz = pkgs._7zz-rar;
+          optionalDeps = with pkgs; [
+            jq
+            poppler-utils
+            _7zz-rar
+            ffmpeg-headless
+            fd
+            ripgrep
+            fzf
+            zoxide
+            imagemagick
+            resvg
+            exiftool
+            ouch
+            wl-clipboard
+            nsxiv
+            mpv
+          ];
+        };
+      in
+      pkgs.symlinkJoin {
+        name = "yazi-workstation";
+        paths = [ base ];
+        postBuild = ''
+          rm -f "$out/bin/yazi"
+          cat > "$out/bin/yazi" <<'EOF'
+#!/bin/sh
+if [ -n "$KITTY_WINDOW_ID" ]; then
+  printf '\033]1337;SetUserVar=in_yazi=MQ==\007'
+  trap 'printf "\033]1337;SetUserVar=in_yazi\007"' EXIT
+fi
+set +e
+@YAZI_REAL@ "$@"
+status=$?
+exit "$status"
+EOF
+          substituteInPlace "$out/bin/yazi" --replace-fail \
+            "@YAZI_REAL@" "${base}/bin/yazi"
+          chmod 755 "$out/bin/yazi"
+        '';
+      };
 
     settings = {
       mgr = {

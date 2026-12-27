@@ -3,7 +3,8 @@
 - Added a dedicated Home Manager Kitty module to the active Wayland desktop profile and removed duplicate package ownership from Sway.
 - Centralized terminal colors against `home/theme.nix`; configured FiraCode Nerd Font Mono, the Wayland backend, opaque One Dark colors, static beam cursor, disabled ligatures, 100k scrollback, hidden scrollbar and the requested tab/pane/key workflows.
 - Enabled Kitty Shell Integration for Zsh. Updated Zsh's `reveal` and `cc` helpers to use Kitty/Yazi and wl-clipboard rather than Thunar/xclip.
-- Added static regression tests. Nix evaluation, test execution, GUI behavior and Kitty/Yazi drag-and-drop remain pending.
+- Wrapped the Yazi executable to set/unset a Kitty user variable while Yazi runs. Kitty conditionally passes Yazi's native `Ctrl+C`, `Ctrl+N`, `Ctrl+W` and `Ctrl+F` bindings through; the same shortcuts keep their Kitty behavior in ordinary terminal shells.
+- Added static regression tests for the key handoff. Nix evaluation, test execution, GUI behavior and Kitty/Yazi drag-and-drop remain pending.
 
 ## Wayland screenshots and screen recording — implemented declaratively 2026-12-27
 
