@@ -23,6 +23,7 @@ in
     ./development.nix
     ./internet.nix
     ./connect.nix
+    ./multimedia.nix
     ./documents.nix
   ];
 
