@@ -346,10 +346,6 @@ class CliTests(WorkstationFixture):
                 self.assertEqual(args.command, command)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ProcessTests(unittest.TestCase):
     def test_run_propagates_nonzero_exit_code(self):
         with patch.object(process.subprocess, "run", return_value=completed(returncode=42, stderr="failure")):
@@ -367,3 +363,7 @@ class ProcessTests(unittest.TestCase):
         with patch.object(process.shutil, "which", return_value=None):
             with self.assertRaisesRegex(CommandError, "not found in PATH"):
                 process.require_program("nh")
+
+
+if __name__ == "__main__":
+    unittest.main()
