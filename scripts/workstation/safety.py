@@ -55,6 +55,8 @@ def validate_target(config: WorkstationConfig, value: str, *, must_exist: bool =
     resolved = lexical.resolve(strict=False)
     if not resolved.is_relative_to(config.home):
         raise CommandError("Managed target resolves outside the user's home directory.")
+    if resolved.is_relative_to(config.repo):
+        raise CommandError("Repository files cannot be captured as application settings.")
 
     relative = resolved.relative_to(config.home).as_posix()
     if not relative or relative == ".":
