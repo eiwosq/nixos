@@ -59,7 +59,7 @@ Run 50464169633 passed both jobs including the eight previous Python unit tests,
 ## Single-monitor recording selection — validation
 
 - With two outputs connected, pressing Enter in an empty selection selects the configured main output only.
-- Verify rectangular selection and recording independently on the main output and on a secondary output.
+- Verify rectangular selection and recording on the configured main output; confirm secondary outputs remain dimmed and click-through and cannot be selected or recorded.
 - Verify no selection can produce a combined image spanning two outputs; cross-output rectangles are rejected or constrained to one output.
 - Verify the dimmed-outside/clear-inside selection overlay, Enter confirmation and Escape/Skip cancellation.
 - Verify the dashed area outline remains visible throughout area recording but is excluded from the captured frames; full-main-output mode has no perimeter overlay.
