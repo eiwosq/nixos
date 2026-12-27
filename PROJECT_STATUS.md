@@ -80,7 +80,7 @@ Only nixosConfigurations.audit exists. It is a deliberately non-deployable, eval
 | Documents | Obsidian, Okular/document-viewer, LibreOffice and Qalculate are declared in active documents.nix; the document conversion cache and first-run seeds are implemented | Set the actual vault path; test PDF history/preferences, Office conversion/fallback/cache, LibreOffice fidelity and Qalculate workflows on the target |
 | Storage | Active home/storage.nix installs VeraCrypt and qBittorrent, enables Syncthing with loopback-only GUI, no tray, watcher enabled and one-hour rescan defaults; manually added peers/folders are preserved | Pair peers locally; finalize Mine/Shared/Obsidian paths and types, test on disposable copies first; set qBittorrent paths and verify VeraCrypt mount/unmount |
 | Multimedia packages | Active package-only module home/multimedia.nix declares MPD, rmpc, OBS Studio, GIMP, Parabolic and yt-dlp. mpv/nsxiv remain Yazi optional dependencies; FFmpeg/wf-recorder remain recorder/Yazi dependencies | MPD service/music path and MPRIS bridge remain separate; OBS/GIMP settings and Parabolic state are not migrated; Shotcut remains conditional. Nix evaluation/build pending |
-| Theme / icons / cursor | Stylix and One Dark are active; cursor recoloring and Papirus theme are declared | Build and visually verify generated cursor and GTK/Qt integrations |
+| Theme / icons / cursor | Stylix and the single Atom One Dark palette are active; cursor recoloring and Papirus theme are declared; `/etc/workstation/theme` exposes the selected profile ID | Build and visually verify generated cursor and GTK/Qt integrations. The approved `theme list/current/<theme-id>` activation command and per-theme Flake outputs are not implemented; they depend on the future physical workstation output and must not target `audit` |
 
 ## 4. Application scope and migration order
 
@@ -137,6 +137,7 @@ See `docs/storage.md` for pairing, folder and acceptance procedures.
 - `tests/test_storage_nix.py` adds eight static checks for active imports, selected packages, Syncthing defaults and Yazi-only archive ownership; it has not yet been executed.
 - Nix parsing/evaluation, build-plan inspection and a full audit build have not been verified on the current source revision.
 - Kitty/Yazi DnD, clipboard, trash, preview/archive plugins, and several Sway/Waybar GUI workflows need runtime testing.
+- Theme switching is incomplete: the current profile exports `one-dark`, but there is no `theme` command and no per-theme workstation Flake outputs. Implement this only after the real workstation host exists; `audit` must never be used as an activation target.
 - The physical host does not yet have its own deployable Flake output.
 
 See docs/waybar-audit.md for the specific Waybar source audit and docs/application-migration-plan.md for the detailed remaining work.
