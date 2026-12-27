@@ -109,6 +109,30 @@ class TrayStateTests(unittest.TestCase):
             path.write_text("{", encoding="utf-8")
             self.assertEqual(tray_state.load_hidden(), set())
 
+    def test_overflow_count_is_saved_and_loaded_privately(self):
+        with tempfile.TemporaryDirectory() as temporary, patch.dict(
+            os.environ, {"XDG_RUNTIME_DIR": temporary}
+        ):
+            tray_state.save_overflow_count(4)
+            self.assertEqual(tray_state.load_overflow_count(), 4)
+            path = Path(temporary) / "workstation-waybar/overflow-count"
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(path.parent.stat().st_mode & 0o777, 0o700)
+
+    def test_invalid_overflow_count_is_rejected(self):
+        for value in (-1, True, 1.5):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                tray_state.save_overflow_count(value)
+
+    def test_corrupt_overflow_count_falls_back_to_zero(self):
+        with tempfile.TemporaryDirectory() as temporary, patch.dict(
+            os.environ, {"XDG_RUNTIME_DIR": temporary}
+        ):
+            path = Path(temporary) / "workstation-waybar/overflow-count"
+            path.parent.mkdir(parents=True)
+            path.write_text("invalid", encoding="ascii")
+            self.assertEqual(tray_state.load_overflow_count(), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
