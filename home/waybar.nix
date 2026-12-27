@@ -172,7 +172,7 @@ let
       "sway/language"
       "custom/camera"
       "custom/recording"
-      "battery"
+      "custom/battery"
       "custom/power-profile"
       "tray"
       "custom/tray-overflow"
@@ -360,20 +360,13 @@ let
       tooltip = true;
     };
 
-    battery = {
+    "custom/battery" = {
+      exec = "${status}/bin/workstation-waybar-status battery";
+      "return-type" = "json";
       interval = 10;
-      format = "{icon} {capacity}%";
-      "format-charging" = "󰂄 {capacity}%";
-      "format-plugged" = "󰚥 {capacity}%";
-      "format-icons" = [
-        "󰁺" "󰁻" "󰁼" "󰁽" "󰁾"
-        "󰁿" "󰂀" "󰂁" "󰂂" "󰁹"
-      ];
-      states = {
-        warning = 30;
-        critical = 15;
-      };
+      format = "{text}";
       tooltip = true;
+      "on-click" = "${status}/bin/workstation-waybar-status power-profile menu";
     };
 
     "custom/power-profile" = {
@@ -484,7 +477,7 @@ in
     #network,
     #cpu,
     #memory,
-    #battery,
+    #custom-battery,
     #pulseaudio,
     #clock {
       padding: 0 5px;
@@ -512,23 +505,27 @@ in
 
     #custom-syncthing.pending,
     #custom-phone.critical,
+    #custom-battery.warning,
     #custom-docker.active,
     #custom-power-profile.performance {
       color: \${theme.yellow};
     }
 
     #custom-syncthing.error,
+    #custom-battery.critical,
     #custom-recording.recording,
     #custom-camera.active {
       color: \${theme.red};
     }
 
     #custom-syncthing.idle,
+    #custom-battery.normal,
     #custom-microphone.muted,
     #pulseaudio.muted {
       color: \${theme.muted};
     }
 
+    #custom-battery.charging,
     #custom-recording.paused,
     #custom-recording.starting,
     #custom-phone.charging,

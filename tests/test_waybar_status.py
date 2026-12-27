@@ -21,6 +21,18 @@ spec.loader.exec_module(status)
 
 
 class StatusTests(unittest.TestCase):
+
+    def test_battery_average_uses_all_devices_and_charging_state(self):
+        data = status.battery_payload([(40, "Discharging"), (60, "Charging")])
+        self.assertEqual(data["text"], "󰂄 50%")
+        self.assertEqual(data["class"], "charging")
+        self.assertIn("2 device(s)", data["tooltip"])
+
+    def test_battery_hides_when_no_devices_exist(self):
+        data = status.battery_payload([])
+        self.assertEqual(data["text"], "")
+        self.assertEqual(data["class"], "unknown")
+
     def test_tray_manager_remains_available_with_no_hidden_icons(self):
         with tempfile.TemporaryDirectory() as temporary, patch.dict(
             os.environ, {"XDG_RUNTIME_DIR": temporary}

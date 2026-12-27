@@ -257,6 +257,37 @@ def camera(details: bool = False) -> None:
         emit("󰄀", "Camera device available", "normal")
 
 
+def battery_payload(items: list[tuple[int, str]]) -> dict[str, str]:
+    if not items:
+        return {"text": "", "tooltip": "No battery detected", "class": "unknown"}
+    percent = max(0, min(100, round(sum(value for value, _state in items) / len(items))))
+    charging = any(state.casefold() == "charging" for _value, state in items)
+    icons = ["󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"]
+    icon = "󰂄" if charging else icons[min(9, percent // 10)]
+    css_class = "charging" if charging else ("critical" if percent <= 15 else ("warning" if percent <= 30 else "normal"))
+    label = f"{icon} {percent}%"
+    tooltip = f"Average battery charge: {percent}% across {len(items)} device(s)"
+    if charging:
+        tooltip += "; charging"
+    return {"text": label, "tooltip": tooltip, "class": css_class}
+
+
+def battery() -> None:
+    found: list[tuple[int, str]] = []
+    for path in sorted(Path("/sys/class/power_supply").glob("*")):
+        try:
+            if (path / "type").read_text(encoding="ascii").strip() != "Battery":
+                continue
+            raw = (path / "capacity").read_text(encoding="ascii").strip()
+            if raw.isdigit() and 0 <= int(raw) <= 100:
+                state = (path / "status").read_text(encoding="ascii").strip()
+                found.append((int(raw), state))
+        except OSError:
+            continue
+    payload = battery_payload(found)
+    emit(payload["text"], payload["tooltip"], payload["class"])
+
+
 def power_profile(menu: bool = False) -> None:
     if menu:
         try:
@@ -312,14 +343,16 @@ def main() -> int:
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="module", required=True)
-    for name in ("gpu", "docker", "syncthing", "phone", "camera", "power-profile", "tray"):
+    for name in ("gpu", "docker", "syncthing", "phone", "camera", "power-profile", "tray", "battery"):
         command = sub.add_parser(name)
         if name == "camera":
             command.add_argument("action", nargs="?", choices=["show", "details"], default="show")
         elif name == "power-profile":
             command.add_argument("action", nargs="?", choices=["show", "menu"], default="show")
     args = parser.parse_args()
-    if args.module == "tray":
+    if args.module == "battery":
+        battery()
+    elif args.module == "tray":
         tray()
     elif args.module == "gpu":
         gpu()
