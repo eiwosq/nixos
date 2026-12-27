@@ -252,13 +252,21 @@ class Selector:
         self.redraw()
 
     def drag_update(self, gesture: Any, offset_x: float, offset_y: float, output_name: str) -> None:
-        if self.dragging and self.dragging["output"] == output_name:
+        if (
+            output_name == str(self.main["name"])
+            and self.dragging
+            and self.dragging["output"] == output_name
+        ):
             sx, sy = self.dragging["start"]
             self.dragging["end"] = (sx + offset_x, sy + offset_y)
             self.redraw()
 
     def drag_end(self, gesture: Any, offset_x: float, offset_y: float, output_name: str) -> None:
-        if not self.dragging or self.dragging["output"] != output_name:
+        if (
+            output_name != str(self.main["name"])
+            or not self.dragging
+            or self.dragging["output"] != output_name
+        ):
             return
         sx, sy = self.dragging["start"]
         local = normalize_drag((sx, sy), (sx + offset_x, sy + offset_y))
