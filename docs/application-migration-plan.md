@@ -2,7 +2,7 @@
 
 **Snapshot:** 2026-12-27. This is the execution order for the remaining migration work, not a declaration that listed applications have been runtime-validated.
 
-**Updated order:** complete the desktop foundation, then proceed directly to documents and storage. Browser/communication applications are already declared in the active profile; no separate settings migration is planned. Windhawk has already been reconciled and will not be audited again. Multimedia applications are handled as package dependencies, not as a separate application-settings migration. Google Drive OAuth and Git Key profiles remain one-time local setup tasks.
+**Updated order:** complete the desktop foundation and declare the selected multimedia package dependencies, then proceed directly to documents and storage. Browser/communication applications are already declared in the active profile; no separate settings migration is planned. Windhawk has already been reconciled and will not be audited again. Multimedia applications are handled as package dependencies, not as a separate application-settings migration. Google Drive OAuth and Git Key profiles remain one-time local setup tasks.
 
 ## How to measure completion
 
@@ -39,15 +39,19 @@ Multimedia does not require a separate settings-migration phase. Add the needed 
 
 | Package / group | Current state | Action |
 |---|---|---|
-| MPD / rmpc | Not in active workstation imports | Add package dependencies only when selected; MPD service/library setup remains separate and depends on the final music path. |
+| MPD / rmpc | Packages mpd and rmpc are declared in active home/multimedia.nix | MPD user service, final music path/library setup and mpd-mpris bridge remain deferred to the music integration step. |
 | mpv / nsxiv | Already provided through Yazi's runtime dependencies and MIME openers | No further migration work required for package availability. |
-| OBS Studio | Not in active profile | Add the package if required; do not copy device IDs or credentials. |
-| GIMP | Not in active profile | Add the package if required; leave legacy seed activation out unless explicitly selected. |
-| Parabolic / yt-dlp | Not in active profile | Add packages; do not import the unreadable source application database. |
-| Shotcut | Not in active profile | Defer unless it remains required. |
+| OBS Studio | obs-studio package is declared in active home/multimedia.nix | Package-only; do not activate migrated profiles/scenes or Windows device IDs in this phase. |
+| GIMP | gimp package is declared in active home/multimedia.nix | Package-only; legacy first-launch seed activation remains separate. |
+| Parabolic / yt-dlp | parabolic and yt-dlp packages are declared in active home/multimedia.nix | Package-only; do not import the unreadable source application database. |
+| Shotcut | Deliberately deferred; not declared | Add only if the application is confirmed to remain required. |
 | FFmpeg / wf-recorder | Already included in the Wayland recorder runtime | Keep recorder dependencies owned by the Wayland capture module. |
 
-**Excluded:** HandBrake, Flameshot and maim. `home/media.nix` remains inactive because it contains legacy X11 capture code and excluded software.
+**Completed source integration:** the package-only module `home/multimedia.nix` is active and declares MPD, rmpc, OBS Studio, GIMP, Parabolic and yt-dlp. mpv/nsxiv and FFmpeg/recorder dependencies were already covered by Yazi and Wayland capture modules. MPD service/MPRIS setup and mutable application settings remain outside this phase.
+
+**Deferred / excluded:** Shotcut remains conditional. HandBrake, Flameshot and maim are excluded. `home/media.nix` remains inactive because it contains legacy application settings, first-launch seeds, X11 capture code and excluded software. No packages or settings are copied from it wholesale.
+
+Nix evaluation/build and runtime acceptance for the new packages remain pending.
 
 ## Phase 2 — documents and storage
 

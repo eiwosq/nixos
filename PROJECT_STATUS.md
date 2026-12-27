@@ -77,7 +77,7 @@ Only nixosConfigurations.audit exists. It is a deliberately non-deployable, eval
 | Google Drive | home/google-drive.nix is active; rclone/FUSE mount and user service are declared | Create OAuth client and local gdrive remote; test mount/read/write on target |
 | Documents | Obsidian, Okular/document-viewer, LibreOffice and Qalculate are in active documents.nix | Set actual vault path; test document conversion, reading preferences and representative office documents |
 | Storage | home/storage.nix exists but is inactive | Review and integrate Syncthing, VeraCrypt and qBittorrent selectively after filesystem/path decisions; do not import wholesale because it includes Xarchiver/MIME ownership |
-| Multimedia packages | home/media.nix exists but is inactive. mpv/nsxiv are included in Yazi optional runtime dependencies; FFmpeg/wf-recorder are in Wayland capture tooling | Add selected standalone packages as direct dependencies only; do not import old settings/services wholesale |
+| Multimedia packages | Active package-only module home/multimedia.nix declares MPD, rmpc, OBS Studio, GIMP, Parabolic and yt-dlp. mpv/nsxiv remain Yazi optional dependencies; FFmpeg/wf-recorder remain recorder/Yazi dependencies | MPD service/music path and MPRIS bridge remain separate; OBS/GIMP settings and Parabolic state are not migrated; Shotcut remains conditional. Nix evaluation/build pending |
 | Theme / icons / cursor | Stylix and One Dark are active; cursor recoloring and Papirus theme are declared | Build and visually verify generated cursor and GTK/Qt integrations |
 
 ## 4. Application scope and migration order
@@ -92,16 +92,26 @@ The agreed order is:
 
 Browser and communication packages are already declared. Do not create a duplicate migration phase for them. Git Key and Google Drive code are already present; only local identity/OAuth setup remains. No secrets, private keys, tokens, browser sessions, VPN profiles or pairing identities belong in Git.
 
-## 5. Multimedia: what is active and what is not
+## 5. Multimedia packages and ownership
 
-The legacy home/media.nix is **not imported**. Its old declarations include MPD/rmpc, mpd-mpris, Parabolic, yt-dlp, OBS Studio, HandBrake, FFmpeg, Flameshot, maim, Shotcut, GIMP, nsxiv and an X11 capture script. Do not use the file as an active module.
+The legacy `home/media.nix` remains **inactive** and must not be imported wholesale. It contains old service/application settings, first-launch configuration seeds, X11 capture code and explicitly excluded software.
 
-Current active/runtime ownership:
-- mpv and nsxiv are included as optional Yazi dependencies/openers, not necessarily standalone global packages.
-- wf-recorder and ffmpeg are dependencies of the active Wayland recording wrapper.
-- Waybar uses MPRIS / playerctl; this does **not** mean MPD or rmpc are installed.
-- MPD/rmpc, OBS Studio, GIMP, Parabolic/yt-dlp and Shotcut are not currently provided by an active multimedia module. Add selected packages directly to the correct active package list when executing the package step.
-- HandBrake, Flameshot and maim are excluded. No legacy X11 capture code should be reintroduced.
+The active package-only module is `home/multimedia.nix`, imported by `home/workstation.nix`. It declares:
+- `mpd` and `rmpc` — packages only. The MPD user service, final music directory, library/state setup and MPRIS bridge (`mpd-mpris`) are deferred until the music-path/service integration step.
+- `obs-studio` — application package only. Legacy OBS profiles/scenes and Windows device identifiers are not activated.
+- `gimp` — application package only. The legacy first-launch configuration seed is not activated.
+- `parabolic` and `yt-dlp` — application and CLI packages. The opaque Windows Parabolic database is not imported.
+
+Already covered elsewhere:
+- `mpv` and `nsxiv` are Yazi optional runtime dependencies and are used by its MIME openers; no separate package declaration is required.
+- `ffmpeg`/headless FFmpeg and `wf-recorder` are owned by the active Yazi preview and Wayland recording dependencies. Do not add a duplicate global multimedia module for them.
+
+Deferred / excluded:
+- Shotcut remains conditional and is not installed unless it is confirmed to be still required.
+- HandBrake, Flameshot and maim are excluded. Do not reintroduce the legacy X11 screenshot/capture script.
+- No legacy MPD/OBS/GIMP/Parabolic settings, services or mutable application state are activated by the package-only module.
+
+Package attribute names were checked against the repository's pinned Nixpkgs revision. Nix evaluation/build and GUI/runtime acceptance remain pending.
 
 ## 6. Immediate known gaps
 
