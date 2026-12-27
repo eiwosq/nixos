@@ -14,7 +14,7 @@ The profile includes:
 - Java: Red Hat Java, Java Extension Pack, Java debugger/test/dependency support, Maven and Gradle.
 - General workflow: EditorConfig, Markdown Checkboxes, JetBrains icons, Project Manager, Git Graph, YAML/XML/TOML, CSV, PDF/Markdown PDF, English/Russian spell checking, SQLTools and its PostgreSQL driver, ChatGPT and Codex Audio.
 
-The extension set is declarative. Packages from Nixpkgs follow the repository's locked Nixpkgs revision; Marketplace packages use the locked `nix-vscode-extensions` input. Makefile Tools is available in that pinned Marketplace cache as release **0.13.37**, with a declared VS Code engine range of **^1.74.0**. Bear is already declared in the active `home/development.nix`; it is not duplicated in the editor module.
+The extension set is declarative. Packages from Nixpkgs follow the repository's locked Nixpkgs revision; Marketplace packages use the locked `nix-vscode-extensions` input. Makefile Tools is available in that pinned Marketplace cache as stable release **0.12.17**, with a declared VS Code engine range of **^1.74.0**. The newer **0.13.37** cache entry is a pre-release and is not selected by the release-only set used here. Bear is already declared in the active `home/development.nix`; it is not duplicated in the editor module.
 
 Intentionally excluded from the active profile: the separate One Dark theme extension (Stylix owns the theme), Path IntelliSense, Markdown All in One, Markdownlint, Error Lens, Pylance, C++ DevTools and Remote WSL. clangd remains the C/C++ language server; cpptools is retained for GDB integration.
 
