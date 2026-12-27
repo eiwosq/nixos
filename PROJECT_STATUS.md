@@ -178,6 +178,7 @@ Use each file only for its defined role:
 | docs/audit.md | Detailed technical checks and validation checklist | Evidence/checklist, not sole status source |
 | docs/windows-coverage-audit.md | Dated Windows coverage snapshot | Historical snapshot; known to predate Git Key and Google Drive implementation |
 | docs/waybar-audit.md | Focused Waybar implementation audit | Supporting detail; this file overrides it if newer state is established |
+| docs/system-settings-audit.md | Coverage of system-level settings, active owners, GUI entry points and gaps | Source-level inventory; no runtime acceptance implied |
 
 If two documents disagree, inspect the active source/import graph and CI evidence, then update this file and the affected document. Do not carry conflicting statements forward.
 
@@ -190,3 +191,18 @@ The active NixOS profile imports `modules/configuration-management.nix` and enab
 Phase 5 adds 44 CLI regression tests and updates the 5 static Nix integration tests. A temporary isolated harness populated from the reviewed source snapshot passed all 49 tests; Python compilation passed for the isolated workstation package. This is partial validation only. The complete repository Python suite, repository-wide compilation, Nix parsing/evaluation and builds have not been executed against a fresh checkout. No GitHub Actions run exists for the current HEAD; the workflow remains manual-dispatch-only. Do not advance `verified_code_revision` based on isolated validation.
 
 The repository still exposes only the evaluation-only `nixosConfigurations.audit`; it must never be activated. Phase 7 physical acceptance is blocked until the real `hosts/workstation` and `nixosConfigurations.workstation` are created from actual hardware and boot configuration. The CLI is declared in active Home Manager source but is not yet installed or runtime-accepted on a physical workstation.
+
+
+## 10. System settings coverage audit
+
+A source-level inventory of 13 reconstructed system-settings categories is recorded in [docs/system-settings-audit.md](docs/system-settings-audit.md). It maps active NixOS/Home Manager owners, available GUI entry points, persistence boundaries and missing interfaces. The exact labels of the earlier conversational 13-category list were not preserved, so the audit explicitly documents that its category names were reconstructed from approved requirements.
+
+Main findings:
+- Network, audio, microphone, brightness and power-profile selection have partial GUI access through Waybar and specialized tools.
+- Bluetooth is enabled at the system level, but no dedicated Bluetooth manager is declared in the active profile.
+- Display modes, scale and layout have a custom CLI utility but no graphical editor; monitor identity still depends on the physical hardware.
+- Sway window/input behavior, theme and wallpaper are primarily declarative or CLI-managed.
+- Dunst appears in approved requirements but was not found in the active import graph inspected for this audit; reconcile this before marking notification support complete.
+- Waybar is a quick-control surface, not a system settings center. No monolithic custom settings application is planned.
+
+The audit reviewed source at HEAD `d876a3826446a408a5b4138ec686e2ba0c996fde`. The branch was 28 commits ahead of `verified_code_revision`; the intervening changes were documentation, workflow and workstation-CLI changes, not desktop implementation changes. This audit does not advance `verified_code_revision` and does not claim Nix evaluation, builds or physical runtime acceptance.
