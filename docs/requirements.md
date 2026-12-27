@@ -122,6 +122,7 @@ This document records design decisions, not implementation status.
 - The Android phone is the only planned remote peer. Pair it manually; keep its device ID and other mutable Syncthing identity out of Git.
 - Approved sync directions: on the workstation, `data` is `sendonly` and the phone's matching `data` share is `receiveonly`; `notes` is `sendreceive` on both peers. Keep the same folder IDs on both devices.
 - The `notes` share is physically nested inside `data`. This layout is retained as an explicit trade-off: Syncthing permits nested shares but documents them as unsupported and not recommended. The user will maintain `.stignore`; do not generate or manage it. The parent `data` share must exclude the nested Notes directory and the Google Drive mount path to avoid syncing those contents twice.
+- `~/Data/Notes` is the approved Linux Obsidian vault destination and is the same path as the Syncthing `notes` share. Do not initialize an empty vault there before the real notes have been safely transferred.
 - VeraCrypt and qBittorrent are package-only applications. No application-specific settings migration or additional configuration is required; leave their Linux defaults unchanged.
 
 

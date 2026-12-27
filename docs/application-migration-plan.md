@@ -57,7 +57,7 @@ Nix evaluation/build and runtime acceptance for the new packages remain pending.
 
 | Application/workflow | Current state | Remaining work | Acceptance |
 |---|---|---|---|
-| Obsidian | Package and global preference seed are active in home/documents.nix; target vault directory is `~/Data/Notes` | Point Obsidian at the existing vault there; migrate vault-local settings/plugins selectively | Existing notes remain untouched; links, attachments, plugins and sync are checked on a copy first |
+| Obsidian | Package and global `en-US` spell-check seed are active in home/documents.nix; Linux destination `~/Data/Notes` is confirmed and is the Syncthing `notes` share | No vault can be registered yet: the supplied backup has no vault contents or complete `.obsidian` directory. After the real vault is safely placed at the destination, use **Open folder as vault**; review settings and reinstall only desired plugins from within Obsidian | Existing notes remain untouched; links, attachments, plugins and sync are checked on a copy before live use |
 | Okular + document-viewer | Package, reviewed reading preferences and conversion wrapper are active | Test PDF history, inverted colors, Fit Page default, Office conversion fidelity, cache expiry/limit and fallback behavior | PDFs and Office documents open from Yazi/desktop and preserve the intended reading workflow |
 | LibreOffice | Installed through the active documents module | Review templates/macros only if needed; verify fonts and common Office files | Open/edit/export representative DOCX/XLSX/PPTX documents |
 | Qalculate | GUI and CLI packages are active | Verify key calculator/conversion workflows and desktop launcher | Both GUI and CLI are accessible |

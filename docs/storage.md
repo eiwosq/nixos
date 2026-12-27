@@ -6,7 +6,7 @@ This document records the active package/service configuration and the remaining
 
 The active `home/documents.nix` module provides:
 
-- **Obsidian** with a one-time global preference seed. The planned vault directory is `~/Data/Notes`; the application must still be pointed at the existing vault. Keep the original vault untouched and test migration/settings and synchronization against a copy.
+- **Obsidian** with a one-time global `en-US` spell-check preference seed. Its Linux vault destination is confirmed as `~/Data/Notes`, which is also the Syncthing `notes` share. The supplied backup does not contain the vault contents or the full `.obsidian` folder, so do not create an empty vault, reuse the Windows vault ID or seed vault-local settings from incomplete data. After the real vault contents are safely placed at this path, register the existing folder with **Manage Vaults → Open folder as vault**. Review and test vault-local settings on a copy before synchronizing the original.
 - **Okular** with a first-run reading-preference seed. After first launch, Okular owns its writable settings.
 - **LibreOffice** for editing and converting DOCX/XLSX/PPTX files.
 - **Qalculate** as both GUI and CLI.
@@ -18,7 +18,7 @@ No further package declarations are needed for these applications. The remaining
 2. Open representative DOCX, XLSX and PPTX files from Yazi and the desktop. Check conversion fidelity, repeated opens, cache reuse, 30-day pruning, the 256 MiB limit and LibreOffice fallback.
 3. Open representative documents in LibreOffice and confirm fonts/layout on the Linux system.
 4. Launch Qalculate through both the desktop entry and CLI.
-5. Select the actual Obsidian vault path only after the directory plan is finalized. Check notes, relative links, attachments and plugins on a copy before using the original vault.
+5. After the real vault contents have been safely copied/recovered into `~/Data/Notes`, open that existing folder in Obsidian using **Manage Vaults → Open folder as vault** (not **Create new vault**). Check notes, relative links, attachments and plugins on a disposable copy before live synchronization. The backup contains only compiled plugin `main.js` files, not manifests or plugin data; reinstall any desired community plugins through Obsidian rather than copying those scripts.
 
 ## Syncthing
 
