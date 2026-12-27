@@ -301,40 +301,23 @@
     "command": "workbench.action.terminal.toggleTerminal"
   },
   {
-    "key": "ctrl+alt+shift+g",
-    "command": "type",
-    "args": {
-      "text": "`"
-    },
-    "when": "editorTextFocus && !editorReadonly"
-  },
-  {
-    "key": "ctrl+alt+shift+t",
-    "command": "type",
-    "args": {
-      "text": "~"
-    },
-    "when": "editorTextFocus && !editorReadonly"
-  },
-  {
-    "key": "ctrl+alt+shift+g",
-    "command": "workbench.action.terminal.sendSequence",
-    "args": {
-      "text": "`"
-    },
-    "when": "terminalFocus"
-  },
-  {
-    "key": "ctrl+alt+shift+t",
-    "command": "workbench.action.terminal.sendSequence",
-    "args": {
-      "text": "~"
-    },
-    "when": "terminalFocus"
-  },
-  {
     "key": "f5",
     "command": "-workbench.action.reloadWindow",
     "when": "isDevelopment"
+  },
+  {
+    "key": "f5",
+    "command": "-workbench.action.debug.continue",
+    "when": "debugState == 'stopped'"
+  },
+  {
+    "key": "f5",
+    "command": "-workbench.action.debug.start",
+    "when": "debuggersAvailable && debugState == 'inactive'"
+  },
+  {
+    "key": "f5",
+    "command": "-debug.openView",
+    "when": "!debuggersAvailable"
   }
 ]
