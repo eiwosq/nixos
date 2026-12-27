@@ -151,7 +151,9 @@ Source: `Windhawk/UserData.whbackup`, format `windhawk-user-data-v1`, with 16 st
 | F1 Blocker | Mod record present; no settings payload | Exclude as requested |
 | Taskbar Volume Control | middle-click mute enabled; volume wheel over taskbar | Adapt volume wheel and middle-click mute in Waybar |
 
-The per-shortcut panel must expose an independent switch for each retained key or input action. Related pairs are not forced into one switch: the two mouse buttons, scroll directions, speed toggle, grave entry, tilde entry, layout switch, Right Alt remap, Fn-like navigation and monitor-local switcher are individually controllable. No global all-hotkeys switch replaces these controls.
+The future input-controls panel is limited to behaviors handled by a separate system input backend rather than by Sway or an application. Its independent entries are: Right Alt → Left Ctrl; Fn-like Menu/Help navigation; Super+A and Super+Z held-scroll directions; the Super+Alt+A speed toggle; and XButton2/XButton1 held-scroll directions. Each direction and the speed toggle has its own switch; there is no global all-actions switch.
+
+Sway-owned bindings are not panel entries: this includes the unmodified physical-grave layout switch, Ctrl+Esc grave input, Ctrl+Alt+Shift+T tilde input, Super+grave fullscreen, the monitor-local Alt+Tab switcher, and all workspace/window/launch/microphone/lock/capture shortcuts. Application-owned bindings are also excluded, including Yazi's Ctrl+Shift+C selected-path copy and Kitty's terminal shortcuts. Keep each action in its owning Sway or application configuration. The panel is deferred until the system input handlers exist and must not be used as a prototype for toggling a Sway binding.
 
 The layout switch is the unmodified physical grave key (standard PC keyboard XKB keycode 49). `Ctrl+Esc` types the literal grave; `Ctrl+Alt+Shift+T` types a literal tilde. The latter is retained in the target design even though the saved `graveTilde` setting in this backup is disabled.
 

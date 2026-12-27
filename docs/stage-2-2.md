@@ -14,14 +14,20 @@
 
 ## Still pending within the broader desktop migration
 
-- Right Alt → Left Ctrl remapping and physical keyboard validation.
-- Monitor-local Alt+Tab switcher (Alt+Tab is explicitly unbound in the current Sway foundation until the switcher is implemented), Yazi-only Ctrl+Shift+C path copying, held scrolling and Fn-like navigation.
-- The per-shortcut hotkey control panel: independent switches, visible state and persistence for every managed key/mouse action. Planned for integration with Waybar.
 - The full post-lock 60-second display-power policy and all lock paths.
 - The persistent Vicinae per-application tile/float rules and Sway IPC event service.
+- The monitor-local Alt+Tab switcher (Alt+Tab remains explicitly unbound until it is implemented); this is a Sway/compositor feature, not part of the system input controls panel.
+- The system input behaviors: Right Alt → Left Ctrl remapping, Fn-like Menu/Help navigation, and held scrolling through Super+A/Super+Z and XButton2/XButton1, including the independent Super+Alt+A speed toggle.
+- The Yazi-only Ctrl+Shift+C selected-path copy action; implement it in Yazi's own keymap, not in Sway or the system input controls panel.
 - Waybar modules, tray overflow and hotplug behavior; Wayland screenshot annotation and recording workflows beyond the initial region-to-clipboard helper.
 - Simp1e One Dark cursor generation, final font package/size configuration, output identity and scale configuration, and physical monitor tests.
 - Complete Windhawk mod-by-mod migration audit and Waybar/desktop adaptations for the reviewed useful behaviors. The saved backup identifies 16 mod records but does not encode whether each one was enabled at backup time.
+
+## Deferred: system input controls panel
+
+This is a later convenience layer, not the next implementation task and not a dependency for the Sway or desktop milestones. Implement it only after the separate input handlers are in place. It will expose independent switches for Right Alt → Left Ctrl, Fn-like navigation, each held-scroll direction (Super+A, Super+Z, XButton2 and XButton1), and the Super+Alt+A speed toggle.
+
+The panel must not manage or duplicate Sway bindings. In particular, Super+grave fullscreen, the physical-grave layout switch, Ctrl+Esc grave input, Ctrl+Alt+Shift+T tilde input and the monitor-local Alt+Tab binding stay in Sway. Application-owned actions, including Yazi's Ctrl+Shift+C and Kitty shortcuts, stay in their applications.
 
 ## Validation status
 
