@@ -3,6 +3,9 @@ let
   theme = import ../home/theme.nix;
 in
 {
+  # Stylix's GTK target expects the system Dconf service to be enabled.
+  programs.dconf.enable = true;
+
   stylix = {
     enable = true;
     polarity = "dark";
