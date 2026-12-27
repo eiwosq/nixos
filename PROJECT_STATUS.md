@@ -134,8 +134,21 @@ Yazi is still the only file manager/archive UI. The existing RAR-capable 7-Zip i
 
 See `docs/storage.md` for pairing, folder and acceptance procedures.
 
+## 6.1 Newly approved system utilities and GUI requirements (documentation only)
+
+The following decisions were approved at HEAD `177dda5e06a98bfe6efddf242d51f80ac3797ae8`. They are requirements, not active Nix declarations; no package installation or runtime acceptance is implied.
+
+- **Bluetooth:** BlueZ is enabled, but no Blueman manager or Waybar Bluetooth module is active. Planned design: enable Blueman, add Waybar's native Bluetooth module, use one Nerd Font glyph per state, place the connected-device count and names in the tooltip only, and open `blueman-manager` on click.
+- **Removable storage:** UDisks2 and udiskie are not active. Planned design: a tray menu and notifications for manual mount/unmount/safe eject, with automount disabled initially. Browse mounted volumes in Yazi; do not add another file manager.
+- **Camera:** KDE Kamoso is selected for webcam preview, photos and video recording. It is not a privacy dashboard and does not replace the existing camera status indicator.
+- **Microphone recording:** Audacity is selected for microphone/audio recording and editing. Existing Waybar mute/input controls and the separate screen recorder remain distinct.
+- **Advanced audio:** Qpwgraph is only an optional candidate if normal PipeWire control through Waybar and pavucontrol proves insufficient.
+- **Display settings:** a Windows-like GUI with draggable monitor rectangles is approved for a later phase. It must control relative logical positions (and thus pointer transitions), resolution/refresh, scale, rotation and enable/disable, with preview/confirmation and automatic rollback. It must integrate with the existing EDID-based `workstation-display` state/backend; `nwg-displays` must not be dropped in unchanged if it creates a parallel connector-based config source.
+
 ## 6. Immediate known gaps
 
+- UDisks2 and udiskie are not active; the selected future behavior is explicit manual mount/unmount/safe eject through a tray menu, with Yazi remaining the only file manager.
+- KDE Kamoso and Audacity are approved package-only additions for camera use and microphone recording, respectively; neither is currently declared in the active profile.
 - Waybar resource thresholds, icon-only Docker states and custom network-rate formatting are implemented in the active source. The active Waybar behavior is covered by `tests/test_waybar.py`, `tests/test_waybar_music.py`, `tests/test_waybar_modules.py`, `tests/test_waybar_nix.py`, `tests/test_waybar_resources.py` and `tests/test_waybar_status.py`; the suite has not yet been run against the current revision.
 - The obsolete `tests/test_panel.py` was removed in `36055dd` after CI exposed three assertions against the inactive legacy Polybar panel. `tests/test_audio_menu.py` has now also been removed because it exercised the inactive `scripts/polybar` audio menu; the active Waybar audio behavior remains covered by `tests/test_waybar.py` and `tests/test_waybar_modules.py`. Legacy Polybar scripts remain inactive and were not changed.
 - `tests/test_storage_nix.py` covers active imports, selected packages, Syncthing defaults, Google Drive's shared mount path and shell quoting, and Yazi-only archive ownership; it has not yet been executed.
@@ -199,10 +212,10 @@ A source-level inventory of 13 reconstructed system-settings categories is recor
 
 Main findings:
 - Network, audio, microphone, brightness and power-profile selection have partial GUI access through Waybar and specialized tools.
-- Bluetooth is enabled at the system level, but no dedicated Bluetooth manager is declared in the active profile.
-- Display modes, scale and layout have a custom CLI utility but no graphical editor; monitor identity still depends on the physical hardware.
+- Bluetooth is enabled at the system level, but Blueman and the Waybar Bluetooth module are approved future additions and are not yet declared in the active profile.
+- Display modes, scale and layout have the `workstation-display` CLI utility but no graphical editor. A Windows-like draggable monitor-layout GUI is approved, subject to integration with the existing EDID-based state/backend; monitor identity still depends on physical hardware.
 - Sway window/input behavior, theme and wallpaper are primarily declarative or CLI-managed.
-- Dunst appears in approved requirements but was not found in the active import graph inspected for this audit; reconcile this before marking notification support complete.
+- Dunst is enabled in the active Home Manager module `home/sway.nix`; its runtime behavior and styling still require physical Wayland-session acceptance.
 - Waybar is a quick-control surface, not a system settings center. No monolithic custom settings application is planned.
 
 The audit reviewed source at HEAD `d876a3826446a408a5b4138ec686e2ba0c996fde`. The branch was 28 commits ahead of `verified_code_revision`; the intervening changes were documentation, workflow and workstation-CLI changes, not desktop implementation changes. This audit does not advance `verified_code_revision` and does not claim Nix evaluation, builds or physical runtime acceptance.

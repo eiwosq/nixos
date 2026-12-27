@@ -30,6 +30,9 @@ This phase completes the applications that provide the environment used by every
 | C/C++ project templates | Reusable C17, C++17, Make + C++17, and CMake + C++17 starters are checked in; CMake uses global CMake Tools database export/copy settings and has no project-level clangd configuration | Confirm Bear database generation, global CMake database copying and Makefile Tools integration on the NixOS workstation; runtime-accept each template there | Fresh projects compile and run; CMake/CTest passes; clangd discovers Make and CMake databases without per-project `.vscode` settings |
 | Java/Python workflows | JDK 25, Maven, Gradle, JDTLS, Python and uv are installed | Exercise a Maven test project, Gradle project, Python venv and formatting/lint workflows; verify no Java formatter-on-save is forced | VS Code can build, test and debug each language from a clean project |
 | Codex | Codex CLI package and Ctrl+Alt+Shift+C Kitty launcher are implemented | Runtime-check that it opens beside the active editor, inherits the current project directory and does not move or replace the editor | CLI launches in a separate tiled Kitty window with the expected project CWD |
+| Bluetooth | BlueZ is enabled system-wide; no active Bluetooth GUI or Waybar module | Add Blueman (`services.blueman.enable`) and Waybar's native Bluetooth module. Use one Nerd Font glyph only; show count and connected device names in tooltip; click opens `blueman-manager` | Pair, connect, disconnect, forget and reconnect representative devices; verify no duplicate tray applet and no count text beside the glyph |
+| Removable media | No active UDisks2/udiskie integration | Add UDisks2 and udiskie with tray/notifications and automatic mounting disabled initially; use Yazi for browsing mounted volumes | Test explicit mount, unmount, safe eject, permissions, notifications and reinsertion for USB storage and memory cards |
+| Display layout GUI | `workstation-display` CLI and EDID-based state are present; no graphical layout editor | Design a Windows-like draggable monitor canvas integrated with the existing `workstation-display` state/backend; include safe apply/confirm/rollback | Move monitors to each side/above/below, confirm cursor crossing, test mode/refresh/scale/rotation, hotplug and automatic revert; no second state file or competing Sway output config |
 
 **Exit gate:** shell, Git identity switching, VS Code build/test tasks, reusable templates, Codex launcher and rootless Docker are accepted. Rootless Docker is already configured in `modules/development.nix`; still test login-time socket activation, `docker compose`, builds, networking limitations and the 20 GB BuildKit cache policy.
 
@@ -46,8 +49,12 @@ Multimedia does not require a separate settings-migration phase. Add the needed 
 | Parabolic / yt-dlp | parabolic and yt-dlp packages are declared in active home/multimedia.nix | Package-only; do not import the unreadable source application database. |
 | Shotcut | Deliberately deferred; not declared | Add only if the application is confirmed to remain required. |
 | FFmpeg / wf-recorder | Already included in the Wayland recorder runtime | Keep recorder dependencies owned by the Wayland capture module. |
+| KDE Kamoso | Approved camera application; not yet declared in the active profile | Add `kdePackages.kamoso` as a package-only application for camera preview, photos and video. Do not import Windows state or treat it as a privacy-control module. | Test device enumeration, live preview, photo capture and video recording with the physical camera. |
+| Audacity | Approved microphone/audio recording application; not yet declared in the active profile | Add `audacity` as a package-only application. Use PipeWire/PulseAudio input selection; do not change default system devices or migrate old profiles. | Test recording from the intended microphone, source selection, playback and export. |
 
 **Completed source integration:** the package-only module `home/multimedia.nix` is active and declares MPD, rmpc, OBS Studio, GIMP, Parabolic and yt-dlp. mpv/nsxiv and FFmpeg/recorder dependencies were already covered by Yazi and Wayland capture modules. MPD service/MPRIS setup and mutable application settings remain outside this phase.
+
+**Additional optional utility:** Qpwgraph is a candidate for advanced PipeWire graph/routing inspection only; do not add it by default while Waybar and `pavucontrol` cover normal audio operations.
 
 **Deferred / excluded:** Shotcut remains conditional. HandBrake, Flameshot and maim are excluded. `home/media.nix` remains inactive because it contains legacy application settings, first-launch seeds, X11 capture code and excluded software. No packages or settings are copied from it wholesale.
 
@@ -77,7 +84,7 @@ See [storage.md](storage.md) for the confirmed folder IDs, paths, approved sync 
 1. Run Python compilation and the full test suite, including static Nix regression tests.
 2. Resolve Flake inputs from the committed lock, parse Nix files and evaluate `nixosConfigurations.audit`.
 3. Inspect the build plan and run the full audit build. The `audit` output is evaluation-only; it must never be booted or activated.
-4. Complete outstanding desktop runtime tests: Kitty/Yazi DnD, clipboard PRIMARY vs CLIPBOARD, Sway locks/suspend, Waybar SNI overflow/popups, display hotplug, audio, camera/mic, screenshot and recording.
+4. Complete outstanding desktop runtime tests: Kitty/Yazi DnD, clipboard PRIMARY vs CLIPBOARD, Sway locks/suspend, Waybar SNI overflow/popups, Bluetooth pairing, removable-drive mount/eject, camera preview/capture, microphone recording, display layout GUI/hotplug and automatic display-layout rollback, screenshot and screen recording.
 5. On the physical workstation, generate and review the real hardware and boot configuration. Only then add `hosts/workstation` and `nixosConfigurations.workstation`.
 6. Test the physical output with `nixos-rebuild test`, retain rollback, and only then switch the active system.
 7. Confirm that every application is either accepted, deliberately manual, explicitly excluded or still blocked by a named missing input.
