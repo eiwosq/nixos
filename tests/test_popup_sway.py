@@ -102,7 +102,7 @@ class PopupSwayWorkAreaTests(unittest.TestCase):
     def test_event_watcher_dispatches_changes_and_reports_unexpected_eof(self):
         class FakeProcess:
             def __init__(self):
-                self.stdout = io.StringIO('{"change":"unspecified"}\\n')
+                self.stdout = io.StringIO('{"change":"unspecified"}\n')
                 self.terminated = False
 
             def poll(self):
@@ -134,7 +134,7 @@ class PopupSwayWorkAreaTests(unittest.TestCase):
     def test_event_watcher_stops_cleanly_when_requested(self):
         class FakeProcess:
             def __init__(self):
-                self.stdout = io.StringIO('{"change":"unspecified"}\\n')
+                self.stdout = io.StringIO('{"change":"unspecified"}\n')
 
             def poll(self):
                 return 0
