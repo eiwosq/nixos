@@ -86,7 +86,7 @@ def query_workspace_area(
     try:
         result = runner(
             ["swaymsg", "-t", "get_workspaces", "-r"],
-            check=True,
+            check=False,
             capture_output=True,
             text=True,
             timeout=timeout,
