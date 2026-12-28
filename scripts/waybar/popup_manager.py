@@ -159,8 +159,11 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 "border": os.environ.get("WORKSTATION_THEME_MUTED", "#5C6370"),
             }
             css = f"""
-                .workstation-popup-panel {{
+                .workstation-popup-window {{
                     background-color: {palette["background"]};
+                }}
+                .workstation-popup-panel {{
+                    background-color: {palette["panel"]};
                     color: {palette["foreground"]};
                     border: 1px solid {palette["border"]};
                     padding: 0;
@@ -278,6 +281,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             )
 
             shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+            shell.add_css_class("workstation-popup-window")
             shell.set_size_request(placement.width, placement.height)
 
             panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
