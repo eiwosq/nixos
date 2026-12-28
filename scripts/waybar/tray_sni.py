@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import os
-import re
 from typing import Any, Callable
 
 import tray_state
@@ -22,8 +21,6 @@ PROPERTIES_IFACE = "org.freedesktop.DBus.Properties"
 DBUSMENU_IFACE = "com.canonical.dbusmenu"
 HOST_PATH = "/StatusNotifierHost/1"
 MAX_SERVICE_LENGTH = 1024
-MAX_ICON_BYTES = 4 * 1024 * 1024
-MAX_ICON_SIDE = 512
 
 
 def unpack(value: Any) -> Any:
@@ -76,7 +73,7 @@ class TrayItem:
     def tooltip(self) -> str:
         value = self.properties.get("ToolTip")
         if isinstance(value, (tuple, list)) and len(value) >= 3:
-            return "\n".join(str(part).strip() for part in value[1:3] if str(part).strip())
+            return "\n".join(str(part).strip() for part in value[-2:] if str(part).strip())
         return self.title
 
     @property
