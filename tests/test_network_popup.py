@@ -17,11 +17,11 @@ import system_views  # noqa: E402
 class NetworkParsingTests(unittest.TestCase):
     def test_nmcli_terse_fields_unescape_colons_and_backslashes(self):
         fields = system_views._nmcli_fields(
-            r"yes:Lab\\:Guest\5G:WPA2:95:AA\:BB\\CC"
+            r"yes:Lab\:Guest:WPA2:95:AA\:BB\\CC"
         )
         self.assertEqual(
             fields,
-            ["yes", "Lab:Guest5G", "WPA2", "95", "AA:BB\\CC"],
+            ["yes", "Lab:Guest", "WPA2", "95", "AA:BB\\CC"],
         )
 
     def test_nmcli_fields_preserve_empty_fields(self):
