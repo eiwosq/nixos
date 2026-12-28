@@ -186,7 +186,7 @@ Tests added: `tests/test_popup_geometry.py` covers usable-area bounds, negative 
 
 - Validate GTK4 measurement, `Gtk.Window.set_default_size()` and scroller behavior against the pinned Nixpkgs build.
 - Validate Layer Shell margin semantics, connector/monitor geometry agreement and live resizing under Sway, including two monitors and fractional scaling.
-- Exercise the generation-safe view update callback with a real asynchronous view before migrating production backends.
+- The Bluetooth view now exercises the generation-safe update callback with asynchronous backend results; validate its live resize and scroll behavior during Stage B runtime acceptance.
 - Build the package and run the probe/manager under Sway before migrating production views.
 
 **Exit gate:** the measured window and caret remain inside the invoking output's usable area at left/right edges, with negative monitor origins, variable content height, work-area changes, output geometry changes and compositor resize negotiation.
