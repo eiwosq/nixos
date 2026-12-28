@@ -113,10 +113,12 @@ diff --git a/src/modules/sni/tray.cpp b/src/modules/sni/tray.cpp
  
  #include <algorithm>
 +#include <cerrno>
++#include <cstdio>
 +#include <filesystem>
 +#include <fstream>
 +#include <map>
 +#include <string>
++#include <system_error>
 +#include <vector>
 +
 +#include <glib.h>
