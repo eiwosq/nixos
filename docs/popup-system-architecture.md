@@ -144,14 +144,11 @@ Conceptually:
 class PopupView:
     view_id: str
 
-    def build(self, context) -> Gtk.Widget: ...
-    def preferred_width(self) -> int: ...
-    def measure_height(self, width: int) -> int: ...
-    def set_available_height(self, height: int) -> None: ...
+    def build(self, context, notify_content_changed) -> Gtk.Widget: ...
     def close(self) -> None: ...
 ```
 
-The final signatures may be adjusted to PyGObject conventions, but preserve the ownership boundary: views return content widgets and never own the top-level window.
+The final signatures may be adjusted to PyGObject conventions, but preserve the ownership boundary: views return content widgets and never own the top-level window. The manager owns preferred-size measurement, available-height constraints, scrolling and placement. After a view applies changed data to its GTK widgets on the main thread, it calls `notify_content_changed()`; the manager queues a generation-checked remeasurement/reposition operation. A stale callback from a replaced view must not affect the current popup.
 
 The common shell supplies the consistent background, border, typography, caret and spacing. It consumes the existing centralized One Dark theme values; it must not introduce a second palette.
 
@@ -179,13 +176,13 @@ Implement in small commits. Keep the current Bluetooth popup and tray overflow w
 
 The available area comes from `swaymsg -t get_workspaces -r`: `popup_sway.py` selects exactly one visible workspace on the invoking output and validates that its `rect` remains inside the Waybar-reported output. `popup_geometry.calculate_placement()` intersects that usable area with the output, clamps both axes, prefers the space above the invoking module and falls below when needed, and constrains the height to the roomier side when neither side fits. The content remains internally scrollable. Because the manager has already applied the workspace work-area offset to the explicit Layer Shell margins, the surface uses exclusive zone `-1`; exclusive zone `0` would also ask the compositor to avoid exclusive surfaces and could apply a second offset. The manager watches Sway `output`/`workspace` events and GDK monitor invalidation/list changes; it re-queries the work area off the GTK thread and rebuilds the one active window.
 
-When an output moves or changes dimensions while a popup is open, the last Waybar module rectangle is rebased to the new monitor geometry using its normalized horizontal center and bottom-edge inset. This preserves a stable anchor for the bottom panel, but it is not a fresh measurement of the Waybar module after a layout reflow. Exact behavior when output scaling/resolution changes must still be accepted under Sway. The diagnostic view is static; a production view's dynamic content update/re-measure lifecycle is not yet implemented.
+When an output moves or changes dimensions while a popup is open, the last Waybar module rectangle is rebased to the new monitor geometry using its normalized horizontal center and bottom-edge inset. This preserves a stable anchor for the bottom panel, but it is not a fresh measurement of the Waybar module after a layout reflow. Exact behavior when output scaling/resolution changes must still be accepted under Sway. The manager exposes a `notify_content_changed` callback to each view factory. A view calls it after its content has been updated on the GTK main thread; the callback is safe to invoke from a worker because it only queues a GLib callback. The manager then remeasures the content, updates the scroll viewport, reorders the caret if the popup moves above/below the anchor, and recalculates the Layer Shell margins. The diagnostic view is static and does not exercise this callback yet; production backend views still need to call it after their asynchronous results are applied.
 
 Tests added: `tests/test_popup_geometry.py` covers work-area bounds, negative origins, side selection, constrained height, tiny/no-space cases and output rebasing. `tests/test_popup_sway.py` covers visible workspace selection, malformed/out-of-bounds rectangles and bounded IPC queries. `tests/test_popup_manager.py` covers request identity and anchor conversion; `tests/test_waybar_nix.py` checks active Sway/GTK integration. These tests have NOT been executed.
 
 - Confirm the GTK4 measurement and scroller sizing behavior against the pinned Nixpkgs revision.
 - Validate Layer Shell margin semantics, monitor geometry agreement and live repositioning under Sway, including two monitors and fractional scaling.
-- Add the production-view content-change hook before migrating views.
+- Have each production view call `notify_content_changed()` after applying asynchronous backend results on the GTK main thread.
 - Build the package and run the probe/manager under Sway before migrating production views.
 
 **Exit gate:** the measured window and caret remain inside the invoking output's usable area at left/right edges, with negative monitor origins, variable content height, work-area changes and output geometry changes.
