@@ -65,6 +65,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             self._display = None
             self._css_provider = None
             self._window = None
+            self._window_had_focus = False
             self._active_signature: tuple[Any, ...] | None = None
             self._view_factories = {
                 "diagnostic": self._build_diagnostic_view,
@@ -232,14 +233,15 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
 
             old_window = self._window
             self._window = new_window
+            self._window_had_focus = False
             self._active_signature = signature
             if old_window is not None:
                 old_window.close()
 
             new_window.present()
             GLib.timeout_add(
-                INITIAL_FOCUS_GRACE_MS,
-                self._dismiss_if_focus_was_not_acquired,
+                250,
+                self._record_initial_focus,
                 new_window,
             )
             return result
@@ -387,25 +389,40 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
         def _on_close_request(self, window: Any) -> bool:
             if self._window is window:
                 self._window = None
+                self._window_had_focus = False
                 self._active_signature = None
             return False
 
         def _dismiss_window(self, window: Any) -> None:
             if self._window is window:
                 self._window = None
+                self._window_had_focus = False
                 self._active_signature = None
             window.close()
 
         def _on_focus_changed(self, window: Any, _property: Any) -> None:
-            if self._window is window and not window.get_property("is-active"):
+            if self._window is not window:
+                return
+            if window.get_property("is-active"):
+                self._window_had_focus = True
+            elif self._window_had_focus:
                 GLib.timeout_add(
                     FOCUS_LOSS_DELAY_MS,
-                    self._dismiss_if_focus_was_not_acquired,
+                    self._dismiss_if_unfocused,
                     window,
                 )
 
-        def _dismiss_if_focus_was_not_acquired(self, window: Any) -> bool:
-            if self._window is window and not window.get_property("is-active"):
+        def _record_initial_focus(self, window: Any) -> bool:
+            if self._window is window and window.get_property("is-active"):
+                self._window_had_focus = True
+            return GLib.SOURCE_REMOVE
+
+        def _dismiss_if_unfocused(self, window: Any) -> bool:
+            if (
+                self._window is window
+                and self._window_had_focus
+                and not window.get_property("is-active")
+            ):
                 self._dismiss_window(window)
             return GLib.SOURCE_REMOVE
 
