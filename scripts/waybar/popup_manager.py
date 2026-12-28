@@ -75,6 +75,7 @@ class PopupSurface:
     scroller: Any
     caret: Any
     view: PopupView
+    requested_size: tuple[int, int] | None = None
 
 
 def _context_from_request(request: Mapping[str, Any]) -> AnchorContext:
@@ -669,7 +670,9 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             resize: bool,
         ) -> None:
             if resize:
+                surface.requested_size = (placement.width, placement.height)
                 surface.window.set_size_request(placement.width, placement.height)
+                surface.window.set_default_size(placement.width, placement.height)
                 surface.shell.set_size_request(placement.width, placement.height)
                 surface.panel.set_size_request(
                     placement.width,
@@ -779,11 +782,29 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
 
             self._last_window_size = (width, height)
             if self._surface is not None and self._surface.window is window:
-                resize = (placement.width, placement.height) != (width, height)
+                actual_size = (width, height)
+                target_size = (placement.width, placement.height)
+                if actual_size != target_size:
+                    if self._surface.requested_size == target_size:
+                        print(
+                            "workstation-waybar-popup-manager: compositor did not "
+                            "apply the constrained popup size",
+                            file=sys.stderr,
+                        )
+                        self._dismiss_window(window)
+                        return GLib.SOURCE_REMOVE
+                    self._apply_surface_placement(
+                        self._surface,
+                        placement,
+                        resize=True,
+                    )
+                    return GLib.SOURCE_REMOVE
+
+                self._surface.requested_size = None
                 self._apply_surface_placement(
                     self._surface,
                     placement,
-                    resize=resize,
+                    resize=False,
                 )
             else:
                 Gtk4LayerShell.set_margin(
