@@ -113,6 +113,7 @@ let
   # tray presenter; both surfaces share the persisted tray identity/order state.
   popupPython = pkgs.python3.withPackages (pythonPackages: [
     pythonPackages.pygobject3
+    pythonPackages.pycairo
   ]);
 
   popupGiPath = lib.makeSearchPath "lib/girepository-1.0" [
@@ -156,6 +157,35 @@ let
     '';
   };
 
+  selectionOverlay = pkgs.writeShellApplication {
+    name = "workstation-selection-overlay";
+    runtimeInputs = [ popupPython pkgs.gtk4 pkgs.gtk4-layer-shell ];
+    text = ''
+      export GI_TYPELIB_PATH="${popupGiPath}''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
+      export LD_LIBRARY_PATH="${popupLibraryPath}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      export GDK_BACKEND=wayland
+      exec ${popupPython}/bin/python3 ${../scripts/wayland/selection_overlay.py} "$@"
+    '';
+  };
+
+  recordingCommand = pkgs.writeShellApplication {
+    name = "workstation-recording";
+    runtimeInputs = with pkgs; [
+      python3
+      ffmpeg
+      wf-recorder
+      pulseaudio
+      sway
+      systemd
+      libnotify
+      selectionOverlay
+      popupClient
+    ];
+    text = ''
+      exec python3 ${../scripts/wayland/recording.py} "$@"
+    '';
+  };
+
   popupManager = pkgs.writeShellApplication {
     name = "workstation-waybar-popup-manager";
     runtimeInputs = [
@@ -172,11 +202,16 @@ let
       pkgs.ddcutil
       pkgs.power-profiles-daemon
       pkgs.systemd
+      pkgs.wf-recorder
+      pkgs.ffmpeg
+      pkgs.pulseaudio
+      pkgs.libnotify
+      selectionOverlay
     ];
     text = ''
       export GI_TYPELIB_PATH="${popupGiPath}''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
       export LD_LIBRARY_PATH="${popupLibraryPath}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-      export PYTHONPATH="${../scripts/waybar}''${PYTHONPATH:+:$PYTHONPATH}"
+      export PYTHONPATH="${../scripts/waybar}:${../scripts/wayland}''${PYTHONPATH:+:$PYTHONPATH}"
       export GDK_BACKEND=wayland
       export WORKSTATION_THEME_BACKGROUND="${theme.background}"
       export WORKSTATION_THEME_PANEL="${theme.panel}"
@@ -335,7 +370,7 @@ let
       format = "{text}";
       tooltip = true;
       "on-click" = "workstation-recording toggle";
-      "on-click-right" = "workstation-recording stop";
+      "on-click-right" = "workstation-recording right-click";
     };
 
     "custom/microphone" = {
@@ -478,6 +513,8 @@ in
     popupProbe
     popupClient
     popupManager
+    selectionOverlay
+    recordingCommand
     trayStateCommand
     pkgs.playerctl
     pkgs.lazydocker
