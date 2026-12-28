@@ -447,7 +447,10 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             Gtk4LayerShell.set_anchor(window, Gtk4LayerShell.Edge.BOTTOM, False)
             Gtk4LayerShell.set_margin(window, Gtk4LayerShell.Edge.LEFT, placement.x)
             Gtk4LayerShell.set_margin(window, Gtk4LayerShell.Edge.TOP, placement.y)
-            Gtk4LayerShell.set_exclusive_zone(window, 0)
+            # Placement already uses Sway's usable workspace rect. A zero zone
+            # would ask the compositor to move this manually positioned surface
+            # away from exclusive surfaces a second time.
+            Gtk4LayerShell.set_exclusive_zone(window, -1)
             Gtk4LayerShell.set_keyboard_mode(
                 window,
                 Gtk4LayerShell.KeyboardMode.ON_DEMAND,
