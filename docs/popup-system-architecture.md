@@ -1,6 +1,6 @@
 # Waybar Popup System — shared manager architecture
 
-**Status:** Stage A manager, Stage B measured-geometry/work-area source and the Stage C Bluetooth content-view migration are implemented and declared in the active Home Manager Waybar module. The diagnostic and Bluetooth views are registered. Automated tests, Nix evaluation/build and Sway/GTK runtime acceptance remain pending; Stage C is source-integrated but not yet runtime-accepted.
+**Status (2026-12-28):** Stages A–D and Stage E views 1–4 are source-integrated in the active Home Manager Waybar module. One GTK4 Popup Manager owns the diagnostic, Bluetooth, system-control, recording and tray views. The GTK3 tray host has been retired. Automated tests have been added but not run against the current branch tip; Nix evaluation/build and physical Sway/GTK runtime acceptance remain pending. Source integration is not runtime acceptance.
 
 ## 1. Goal and constraints
 
@@ -15,7 +15,7 @@ Non-negotiable constraints:
 - Do not replace or silently change the existing approved module behavior while introducing the infrastructure.
 - Keep blocking device and process operations away from the GTK main loop.
 - Keep mutable settings and runtime data outside the Nix store.
-- Keep GTK4 + gtk4-layer-shell for the common popup surface. The existing GTK3 tray host is a special migration case and must not be embedded into GTK4 or discarded without a separate implementation decision.
+- Keep GTK4 + gtk4-layer-shell for the common popup surface. GTK3 tray widgets are not embedded into GTK4; the tray is implemented through a GTK4 view backed by StatusNotifierItem/D-Bus models and menu events.
 - Use the patched Waybar 0.16.0 event-command geometry contract. Do not infer a popup anchor from module order, text width, output name alone, or hard-coded screen coordinates.
 
 ## 2. Component model
@@ -136,7 +136,7 @@ The manager is the single owner of popup visibility.
 
 ## 6. GTK4 view contract
 
-The Python interface remains deliberately small. Use a registry mapping stable identifiers to view factories; never use an IPC value as a Python module name or class name. The active registry currently contains `diagnostic` and `bluetooth`.
+The Python interface remains deliberately small. Use a registry mapping stable identifiers to view factories; never use an IPC value as a Python module name or class name. The active registry contains `diagnostic`, `bluetooth`, `audio-output`, `microphone`, `brightness`, `power-profile`, `timer`, `calendar`, `recording` and `tray`.
 
 Conceptually:
 
@@ -154,7 +154,7 @@ The common shell supplies the consistent background, border, typography, caret a
 
 ## 7. Rollout and acceptance gates
 
-Implement in small commits. Keep the current Bluetooth popup and tray overflow working until each replacement has passed its own tests.
+Implement remaining views in small commits. Reuse existing domain backends when their behavior matches the approved requirements; do not add per-view GTK windows, geometry logic or popup locks.
 
 ### Stage A — transport and lifecycle skeleton
 
@@ -195,28 +195,41 @@ Tests added: `tests/test_popup_geometry.py` covers usable-area bounds, negative 
 
 **Source implementation checkpoint (2026-12-28):** `scripts/waybar/bluetooth_view.py` provides the registered GTK4 content view. It retains `bluetooth_control.py` as the BlueZ backend and moves refresh/action work to daemon threads, applying results on the GTK main context. The panel keeps the paired-device-only scope, adapter power switch, connect/disconnect progress and failure states, internal scrolling, device-address/battery tooltips and the Blueman Manager action. It does not expose discovery, pairing or an Add device action.
 
-The Waybar click entry point invokes the shared `workstation-popup bluetooth` client. The old `bluetooth_popup.py` module is a compatibility shim only; it no longer creates a GTK window, acquires a lock or implements geometry/focus handling. Popup Manager owns the only GTK4 toplevel and holds the same `workstation-waybar-popup.lock` used by the GTK3 tray host. The Bluetooth launcher asks that host to hide, then sends the manager request immediately and retries only the manager's explicit shared-lock conflict response for a short bounded interval. A lock already held by Popup Manager itself does not block same-view idempotency or replacement of another manager-owned view.
+The Waybar click entry point invokes the shared `workstation-popup bluetooth` client. The old `bluetooth_popup.py` module is a compatibility shim only; it no longer creates a GTK window or implements geometry/focus handling. During the initial migration the Bluetooth launcher coordinated with the legacy GTK3 tray host. Stage D subsequently retired that host and moved the tray into Popup Manager, so Bluetooth and tray now share the same manager-owned GTK4 surface and lifecycle.
 
 Automated tests have been added but NOT executed; Nix evaluation/build and physical Sway/GTK runtime acceptance remain pending.
 
 **Exit gate:** accept adapter power, paired-device connect/disconnect, error recovery, list scrolling, Blueman launch, dismissal and tray exclusivity on the target Wayland workstation.
 
-### Stage D — tray architecture decision and integration
+### Stage D — GTK4 tray integration
 
-The current overflow implementation is a GTK3 widget built around the SNI host from `nwg-panel`. GTK3 widgets cannot be embedded directly into a GTK4 popup. Before implementation, inspect the pinned `nwg-panel` SNI host/model/menu code and decide whether to reuse only its D-Bus/SNI model layer with a new GTK4 view, or retain a carefully bounded external host while the full drag-and-drop behavior is developed. Do not preserve the current Manage-button UI as the final design; the approved interaction is drag-and-drop and persistent user-owned ordering/visibility.
+**Source implementation checkpoint (2026-12-28):** the tray is now part of the shared GTK4 Popup Manager; the legacy GTK3 tray host has been removed.
 
-**Exit gate:** actual registered SNI items are presented in one manager-owned popup, drag/drop and ordering work in both directions, the arrow remains fixed, and no application is restarted when an item moves.
+- `scripts/waybar/tray_sni.py` provides the StatusNotifierItem/D-Bus model and item identity.
+- `scripts/waybar/tray_menu.py` parses bounded D-BusMenu layouts and dispatches menu events.
+- `scripts/waybar/tray_view.py` renders the GTK4 drawer and supports drag/drop between the visible Waybar tray and the overflow drawer.
+- `scripts/waybar/tray_state.py` persists versioned item visibility and ordering; the Waybar integration uses stable item identities rather than substring matching.
+- `patches/waybar/0002-match-tray-ignore-identities-exactly.patch` and `0003-tray-drag-and-drop.patch` provide the pinned Waybar integration. The popup manager owns drawer visibility and the normal popup lifecycle.
+
+The corresponding tray model, menu, state and Waybar integration tests have been added but NOT executed. Full-checkout patch application, C++ compilation, Nix evaluation/build, SNI registration and live drag/drop remain unverified.
+
+**Exit gate:** actual registered SNI items appear in the manager-owned drawer; dragging works in both directions; visibility and order survive restart; the overflow indicator remains fixed; moving an item does not restart its application; D-BusMenu actions invoke the correct application actions.
 
 ### Stage E — remaining popup views
 
-Migrate and implement views in this order:
+**Source implementation checkpoint (2026-12-28):** the first four views in the approved order are registered in the shared GTK4 manager:
 
-1. Output audio and microphone.
-2. Brightness and power profile.
-3. Timer settings and calendar.
-4. Recording settings.
-5. Music Manager (independent playlist and current-track panes).
-6. Network Manager (independent Wi-Fi list and detail panes).
+1. **Output audio and microphone** — `AudioView` in `scripts/waybar/system_views.py`, using the existing audio backend.
+2. **Brightness and power profile** — dedicated GTK4 views using the existing system controls.
+3. **Timer settings and calendar** — timer controls/persistent presets and month navigation.
+4. **Recording settings** — settings and session controls backed by `scripts/wayland/recording.py`; the capture selector and recorder remain a separate domain backend.
+
+The popup client allowlist and manager registry include these views. Focused settings and Waybar integration tests are present but have NOT been executed against the current branch tip. Nix evaluation/build and real GTK4/Sway operation remain pending.
+
+Remaining work, in order:
+
+5. **Music Manager** — independent playlist and current-track panes.
+6. **Network Manager** — independent Wi-Fi list and connection-detail panes.
 
 Keep each domain backend separate. Reuse existing scripts where their behavior matches the requirements; do not preserve obsolete YAD menus or introduce a parallel settings application.
 
