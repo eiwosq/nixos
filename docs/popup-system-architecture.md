@@ -1,6 +1,6 @@
 # Waybar Popup System — shared manager architecture
 
-**Status (2026-12-28, source checkpoint at `381a625c3a0250a200c09e6b2f5a4a16075cf1a6`):** Stages A–D and all six Stage E view groups are source-integrated in the active Home Manager Waybar module. One GTK4 Popup Manager owns the diagnostic, Bluetooth, system-control, recording, Music Manager, Network Manager and tray views. The former GTK3 tray host has been removed. Focused tests have been added but have NOT been run against this revision. The pinned Waybar C++ patches have not been applied/compiled in a full checkout; Nix evaluation/build and physical Sway/GTK acceptance remain pending. Source integration is not runtime acceptance.
+**Status (updated 2026-12-28):** Stages A–D and all six Stage E view groups are source-integrated in the active Home Manager Waybar module. One GTK4 Popup Manager owns the diagnostic, Bluetooth, system-control, recording, Music Manager, Network Manager and tray views. The tray includes per-output width-aware overflow and live D-BusMenu refresh; microphone controls include a real PipeWire PulseAudio RMS meter. The former GTK3 tray host has been removed. Focused tests have been added but have NOT been run against the current branch tip. The new Waybar 0.16.0 patch has been checked for hunk counts and source-context alignment, but a full checkout application/C++ compile, Nix evaluation/build and physical Sway/GTK acceptance remain pending. Source integration is not runtime acceptance.
 
 ## 1. Goal and constraints
 
