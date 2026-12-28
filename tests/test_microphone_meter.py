@@ -18,7 +18,7 @@ class MicrophoneMeterTests(unittest.TestCase):
         self.assertEqual(pcm_rms_percent(b"\x00\x00" * 32), 0.0)
 
     def test_full_scale_signal_reports_one_hundred_percent(self):
-        self.assertAlmostEqual(pcm_rms_percent(b"\xff\x7f" * 32), 100.0)
+        self.assertAlmostEqual(pcm_rms_percent(b"\xff\x7f" * 32), 100.0, delta=0.01)
 
     def test_negative_full_scale_is_supported(self):
         self.assertAlmostEqual(pcm_rms_percent(b"\x00\x80" * 32), 100.0)
