@@ -98,7 +98,7 @@ The helper does not talk to GTK or the compositor and can therefore be tested wi
 - refuses ambiguous or missing monitor matches rather than silently choosing another output;
 - creates an undecorated GTK4 Layer Shell window on the matching monitor;
 - applies the computed output-local margins;
-- displays the module/output rectangles and a caret marker;
+- displays the module/output rectangles and a caret marker placed on the edge facing the source module, with its direction adjusted for above/below placement;
 - closes on Escape or its explicit Close button.
 
 The command `workstation-popup-probe` is exposed through the active Home Manager Waybar module. The patched Waybar package is used by the existing Waybar runner. Existing user-facing module click actions have not been changed to launch the probe.
