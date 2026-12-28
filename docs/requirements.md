@@ -35,7 +35,7 @@ This document records design decisions, not implementation status.
 
 
 ## Hardware and peripheral management
-- Bluetooth remains enabled through BlueZ. Add a Bluetooth module to the right-hand side of Waybar, near network status. Clicking it opens the dedicated `blueman-manager` device manager for discovery, pairing, connecting, disconnecting and device removal. Use Waybar's native Bluetooth module and these single Nerd Font Material Design glyphs: powered on with no connection `󰂯` (`md-bluetooth`, U+F00AF), connected `󰂱` (`md-bluetooth_connect`, U+F00B1), and off/disabled/no-controller `󰂲` (`md-bluetooth_off`, U+F00B2). The bar must not append a textual connection count or device name. The tooltip shows the number of connected devices and enumerates their names; battery percentage may be included when BlueZ exposes it. Do not attempt to encode a changing number inside a single ordinary Nerd Font glyph: use a single glyph in the panel and put the count in its tooltip. Do not run a second Blueman tray applet; Waybar is the visible entry point.
+- Bluetooth remains enabled through BlueZ. Add one Bluetooth indicator to the right-hand side of Waybar, near network status. Left-click opens the compact Bluetooth quick panel containing only previously paired devices and a Bluetooth power switch. The quick panel supports connect/disconnect, shows connecting and failure states, and scrolls when the paired-device list is long. It does not provide discovery or an Add device button. A separate Open Bluetooth Manager action launches Blueman Manager for discovery, pairing, forgetting and detailed device management. Use one Nerd Font Material Design glyph at a time: powered on with no connection `󰂯` (`md-bluetooth`, U+F00AF), connected `󰂱` (`md-bluetooth_connect`, U+F00B1), and off/disabled `󰂲` (`md-bluetooth_off`, U+F00B2). A missing controller uses the off/unavailable glyph with a tooltip explaining the missing controller. Do not append a textual connection count or device name to the bar. The tooltip shows the number of connected devices and enumerates their names; battery percentage may be included when BlueZ exposes it. Do not run a second Blueman tray applet.
 - Add UDisks2 and `udiskie` for removable storage. Provide a tray menu and notifications for USB drives, memory cards and other removable media, with explicit user actions to mount, unmount and safely eject. Automatic mounting is disabled initially; inserting media must not silently mount it. Use the standard per-user mount location under `/run/media/$USER` and Polkit authorization. Yazi remains the only file manager and is used to browse mounted volumes; do not add a second graphical file manager or archive manager.
 - Add KDE Kamoso as the dedicated camera application for live preview, taking photos and recording video. This application is separate from the existing Waybar camera privacy/status indicator; it does not replace camera block/unblock controls.
 - Add Audacity as the dedicated microphone/audio recording and editing application. It must be able to select the current PipeWire/PulseAudio input and record from it; it must not change the system default input or mute state on its own. Keep the existing Waybar microphone controls and screen recorder separate. No Windows application profile or device-specific audio configuration is migrated initially.
@@ -55,10 +55,312 @@ This document records design decisions, not implementation status.
 - This panel is deferred until the underlying system input handlers exist. It is not a prerequisite for completing the Sway session, Yazi, Waybar or other desktop workflows.
 
 ## Waybar
-- Replace the X11 Polybar implementation with Waybar. Preserve the approved 25 px bottom, single-line layout and functional behavior where Waybar and helper scripts allow it. Display exactly one panel on the designated main physical monitor; do not display a second panel when another output is connected. Choose the main output using its stable make/model/serial identity once the actual displays are known.
-- Retain the approved module order, interactions, timer/stopwatch behavior and persistent event history, resource indicators, audio and microphone controls, brightness controls per monitor, network information, camera/recording status, music controls, user-managed tray visibility and popup styling described below.
-- Use Wayland-native workspace, tray, screenshot and monitor integrations. The microphone indicator reflects the current default PipeWire source; global Ctrl+Alt+M toggles only its mute state, never the selected device.
-- Validate module availability, popup positioning, tray behavior, per-monitor brightness, one-line fit, hotplug and real hardware on the physical target. The old Polybar scripts and X11-specific commands are a prototype, not the target implementation.
+
+This section is the authoritative approved user-facing specification for the Waybar panel. It supersedes older Waybar-specific descriptions and corrections elsewhere in this document. It describes visible behavior and interaction, not a required implementation language, script layout or exact Waybar configuration syntax. The HTML Waybar preview is the visual and interaction reference for the layout, popup behavior and states described here; it is not proof that those behaviors are already implemented in the NixOS source.
+
+### 1. Panel geometry, visual language and layout
+
+- Replace the X11 Polybar implementation with Waybar. Use one horizontal, single-line panel, approximately 25 px high, at the bottom edge of the designated main physical monitor. Select that monitor by stable display identity after the real hardware is known. Do not create a second panel when another output is connected.
+- The panel has three layout zones: left modules, a compact center tray area, and right modules. Keep the center tray area anchored between the left and right zones; do not center the tray contents as a group in a way that makes the arrow or icons jump when their count changes.
+- Preserve this exact order from the left edge toward the right edge:
+  1. Active Sway workspace.
+  2. Syncthing status.
+  3. KDE Connect phone status.
+  4. CPU, RAM, GPU and Docker.
+  5. Timer and stopwatch.
+  6. Music status and track information.
+  7. The tray overflow arrow, followed by visible tray icons in the center zone.
+  8. Recording indicator.
+  9. Microphone and camera indicators.
+  10. Network identity, network transfer rates and Bluetooth.
+  11. Output device/volume, brightness and keyboard layout.
+  12. Weekday, date and time.
+  13. Computer battery at the far right.
+- Keep recording in its own visual group, separate from the microphone/camera group. Keep the network identity, transfer-rate and Bluetooth indicators together. Separate the keyboard-layout indicator from adjacent controls on both sides. Give the clock and battery their own clearly separated groups.
+- Use subdued, thin vertical separators between logical groups. Never put a separator at the left or right outer edge. Do not create double separators or leave a separator where its entire group is hidden. The boundary immediately after the music block is intentional: the tray arrow follows it and stays fixed before all visible tray icons.
+- Balance the padding on both sides of every separator. No label or glyph may touch a divider. The clock group must have enough internal width and horizontal padding for the full weekday label (including “Monday”) to remain comfortably inside its boundaries. Use the same visual spacing system across audio, brightness, language, clock and battery modules; individual widths may differ where the content requires it.
+- Keep widths stable where practical so the panel does not jump as values change. Use tabular numerals for percentages, elapsed time, dates and transfer rates. Truncate variable-length names with one ellipsis and consistent cell-width handling; do not let a long SSID, song title or artist overlap another module.
+- Use the centralized Atom One Dark palette, a monospaced FiraCode Nerd Font Mono face and the established compact font size. Keep the panel visually flat: no gradients, no hover gradients, no decorative icon frames, no square tile backgrounds around tray items and no unnecessary animation.
+- Every label, tooltip, menu, popup and button that belongs to the actual Waybar interface must be in English. This requirement applies to the panel and its popups, not to documentation prose or to controls that exist only below the HTML preview.
+- Do not display an auxiliary demo/scenario toolbar in the real desktop. The state selector under the HTML preview is a test harness only and is not part of Waybar.
+
+### 2. Shared popup behavior
+
+- Every popup must be anchored to the specific panel item that opened it. It must appear immediately above that item, with its pointer/caret aimed at the item. Never position a module popup at the center of the monitor or at a generic fixed screen coordinate.
+- Calculate the popup position after its content has been laid out. Keep the full popup inside the available monitor work area. If there is insufficient room above the anchor, place it below the anchor; if horizontal space is limited, shift it inward while keeping the pointer aligned as closely as possible.
+- Recalculate the position when the popup content changes, the panel/desktop geometry changes or the output is resized. Each popup has its own appropriate width and maximum height; long lists scroll internally instead of growing off-screen.
+- Only one panel popup is open at a time. Close it with Escape, a click outside it, or loss of focus. Do not add a close X to compact popups. Do not let scrolling inside one pane scroll another independent pane.
+- Use the same Atom One Dark surface, typography, restrained border and square-corner treatment across popups. Do not show a centered on-screen display (OSD), toast or overlay when volume, input gain, brightness, power profile or another panel value is changed. The setting itself and the relevant panel value are sufficient feedback.
+
+### 3. Workspace indicator
+
+- Show exactly one workspace identifier: the active workspace on the Sway output to which this panel belongs. Do not show the globally focused workspace from a different output.
+- Use the approved workspace names and order: 1, 2, 3, F1, F2, 4, 5, 6.
+- An empty workspace is still an active workspace and must still be shown. There are no separate visual states for empty, visible, urgent, persistent or inactive workspaces in this indicator.
+- The module is display-only. It has no left-click, right-click, middle-click or scroll action. Do not show other workspaces as buttons and do not make this module a workspace switcher.
+
+### 4. Syncthing and phone status
+
+**Syncthing**
+- Show the Syncthing icon and folder completion percentage. Use the percentage for normal progress states; an error may replace the percentage with the error indication.
+- Support these distinct states:
+  - **Complete / idle:** all monitored changes are synchronized; green.
+  - **Syncing:** transfer or verification is in progress; blue.
+  - **Pending:** changes are waiting to be synchronized; yellow.
+  - **Paused:** synchronization is intentionally paused; dark gray, visually darker than the completed state.
+  - **Error:** Syncthing reports a folder or device error; red.
+- Left-click opens the Syncthing Web UI. Do not use the Waybar module as a folder manager.
+
+**KDE Connect phone**
+- Show a phone glyph and the phone battery percentage when a paired phone is connected and provides a battery value.
+- Support these display states and colors:
+  - **Disconnected / unavailable:** gray phone glyph; omit the battery percentage.
+  - **Connected, not charging:** normal foreground white.
+  - **Charging:** yellow.
+  - **Low battery:** red. The low-battery threshold is 15% or lower.
+- A missing battery reading must not be mistaken for a disconnected phone. Do not display a fabricated percentage.
+- Left-click opens the KDE Connect application. Phone status and battery are separate from the Syncthing status.
+
+### 5. Resource and Docker indicators
+
+- Keep CPU, RAM and GPU as compact icon-plus-percentage indicators with fixed-width numeric fields. Use tooltips for additional detail. These indicators have no click, right-click, middle-click or scroll action.
+- Use the following warning thresholds:
+  - CPU: normal below 70%, warning from 70% through 89%, critical from 90%.
+  - GPU: normal below 70%, warning from 70% through 89%, critical from 90%.
+  - RAM: normal below 75%, warning from 75% through 89%, critical from 90%.
+- Use the normal foreground below the warning threshold, yellow for warning and red for critical. If a reading is unavailable, do not present a fabricated percentage; use an unavailable indication or hide the GPU indicator if the GPU cannot be detected.
+- Docker is icon-only; do not append a container count. Its states are:
+  - **Unavailable:** Docker daemon cannot be queried; dim the icon.
+  - **Idle:** daemon is available but no containers are running; use the normal foreground.
+  - **Active:** one or more containers are running; green.
+- The number and details of running containers may be included in the tooltip only. Left-click opens Lazydocker. Do not open a separate Docker dashboard popup in Waybar.
+
+### 6. Timer and stopwatch
+
+Both modules always show their time value. Their status glyph changes with the running state; do not remove the time when paused or finished.
+
+**Timer**
+- Show a play triangle while counting down. When paused or stopped, show the timer glyph instead. Keep the remaining time visible in both states.
+- Left-click toggles between running and paused. When the timer reaches zero, it becomes finished/stopped and displays 00:00 with the finished visual state.
+- While paused, mouse-wheel up adds 10 seconds and mouse-wheel down subtracts 10 seconds. Clamp the value at zero. While the timer is running, scrolling must not change its value.
+- Right-click while the timer is stopped or paused opens a compact Timer settings popup. Right-click while it is running does not change its duration.
+- The popup contains a default-duration field in MM:SS format, for example 42:00, validation that seconds are 00–59, a Save default action and a Reset timer action. Reject malformed values and zero duration.
+- Save default changes the stored default duration; it does not unexpectedly restart the current countdown. Reset timer stops the timer and loads the saved default duration. The saved default is used for subsequent resets and should survive panel restarts.
+- Do not expose a second duration editor while the timer is running. Do not let the timer's right-click action silently reset it.
+
+**Stopwatch**
+- Show a play triangle while counting up. When paused, show the stopwatch glyph and the frozen elapsed time.
+- Left-click toggles between running and paused. Right-click resets the stopwatch to 00:00 and stops it.
+- Mouse-wheel scrolling never changes stopwatch time. There is no manual duration editor for the stopwatch.
+
+**History**
+- Keep persistent timer/stopwatch history at $XDG_STATE_HOME/workstation-panel/history.log (normally ~/.local/state/workstation-panel/history.log).
+- Record a timestamp, instrument, action and relevant duration/elapsed value for start, pause, resume, reset, timer default/duration change and timer completion. Keep live state separate from the append-only history.
+- Preserve history across reboots and Waybar restarts. Provide workstation-panel history to inspect it.
+
+**Time formatting**
+- Use MM:SS below one hour. At longer durations use the approved compact hour format (HHhMM); for values at or above 100 hours show 100h+. Use tabular numerals and keep the timer/stopwatch widths stable.
+
+### 7. Music status and music manager
+
+**Music module on the bar**
+- Keep the music module visible even when there is no active track or the player is stopped.
+- Show a play triangle while playing and a pause glyph while paused. Show the track title and artist on two lines when metadata is available.
+- The title/artist block is left-aligned when either line must be truncated. If both lines fit without an ellipsis, center the two-line text within the available text area from the right edge of the playback glyph to the divider at the right of the music module. Do not let text overlap the Open rmpc action or the divider.
+- Left-click toggles play/pause. Right-click opens the custom Music manager popup. Middle-click stops playback and resets the current track position. Mouse-wheel up/down changes music-player volume by 5 percentage points per step.
+- When no track is active, retain the module and its playback glyph; do not collapse the space reserved for it.
+
+**Music manager layout**
+- The popup is a two-pane manager. The playlist occupies the left pane; the current-track controls occupy the right pane. The right pane must remain stationary when the playlist is scrolled.
+- The playlist viewport is approximately four track rows high. It scrolls independently from the right pane. A long queue must not stretch the popup vertically or move the controls out of view.
+- Each playlist row shows the track title, artist and duration. Highlight the current track and indicate its playback state. Selecting a row selects that track, moves playback to its beginning and starts it.
+- Provide a dedicated jump-to-current-track control in the playlist header. It scrolls only the left playlist pane to the current item; it does not scroll or reposition the right pane.
+- Long titles and artist names are truncated with an ellipsis inside the row. They must not overlap the duration or the controls in the right pane.
+
+**Current-track pane**
+- Show the complete track title and artist where space permits. Reserve space for the Open rmpc button at the right of the two-line metadata block. Truncate the title/artist rather than allowing them to overlap the button.
+- Open rmpc launches the full rmpc terminal client in Kitty. rmpc remains the full library/playlist interface; the compact manager is the quick control and queue interface.
+- Provide a seek/progress slider that can be dragged to change the playback position, plus elapsed and total duration labels. The slider position and elapsed label update during playback.
+- Place Shuffle and Repeat together at the beginning of the control row, followed by Previous, Play/Pause and Next. Keep these controls in this order.
+- Shuffle is a single toggle with on/off states; it does not destructively reorder the stored playlist.
+- Repeat cycles through exactly three modes:
+  - **Off:** stop after the last track.
+  - **All tracks:** return to the beginning of the playlist after the last track.
+  - **One track:** repeat the current track.
+- Previous follows ordinary player behavior: restart the current track when it is already underway; otherwise move to the previous track.
+- Place the music volume control on its own row below the transport controls. Use a speaker glyph instead of a text label, a horizontal slider and the current percentage. Do not show album artwork.
+- If the playlist is empty, do not show a “No tracks” message or an empty-state paragraph in the current-track pane. Show only a gray, disabled Play triangle centered in that pane. The playlist pane may be empty; the rest of the manager layout remains stable.
+- Keep the popup compact and limit its height to approximately the four visible playlist rows plus the controls. The two panes must not scroll together.
+
+### 8. System tray and overflow drawer
+
+- Use the actual StatusNotifierItem (SNI) icons registered by running applications. Do not hardcode Telegram, AmneziaVPN or any other application as permanently visible or permanently hidden.
+- Newly registered icons appear in the visible tray area by default. Users explicitly move icons to the overflow drawer; no icons are hidden by default.
+- The overflow arrow is a gray upward-pointing glyph. It is fixed immediately after the separator at the right edge of the music section and before all visible tray icons. It must not move, recenter or change position when icons are added, removed, reordered or dragged.
+- Preserve each application's original icon artwork and color. Tray items have one normal icon state only: do not add state badges, grayscale/dim styling, colored tile backgrounds, outlines or per-icon boxes.
+- Users can drag an icon:
+  - to another position among visible tray icons;
+  - to another position among hidden icons in the overflow drawer;
+  - from the visible tray into the overflow drawer;
+  - from the overflow drawer back into the visible tray.
+- Reordering must be deterministic and must preserve the chosen order. Moving an icon must not terminate or restart its application. Save visibility and ordering in mutable per-user state outside the Nix store and restore them between sessions.
+- The visible tray has a strict capacity determined by the free horizontal space between the fixed overflow arrow and the next section boundary (the recording section). Never let icons extend underneath or beyond the recording section.
+- If the visible area is full, reject a drag from the overflow drawer into the visible area. The icon remains in the drawer; do not silently displace another icon or move the arrow.
+- The overflow drawer opens above its arrow and contains only hidden icons. Its width is dynamic and fits the number of icons, with no more than five icons per row. It has no heading and no Manage button.
+- If the drawer is empty but tray icons exist, show a short indication that all icons are already visible. If no applications currently provide tray icons, show a distinct empty-tray message. The arrow remains available so the user can distinguish an empty drawer from a missing/empty tray.
+- Do not add a second tray applet or a separate tray manager window. The visible/hidden arrangement is controlled through drag-and-drop.
+
+### 9. Screen recording
+
+**Panel indicator and actions**
+- Keep the recording indicator visible even while idle. Show elapsed time before the recording glyph; keep its width stable. The recording section is separate from the microphone/camera section.
+- Left-click while idle starts region selection. Left-click while recording pauses; left-click while paused resumes. Paused time is excluded from elapsed recording time.
+- Right-click while idle opens Recording settings. Right-click while recording or paused finalizes the recording and saves it.
+- Use distinct visual states: idle, selecting/preparing, countdown, recording, paused and saving. Recording is red, paused is yellow, and saving may use the established cyan accent. The indicator must not show a fabricated elapsed value while idle.
+- Do not show a centered OSD or toast when recording starts, pauses, resumes or saves.
+
+**Region selection**
+- Record one physical monitor per recording; never silently combine multiple monitors.
+- The selection overlay is confined to the monitor being captured. Dragging the pointer defines a rectangular region; clamp the selection to that monitor.
+- While the user is selecting, dim only the area outside the current rectangle. The selected rectangle remains undimmed. Show a high-contrast dashed outline and the selected width × height while the user is actively selecting.
+- The dimensions label and outside dimming exist only during selection. They disappear after confirmation.
+- Enter with no rectangle selects the entire designated main monitor. Escape cancels selection without creating a recording. A too-small accidental drag must not start a recording.
+- After a rectangular area is confirmed, remove all outside dimming and retain a high-contrast dashed outline around the selected area while recording. Draw the outline outside the captured pixels so it is not present in the resulting video. Do not keep the size label visible during recording.
+- For full-main-monitor capture, use the Waybar recording indicator and timer; do not add an outline around the entire physical display.
+
+**Recording settings**
+- The idle indicator's right-click popup contains:
+  - Record microphone audio: independent checkbox.
+  - Record system audio: independent checkbox.
+  - Recording quality: exactly these initial presets — 720p at 30 FPS, 1080p at 30 FPS, 1080p at 60 FPS, and 1440p at 30 FPS.
+  - Start recording after 3 seconds: checkbox. Enabled means a three-second countdown after confirming the region; disabled means recording starts immediately.
+  - Save recordings to: editable output directory, defaulting to ~/Videos/Screen Recordings.
+- Settings apply to the next recording and remain selected for later recordings and across panel restarts. They must not alter a recording already in progress.
+- During the optional countdown, show the remaining seconds in the recording status. The countdown is not part of elapsed capture time.
+- Ensure the output directory exists or report a clear error; do not silently save to an unrelated location.
+
+### 10. Microphone and camera
+
+**Microphone**
+- Show one microphone glyph. When muted, use the crossed-out microphone glyph; do not append an exclamation mark or dim the icon.
+- Support normal/unmuted, muted, active input stream and unknown/unavailable states. An active PipeWire capture link may be shown as an activity indication, but must not be described as proof that an application is recording or that audible input is reaching it.
+- Left-click toggles mute of the current default input. It must not switch devices.
+- Right-click opens the microphone popup. The popup contains the current input-device selector, an Input gain slider from 0% to 150% in 10-point steps, a mute/unmute glyph control, and an input-level meter.
+- The input-device selector and gain slider apply changes immediately. Preserve the gain value per selected device where possible.
+- The input-level meter must reflect the actual live signal level from the selected PipeWire input, not a decorative animation or simulated waveform. When muted or unavailable, show zero/no signal rather than fabricated activity.
+- Middle-click opens advanced input controls in pavucontrol. The global Ctrl+Alt+M shortcut toggles mute on the current default input only.
+- Keep microphone controls independent of the screen recorder's choice to include or exclude microphone audio.
+
+**Camera**
+- Show the camera privacy/activity glyph without an exclamation mark. Distinguish available-but-idle, active video stream, device busy, blocked and unavailable states where the system can establish them.
+- Left-click toggles safe camera blocking only when the device/backend supports it. If it does not, report the limitation without pretending that the camera was blocked.
+- Do not assign a right-click action to the camera module.
+- Activity detection must be described conservatively: a V4L2 device being open or a PipeWire video stream being present is evidence, not a guarantee that every possible camera use has been detected. Kamoso remains the separate application for preview, photos and video.
+
+### 11. Network identity and connection manager
+
+**Network indicators on the bar**
+- Keep network identity and transfer rate as two adjacent fixed-width modules. Show the current SSID truncated to five display cells, with one ellipsis when needed. Do not show signal-strength percentages next to the Wi-Fi name.
+- Represent Wi-Fi strength with a Wi-Fi glyph whose number of filled bars reflects signal level. Use the Ethernet glyph for wired connection and a disconnected glyph when there is no link.
+- Distinguish a connected Wi-Fi network with internet from a connected Wi-Fi network without internet. Do not show the latter as fully online.
+- The transfer-rate module shows download and upload in decimal MB/s, without unit suffixes in the compact bar. Keep both fields present at all times; use fixed placeholders such as --.-- when no measurement is available. Put units and interface details in the tooltip.
+- Keep the Bluetooth indicator close to the network group but with enough spacing that it cannot visually merge with the download/upload indicators.
+
+**Network popup layout**
+- Left-click opens the Network popup anchored above the network indicator.
+- Use two panes:
+  - **Left pane:** a vertically scrollable list of discovered Wi-Fi networks, followed by a separate Ethernet entry. The list scrolls independently.
+  - **Right pane:** details and actions for the currently selected network. This pane does not move when the left list scrolls.
+- Network rows show the SSID, a signal-strength glyph, a security/lock indication and a selected/connected marker where applicable. Long lists must remain usable through scrolling.
+- Include a Wi-Fi on/off switch in the popup header. Turning Wi-Fi off disables Wi-Fi network selection and connection actions, cancels any in-progress Wi-Fi attempt and updates the panel indicator. Ethernet remains independently selectable and usable.
+- Selecting a Wi-Fi row updates only the right detail pane. Do not automatically connect merely because a row was selected.
+- For a secured network, show its security type, signal information, a password field, a Connect automatically checkbox and a Connect button. Do not display or prefill a test password.
+- For an open network, omit the password field but retain Connect automatically and Connect.
+- For the currently connected network, show its connection state, whether internet access is available, signal/security details, the Connect automatically checkbox and a Disconnect action.
+- For a network that is physically reachable but has no internet, show “Connected · No internet access” or equivalent. Keep the Wi-Fi association state distinct from the internet reachability state.
+- While connecting, show a stable-height progress state with a spinner, a short waiting status and Cancel. The right pane must not resize or jump when this message appears.
+- If connection fails because of an incorrect password, show a clear authentication error and allow the user to try again. If the access point does not respond before the connection timeout, show a timeout error and allow retry. Do not collapse the right pane or clear the selected network on failure.
+- Provide a link/action to open the full Network settings/NetworkManager connection editor for advanced configuration.
+- Ethernet selection shows whether the wired interface is connected, whether it has an IP/internet connection, and the interface identity. Provide Connect when disconnected and Disconnect when connected.
+- Keep all list and detail states within the same popup; do not open the connection editor merely to select a normal Wi-Fi network.
+
+### 12. Bluetooth indicator and quick panel
+
+- Place one Bluetooth glyph near the network group. Use a single glyph at a time:
+  - Bluetooth on with no connected devices: the standard powered-on glyph.
+  - At least one connected device: the connected glyph.
+  - Bluetooth off or disabled by the system: one shared off glyph and one shared visual state.
+  - No Bluetooth controller: the unavailable/off glyph with a tooltip explaining that no controller was found.
+- Do not append a device count or device name to the bar. Show connected-device count and names in the tooltip; include a device battery percentage only when BlueZ provides it.
+- Left-click opens the compact Bluetooth quick panel, anchored above the Bluetooth glyph. This is not the full Blueman manager.
+- The quick panel contains the Bluetooth power switch and a list of previously paired devices only. Do not add an Add device button or a discovery/pairing workflow to this compact panel.
+- Each paired device row shows its device type/icon, name, current state and a connection control. Support disconnected/paired, connecting, connected and failed-to-connect states. A connected device can be disconnected; a paired device can be connected.
+- During connection, show a spinner and a short “Connecting…” status. On failure, show a concise reason such as “Device is not responding”. Reserve enough row height for the longest status message (up to two lines) so rows and the popup do not change height between states.
+- The device list is independently scrollable when it exceeds the available height. The quick panel must remain compact with a short list and scroll when there are many paired devices.
+- Provide one separate Open Bluetooth Manager action. It launches Blueman Manager, where discovery, pairing, forgetting and detailed device management take place.
+- Do not run a second Blueman tray applet.
+
+### 13. Output audio and brightness
+
+**Output audio**
+- The bar shows the icon for the current default output device and its volume percentage. The device glyph remains visible for speakers, headphones, USB, HDMI and Bluetooth audio.
+- When muted, keep the device glyph and replace only the percentage with a crossed-out speaker/Mute glyph. The muted state must therefore show two glyphs: device type and mute status. Do not hide the device identity or dim the module.
+- Left-click opens the output popup with an output-device selector, volume slider and a mute/unmute glyph control. Selecting a device and moving the slider apply immediately. Do not add a redundant “Playback device” line when the selected device is already visible in the selector.
+- Mouse-wheel up/down changes output volume by 5 percentage points, clamped to the supported range. Right-click opens advanced output controls in pavucontrol.
+- The mute control is an icon whose shape changes between muted and unmuted, not a text button labelled Mute.
+
+**Brightness**
+- Show the current brightness indicator for the display associated with the panel's output, with a brightness glyph and percentage.
+- Left-click opens one independently labelled slider for every controllable display. Moving a slider applies brightness to that display directly; no separate Apply button is required.
+- Minimum brightness is 1%, never 0%. The interface must not offer a value that would intentionally turn the monitor off.
+- Mouse-wheel changes the brightness of the display associated with the panel by 5 percentage points. It must not accidentally change a different monitor.
+- Use hardware brightness when available and the approved software-dimming fallback where required below the hardware minimum. If no usable brightness control exists, do not show a misleading percentage.
+- Do not show an OSD when brightness changes.
+
+### 14. Keyboard layout, clock and computer battery
+
+**Keyboard layout**
+- Show only the current short layout label, EN or RU. Left-click switches between the configured layouts.
+- Put a vertical separator on both sides of this module so it reads as its own group. Do not add a popup or alternative layout-format menu.
+- Preserve the physical grave-key layout-switching rule and do not reuse that unmodified key for another action.
+
+**Clock and calendar**
+- Show the English weekday abbreviation, DD/MM date and 24-hour HH:MM time, for example Mon 28/12 17:05. Do not show seconds and do not provide an alternative clock format.
+- Left-click opens a monthly calendar popup anchored above the clock. Use English month and weekday names, Monday as the first day of the week, a seven-column calendar grid, and a visible marker for today.
+- Previous/next month controls change only the displayed month. The clock itself remains in the approved single format.
+- Give the clock enough fixed width and balanced padding that the full weekday name/abbreviation and date do not touch either separator.
+
+**Computer battery and power profiles**
+- The battery is the rightmost module. Show a battery glyph and percentage where known. When the battery is absent or its charge state is unknown, show the battery glyph and --; do not invent a percentage.
+- Distinguish discharging, charging, connected to external power but not charging, fully charged, warning-low and critically low states. Use yellow for the warning threshold (30% or lower), red for critical charge (15% or lower), yellow for charging, and the normal/muted palette for ordinary, externally powered or unknown conditions as appropriate. Never use 0% as a fabricated substitute for an unknown reading.
+- Left-click opens the power-profile popup anchored above the battery. Offer Performance, Balanced and Power Saver; clearly mark the selected profile. If power-profiles-daemon is unavailable, show an unavailable state without pretending a profile can be changed.
+- Do not show a separate Power Profile module in the bar. Do not show an OSD when a profile is selected.
+
+### 15. State model and failure handling
+
+- Each indicator must represent only states that have a meaningful user-facing distinction. Do not invent extra states merely because a backend exposes technical flags.
+- In particular:
+  - Workspace: one displayed value — the active workspace on this panel's Sway output. An empty workspace is not a separate status.
+  - Bluetooth disabled and Bluetooth turned off share one visual state. “No controller” is distinct because it explains why Bluetooth cannot be enabled.
+  - Battery absent and battery level unknown share one visual state and display --.
+  - A connected Wi-Fi link without internet is distinct from a disconnected Wi-Fi link.
+  - Tray icons retain one original application icon; do not invent individual tray-item status overlays.
+- Device errors must not be silently rendered as healthy states. Use a muted/unavailable indication, a tooltip or a visible retry/error state appropriate to the module. Do not fabricate battery, signal, volume, network-rate, microphone-level or device-presence data.
+- Popups with variable-length errors or device names must retain stable layout. Scroll long lists inside their own pane and keep adjacent panes fixed.
+- The HTML preview's module-state selector is a review/testing aid only. It may be used to inspect each documented state, but it is not a runtime Waybar module and must not be installed as part of the desktop.
+
+### 16. Application ownership and boundaries
+
+- KDE Connect, Lazydocker, Blueman Manager, pavucontrol, the NetworkManager connection editor, the calendar application and rmpc remain their own applications. Waybar provides compact indicators and entry points; do not recreate their full application functionality as custom Waybar popups.
+- The KDE Connect phone indicator opens KDE Connect. The KDE Connect tray item, when provided by the application, may also open its application entry point.
+- The Docker indicator opens Lazydocker. The Bluetooth quick panel opens Blueman Manager only through its explicit Open Bluetooth Manager action.
+- The music popup is the one approved custom queue/control interface. It complements rmpc and does not replace the MPD library or playlist management.
+- The microphone popup is the approved quick control for the default PipeWire input; Audacity remains the dedicated audio recording/editing application. Kamoso remains the dedicated camera preview/photo/video application.
+- Keep all mutable state (timer preset/history, tray placement, device preferences and recording preferences) outside the Nix store. Do not put credentials, Wi-Fi passwords, Bluetooth pairing identities or device secrets in the repository.
+- Use Wayland-native integrations for workspace status, SNI tray hosting, monitor selection, region selection and recording. Keep the one-monitor-per-recording rule and handle hardware absence gracefully.
+- The old Polybar scripts and X11-specific commands are reference material only, not the target implementation.
+
+Validation of the actual modules, helper programs, popup anchoring, persistence, audio level measurement, device behavior, monitor hotplug, one-line panel fit and screen-recording overlays remains a separate implementation/runtime acceptance task. This requirements section records the approved behavior; it does not claim that the active NixOS source already satisfies it.
 
 ## Terminal and files
 - Kitty is the primary terminal under Sway and uses its native Wayland backend. Its built-in Drag and Drop protocol is required for bidirectional file dragging between Yazi and graphical applications. Keep the pinned Nixpkgs 26.11 package versions compatible with Yazi's protocol requirements; the current lock provides Kitty 0.51.1 and Yazi 26.9.1 (minimums: Kitty 0.47.1, Yazi 26.8.15). No tmux or Zellij.
@@ -135,17 +437,6 @@ This document records design decisions, not implementation status.
 - VeraCrypt and qBittorrent are package-only applications. No application-specific settings migration or additional configuration is required; leave their Linux defaults unchanged.
 
 
-## Approved Waybar refinements (migrated from the former Polybar design; supersede earlier conflicting panel requirements)
-
-Left edge to center: workspace | Syncthing and KDE Connect (phone battery, charging, connection, actual incoming clipboard event for 3s, incoming/outgoing transfer progress if available) | CPU RAM GPU Docker | timer stopwatch | music | system tray. Right center to edge: recording microphone camera | network and Bluetooth | output device/volume, brightness, keyboard layout | weekday DD/MM HH:MM | computer battery. Single muted vertical separator between visible groups, none at edges or center. Hide empty groups and their separators. Fixed visual widths where possible, Unicode-aware truncation with single ellipsis and right padding for names: SSID 5 cells, music title 12 cells; numeric fields left padded, network rates decimal MB/s without units. The tray has a directly visible area and an overflow drawer. No app is permanently pinned or hidden by default; newly registered icons appear in the visible area until the user moves them to overflow. The user can move any item both ways without terminating/restarting its app, and the choice persists between sessions. Do not hardcode Telegram, AmneziaVPN or any other app as permanently visible. A Bluetooth module is visible near network status and opens `blueman-manager` on click. It renders exactly one Nerd Font Bluetooth glyph at a time: use distinct on/connected/off glyphs where available, with color and tooltip distinguishing disabled/no-controller states. The connected-device count and device names are shown only in the tooltip; do not put a changing digit beside the glyph or invent a composite Nerd Font character.
-
-The workspace module shows exactly one item: the globally focused workspace. Keep that indicator on the single primary-output panel even when the focused workspace belongs to another output; it is display-only and has no click or scroll action. CPU/RAM/GPU/speed have no click action. Syncthing opens UI, KDE Connect opens app, Docker opens Lazydocker. Timer and stopwatch preserve their controls and append durable history to `$XDG_STATE_HOME/workstation-panel/history.log` (normally `~/.local/state/workstation-panel/history.log`). Record timestamp, timer/stopwatch, action and duration/elapsed value for start, pause, resume, reset, duration change and completion. Provide `workstation-panel history` to view the log; keep live state separate and preserve history across reboots and panel restarts. Layout click switches. Date/time opens calendar. Battery opens available power profiles. Network opens connection manager. Volume left opens slider and default output selection, right advanced sound settings, wheel +/-5%; device icon tracks default sink, muted state hides percentage. Microphone left toggles mute, right selects input device, with level/gain if available. Global Ctrl+Alt+M also toggles mute of the current default input without switching devices. Camera left toggles safe device blocking if supported, right shows visible users; do not claim complete detection. Recording idle icon visible, left selects region/start then pause/resume, right finalizes and saves, elapsed excludes pauses; paused yellow, recording red. Brightness left opens independent monitor sliders, wheel adjusts the monitor that owns the single panel, hardware brightness first then software dimming below hardware minimum; no automatic contrast adjustment. No unsafe privilege escalation.
-
-Music left toggles playback; right opens rmpc; wheel adjusts player volume. Keep the compact controls limited to full title/artist, previous/next, play/pause, stop, repeat and shuffle. Do not build a custom library or playlist GUI; rmpc remains responsible for library and playlists. Hide no-track details only if it preserves a reliable way to access the player. All popups use Atom One Dark, square corners, no animations. Actual device support, user-managed tray overflow, KDE Connect events, Wayland recording pause/resume and persistent timer history require implementation/runtime verification. This records approved design, not implementation status.
-
-### Music scope correction
-User approved compact popup only: full title and artist, previous/next, play/pause, stop, repeat mode and playback order toggle (assumed shuffle, not destructive sorting). Keep rmpc for library and playlists. No custom library/playlist GUI. Initial grouping uses static separators pending dynamic empty-group handling; fixed widths are incremental, not yet complete.
-
 Window close shortcut: Alt+F4 closes the focused window. Alt+Q has no custom system action; the old Windhawk Alt+Q/Alt+W remappings are excluded.
 
 ## Editor correction
@@ -154,11 +445,3 @@ VS Code is the only installed editor for every language, including Java. Intelli
 ## Zsh prompt themes
 
 Keep original two-line wrapped prompt, no Git segment. Five Atom One Dark variants original/violet/cyan/amber/green, synchronized prompt and syntax highlighting; theme next/prev/random/reset/name. Preserve original quoted-string yellow on reset. Persist selection per user. Exclude mktext; implement reveal against Yazi, not a separate GUI file manager. Clipboard file helpers and backup paths remain pending. Runtime theme switching requires validation in Zsh/Oh My Posh.
-
-## Resource indicators
-
-CPU 󰻠, RAM 󰍛, GPU 󰢮; neutral below 70% (RAM 75%), yellow until 89%, red from 90%. Fixed five-cell labels. Docker 󰡨 only: dim unavailable, neutral running daemon without running containers, green running containers; click Lazydocker. No count. Actual font and runtime validation pending.
-
-## Waybar finalization pass
-
-Five-cell timer/stopwatch/recording display MM:SS until 99:59, then HHhMM, overflow 100h+. Recording time precedes icon; separator after recording. Music stays visible with centered no-track icon; click toggles playback. Fixed sync/phone/network fields and neutral healthy colors. Phone shows first available battery, low <=15%; live KDE Connect transfers not yet detected. The tray uses user-managed visible/overflow placement for every icon; no fixed priority applications. Display one Waybar only on the designated main output. Timer/stopwatch history is durable across reboots. Hardware/software brightness unification, custom tray overflow implementation, actual popup anchoring and runtime layout verification remain open.
