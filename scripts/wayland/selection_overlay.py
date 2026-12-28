@@ -85,6 +85,17 @@ def even(value: int) -> int:
     return value - value % 2
 
 
+def clamp_point(
+    point: tuple[float, float], size: tuple[int, int],
+) -> tuple[float, float]:
+    """Keep a drag endpoint inside the monitor-local drawing area."""
+    width, height = size
+    return (
+        min(max(point[0], 0.0), float(max(0, width))),
+        min(max(point[1], 0.0), float(max(0, height))),
+    )
+
+
 def normalize_drag(start: tuple[float, float], end: tuple[float, float]) -> tuple[float, float, float, float] | None:
     left, right = sorted((start[0], end[0]))
     top, bottom = sorted((start[1], end[1]))
@@ -207,33 +218,27 @@ class Selector:
             area.set_draw_func(lambda widget, context, width, height, key=name: self.draw(
                 key, context, width, height
             ))
-            if name == str(self.main["name"]):
-                drag = self.Gtk.GestureDrag.new()
-                drag.set_button(1)
-                drag.connect("drag-begin", self.drag_begin, name)
-                drag.connect("drag-update", self.drag_update, name)
-                drag.connect("drag-end", self.drag_end, name)
-                area.add_controller(drag)
-                motion = self.Gtk.EventControllerMotion.new()
-                motion.connect("enter", lambda controller, x, y, key=name: self.focus(key))
-                area.add_controller(motion)
-                keys = self.Gtk.EventControllerKey.new()
-                keys.connect("key-pressed", self.key_pressed, name)
-                window.add_controller(keys)
+            drag = self.Gtk.GestureDrag.new()
+            drag.set_button(1)
+            drag.connect("drag-begin", self.drag_begin, name)
+            drag.connect("drag-update", self.drag_update, name)
+            drag.connect("drag-end", self.drag_end, name)
+            area.add_controller(drag)
+            motion = self.Gtk.EventControllerMotion.new()
+            motion.connect("enter", lambda controller, x, y, key=name: self.focus(key))
+            area.add_controller(motion)
+            keys = self.Gtk.EventControllerKey.new()
+            keys.connect("key-pressed", self.key_pressed, name)
+            window.add_controller(keys)
             window.set_child(area)
             self.windows[name] = window
             self.areas[name] = area
 
-        for name, window in self.windows.items():
+        for window in self.windows.values():
             window.present()
-            if name != str(self.main["name"]):
-                # Keep secondary displays dimmed, but let pointer input pass through.
-                surface = window.get_surface()
-                if surface is not None:
-                    surface.set_input_region(self.cairo.Region())
 
     def focus(self, output_name: str) -> None:
-        if output_name != str(self.main["name"]):
+        if output_name not in self.windows:
             return
         self.focus_output = output_name
         for name, window in self.windows.items():
@@ -244,32 +249,35 @@ class Selector:
             )
 
     def drag_begin(self, gesture: Any, x: float, y: float, output_name: str) -> None:
-        if output_name != str(self.main["name"]):
+        if output_name not in self.outputs:
             return
         self.focus(output_name)
-        self.dragging = {"output": output_name, "start": (x, y), "end": (x, y)}
+        area = self.areas[output_name]
+        start = clamp_point((x, y), (area.get_width(), area.get_height()))
+        self.dragging = {"output": output_name, "start": start, "end": start}
         self.selected = None
         self.redraw()
 
     def drag_update(self, gesture: Any, offset_x: float, offset_y: float, output_name: str) -> None:
-        if (
-            output_name == str(self.main["name"])
-            and self.dragging
-            and self.dragging["output"] == output_name
-        ):
+        if self.dragging and self.dragging["output"] == output_name:
             sx, sy = self.dragging["start"]
-            self.dragging["end"] = (sx + offset_x, sy + offset_y)
+            area = self.areas[output_name]
+            self.dragging["end"] = clamp_point(
+                (sx + offset_x, sy + offset_y),
+                (area.get_width(), area.get_height()),
+            )
             self.redraw()
 
     def drag_end(self, gesture: Any, offset_x: float, offset_y: float, output_name: str) -> None:
-        if (
-            output_name != str(self.main["name"])
-            or not self.dragging
-            or self.dragging["output"] != output_name
-        ):
+        if not self.dragging or self.dragging["output"] != output_name:
             return
         sx, sy = self.dragging["start"]
-        local = normalize_drag((sx, sy), (sx + offset_x, sy + offset_y))
+        area = self.areas[output_name]
+        end = clamp_point(
+            (sx + offset_x, sy + offset_y),
+            (area.get_width(), area.get_height()),
+        )
+        local = normalize_drag((sx, sy), end)
         if local is not None:
             area = self.areas[output_name]
             self.selected = geometry_for_drag(
@@ -332,8 +340,7 @@ class Selector:
             cr.stroke()
 
         show_hint = (
-            output_name == str(self.main["name"])
-            and not (self.selected and self.selected["output"] == output_name)
+            not (self.selected and self.selected["output"] == output_name)
             and not (self.dragging and self.dragging["output"] == output_name)
         )
         if show_hint:
@@ -509,9 +516,6 @@ def main() -> int:
     target = next((item for item in outputs if item["name"] == args.output), None)
     if target is None:
         raise RuntimeError(f"selected output {args.output} is no longer connected")
-    main = choose_main_output(outputs)
-    if str(target["name"]) != str(main["name"]):
-        raise RuntimeError("recording outlines are restricted to the configured main display")
     try:
         point, dimensions = args.geometry.split(maxsplit=1)
         x_text, y_text = point.split(",", maxsplit=1)
