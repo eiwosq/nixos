@@ -193,29 +193,32 @@ let
     '';
   };
 
-  # Close the GTK3 tray popup before routing the request through GTK4.
+  # Ask the GTK3 tray host to close. Retry only while it still owns the
+  # shared lock; a lock held by this manager must not block idempotent opens
+  # or replacement of another manager-owned view.
   bluetoothPopup = pkgs.writeShellApplication {
     name = "workstation-bluetooth-popup";
-    runtimeInputs = [ pkgs.systemd pkgs.util-linux ];
+    runtimeInputs = [ pkgs.systemd ];
     text = ''
       systemctl --user kill --signal=SIGWINCH workstation-waybar-tray.service >/dev/null 2>&1 || true
-      runtime="''${XDG_RUNTIME_DIR:-/run/user/$UID}"
-      lock="$runtime/workstation-waybar-popup.lock"
-      released=false
       attempt=0
       while [ "$attempt" -lt 20 ]; do
-        if flock --nonblock "$lock" -c true >/dev/null 2>&1; then
-          released=true
-          break
+        if output="$(${popupClient}/bin/workstation-popup bluetooth 2>&1)"; then
+          exit 0
         fi
-        attempt=$((attempt + 1))
-        sleep 0.05
+        case "$output" in
+          *"another Waybar popup currently owns the shared popup lock"*)
+            attempt=$((attempt + 1))
+            sleep 0.05
+            ;;
+          *)
+            printf '%s\\n' "$output" >&2
+            exit 1
+            ;;
+        esac
       done
-      if [ "$released" != true ]; then
-        echo "workstation-bluetooth-popup: another popup still owns the shared lock" >&2
-        exit 1
-      fi
-      exec ${popupClient}/bin/workstation-popup bluetooth
+      echo "workstation-bluetooth-popup: the GTK3 tray did not release the popup lock" >&2
+      exit 1
     '';
   };
   trayGiPath = lib.makeSearchPath "lib/girepository-1.0" [
