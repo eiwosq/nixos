@@ -242,10 +242,10 @@ A source-level inventory of 13 reconstructed system-settings categories is recor
 
 Main findings:
 - Network, audio, microphone, brightness and power-profile selection have partial GUI access through Waybar and specialized tools.
-- Bluetooth: BlueZ and Blueman are declared in the active system profile; Home Manager suppresses Blueman's duplicate tray applet and provides a paired-device CLI backend. The Waybar indicator and paired-device quick panel are pending popup geometry validation; pairing and hardware behavior are not tested.
+- Bluetooth: BlueZ/Blueman backend, single-glyph Waybar indicator and registered GTK4 paired-device view are declared in active modules. Popup Manager owns the view surface and shares its popup lock with the GTK3 tray host; geometry, focus behavior and controller operations still need runtime acceptance.
 - Display modes, scale and layout have the `workstation-display` CLI utility but no graphical editor. A Windows-like draggable monitor-layout GUI is approved, subject to integration with the existing EDID-based state/backend; monitor identity still depends on physical hardware.
 - Sway window/input behavior, theme and wallpaper are primarily declarative or CLI-managed.
 - Dunst is enabled in the active Home Manager module `home/sway.nix`; its runtime behavior and styling still require physical Wayland-session acceptance.
 - Waybar is a quick-control surface, not a system settings center. No monolithic custom settings application is planned.
 
-The system-settings inventory originated at HEAD `177dda5e06a98bfe6efddf242d51f80ac3797ae8`. Bluetooth implementation has since advanced: BlueZ/Blueman declarations and the paired-device backend are active, while the Waybar UI remains pending. This source review does not advance `verified_code_revision` and does not claim Nix evaluation, builds or physical runtime acceptance.
+The system-settings inventory originated at HEAD `177dda5e06a98bfe6efddf242d51f80ac3797ae8`. Bluetooth implementation has since advanced: BlueZ/Blueman declarations, the paired-device backend and the GTK4 view under Popup Manager are active at source level; physical controller and popup runtime acceptance remain pending. This source review does not advance `verified_code_revision` and does not claim Nix evaluation, builds or physical runtime acceptance.
