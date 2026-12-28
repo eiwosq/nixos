@@ -1,7 +1,7 @@
 diff --git a/include/bar.hpp b/include/bar.hpp
 --- a/include/bar.hpp
 +++ b/include/bar.hpp
-@@ -75,6 +75,9 @@ class Bar : public sigc::trackable {
+@@ -99,6 +99,9 @@ class Bar : public sigc::trackable {
  
    void toggleSuspend(bool suspend);
  
@@ -14,7 +14,7 @@ diff --git a/include/bar.hpp b/include/bar.hpp
 diff --git a/src/bar.cpp b/src/bar.cpp
 --- a/src/bar.cpp
 +++ b/src/bar.cpp
-@@ -725,5 +725,40 @@ void waybar::Bar::handleSignal(int signal) {
+@@ -733,5 +733,40 @@ void waybar::Bar::handleSignal(int signal) {
  }
  
 +int waybar::Bar::getAvailableWidthForModule(AModule* excluded) const {
@@ -58,7 +58,7 @@ diff --git a/src/bar.cpp b/src/bar.cpp
 diff --git a/include/modules/sni/item.hpp b/include/modules/sni/item.hpp
 --- a/include/modules/sni/item.hpp
 +++ b/include/modules/sni/item.hpp
-@@ -47,5 +47,11 @@ class Item : public sigc::trackable {
+@@ -41,5 +41,11 @@ class Item : public sigc::trackable {
    bool isReady() const;
  
 +  // Whether the item is permitted to be shown by its own SNI status and
@@ -88,7 +88,7 @@ diff --git a/include/modules/sni/tray.hpp b/include/modules/sni/tray.hpp
    auto update() -> void override;
  
   private:
-@@ -27,4 +28,5 @@ class Tray : public AModule {
+@@ -28,4 +29,5 @@ class Tray : public AModule {
    void reorderBox();
 +  void updateOverflow();
    void checkIgnoreList(std::unique_ptr<Item>* item);
@@ -237,7 +237,7 @@ diff --git a/src/modules/sni/tray.cpp b/src/modules/sni/tray.cpp
 +}  // namespace
  
  static void initIconsConfig(const Json::Value& config) {
-@@ -55,6 +174,14 @@ Tray::Tray(const std::string& id, const Bar& bar, const Json::Value& config)
+@@ -49,6 +168,14 @@ Tray::Tray(const std::string& id, const Bar& bar, const Json::Value& config)
      box_.set_spacing(config_["spacing"].asUInt());
    }
    nb_hosts_ += 1;
@@ -252,7 +252,7 @@ diff --git a/src/modules/sni/tray.cpp b/src/modules/sni/tray.cpp
 +Tray::~Tray() { overflow_timer_.disconnect(); }
 +
  void Tray::checkIgnoreList(std::unique_ptr<Item>* item_ptr) {
-@@ -112,12 +239,86 @@ void Tray::reorderBox() {
+@@ -119,12 +246,86 @@ void Tray::reorderBox() {
    const bool reverse =
        config_["reverse-direction"].isBool() && config_["reverse-direction"].asBool();
 -  // Stable sort keeps insertion order among items sharing the same order value.
@@ -342,7 +342,7 @@ diff --git a/src/modules/sni/tray.cpp b/src/modules/sni/tray.cpp
 +}
 +
  auto Tray::update() -> void {
-@@ -132,6 +333,8 @@ auto Tray::update() -> void {
+@@ -134,6 +335,8 @@ auto Tray::update() -> void {
      host_.checkIgnoreList(ignore_list_, std::bind(&Tray::onRemove, this, std::placeholders::_1));
    }
  
