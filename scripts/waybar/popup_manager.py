@@ -395,9 +395,9 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             try:
                 content = view.widget
                 minimum_width, natural_width, _min_baseline, _nat_baseline = content.measure(
-                Gtk.Orientation.HORIZONTAL,
-                -1,
-            )
+                    Gtk.Orientation.HORIZONTAL,
+                    -1,
+                )
                 maximum_width = min(PREFERRED_WIDTH, usable_area.width - 16)
                 if maximum_width <= 0 or minimum_width > maximum_width:
                     raise ValueError(
@@ -787,7 +787,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             request: dict[str, Any],
             context: AnchorContext,
             _notify_content_changed: Any,
-        ) -> Any:
+        ) -> PopupView:
             content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             content.set_margin_start(14)
             content.set_margin_end(14)
