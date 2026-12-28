@@ -779,7 +779,12 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
 
             self._last_window_size = (width, height)
             if self._surface is not None and self._surface.window is window:
-                self._apply_surface_placement(self._surface, placement, resize=False)
+                resize = (placement.width, placement.height) != (width, height)
+                self._apply_surface_placement(
+                    self._surface,
+                    placement,
+                    resize=resize,
+                )
             else:
                 Gtk4LayerShell.set_margin(
                     window,
