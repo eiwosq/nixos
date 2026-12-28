@@ -180,6 +180,9 @@ def _create_application(
                 "recording": lambda request, context, notify: self._build_system_view(
                     "build_recording_view", request, context, notify
                 ),
+                "music": lambda request, context, notify: self._build_system_view(
+                    "build_music_view", request, context, notify
+                ),
                 "tray": lambda request, context, notify: self._build_tray_view(
                     request, context, notify
                 ),
