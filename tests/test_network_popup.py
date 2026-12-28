@@ -92,7 +92,7 @@ class NetworkParsingTests(unittest.TestCase):
             # Timeout is forced before any prompt is read. Cleanup is still verified.
             with self.assertRaises(TimeoutError):
                 system_views._nmcli_connect_wifi(
-                    "Lab Guest", "wlan0", "secret-value", True
+                    "Lab Guest", "wlan0", "secret-value", True, ask_password=True
                 )
         arguments = popen.call_args.args[0]
         self.assertNotIn("secret-value", arguments)
