@@ -457,6 +457,454 @@ class TimerView(_View):
         self.show_error("Timer reset to the saved default duration.")
 
 
+def _music_run(*arguments: str, timeout: float = 3.0) -> str:
+    result = subprocess.run(
+        ["mpc", *arguments],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=timeout,
+    )
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip() or "MPD is not available")
+    return result.stdout
+
+
+def _music_seconds(value: str) -> int:
+    parts = value.strip().split(":")
+    if len(parts) != 2 or not all(part.isdigit() for part in parts):
+        return 0
+    return int(parts[0]) * 60 + int(parts[1])
+
+
+def _read_music_state() -> dict[str, Any]:
+    status = _music_run("status")
+    lines = status.splitlines()
+    header = lines[0] if lines else ""
+    state_line = lines[1] if len(lines) > 1 else ""
+    metadata_raw = _music_run("--format", "%title%\t%artist%\t%time%", "current").strip()
+    metadata = metadata_raw.split("\t", 2)
+    title = metadata[0] if metadata else ""
+    artist = metadata[1] if len(metadata) > 1 else ""
+    duration = _music_seconds(metadata[2]) if len(metadata) > 2 else 0
+    volume = 0
+    repeat = random = single = False
+    for field in header.split():
+        if field.startswith("volume:"):
+            try:
+                volume = max(0, min(100, int(field.split(":", 1)[1].rstrip("%"))))
+            except ValueError:
+                pass
+        elif field.startswith("repeat:"):
+            repeat = field.split(":", 1)[1] == "on"
+        elif field.startswith("random:"):
+            random = field.split(":", 1)[1] == "on"
+        elif field.startswith("single:"):
+            single = field.split(":", 1)[1] == "on"
+
+    elapsed = 0
+    position = None
+    playing = "[playing]" in state_line
+    paused = "[paused]" in state_line
+    match = __import__("re").search(r"#(\d+)/\d+\s+(\d+:\d+)/(\d+:\d+)", state_line)
+    if match:
+        position = int(match.group(1))
+        elapsed = _music_seconds(match.group(2))
+        duration = _music_seconds(match.group(3))
+    queue_raw = _music_run(
+        "--format", "%position%\t%title%\t%artist%\t%time%", "playlist"
+    )
+    queue = []
+    for line in queue_raw.splitlines():
+        fields = line.split("\t", 3)
+        if len(fields) != 4:
+            continue
+        try:
+            item_position = int(fields[0])
+        except ValueError:
+            continue
+        queue.append({
+            "position": item_position,
+            "title": fields[1],
+            "artist": fields[2],
+            "duration": fields[3],
+        })
+    repeat_mode = "one" if repeat and single else ("all" if repeat else "off")
+    return {
+        "playing": playing,
+        "paused": paused,
+        "title": title,
+        "artist": artist,
+        "duration": duration,
+        "elapsed": elapsed,
+        "position": position,
+        "volume": volume,
+        "random": random,
+        "repeat": repeat_mode,
+        "queue": queue,
+    }
+
+
+class MusicView(_View):
+    def __init__(self, Gtk: Any, GLib: Any, notify: Callable[[], None]):
+        super().__init__(Gtk, GLib, notify)
+        self.updating = False
+        self.refresh_pending = False
+        self.seek_timeout = 0
+        self.volume_timeout = 0
+        self.queue_signature = None
+        self.queue_rows = {}
+        self.last_state = None
+        self.add_title("Music", "MPD queue and playback controls.")
+        panes = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        panes.set_size_request(570, 190)
+        self.root.append(panes)
+
+        self.left_pane = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.left_pane.set_size_request(265, 180)
+        panes.append(self.left_pane)
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        heading = Gtk.Label(label="Playlist")
+        heading.set_xalign(0)
+        heading.set_hexpand(True)
+        heading.add_css_class("workstation-popup-title")
+        header.append(heading)
+        self.jump_button = Gtk.Button(label="Jump to current")
+        self.jump_button.connect("clicked", self.jump_to_current)
+        header.append(self.jump_button)
+        self.left_pane.append(header)
+
+        self.playlist_scroll = Gtk.ScrolledWindow()
+        self.playlist_scroll.set_policy(
+            Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC
+        )
+        self.playlist_scroll.set_min_content_height(150)
+        self.playlist_scroll.set_max_content_height(150)
+        self.playlist_scroll.set_vexpand(False)
+        self.playlist = Gtk.ListBox()
+        self.playlist.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self.playlist.connect("row-selected", self.on_track_selected)
+        self.playlist_scroll.set_child(self.playlist)
+        self.left_pane.append(self.playlist_scroll)
+
+        separator = Gtk.Separator(orientation=Gtk.Orientation.VERTICAL)
+        panes.append(separator)
+
+        self.right_pane = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.right_pane.set_size_request(280, 180)
+        self.right_pane.set_hexpand(True)
+        panes.append(self.right_pane)
+        self.title_label = Gtk.Label(label="")
+        self.title_label.set_xalign(0)
+        self.title_label.set_ellipsize(3)
+        self.title_label.add_css_class("workstation-popup-title")
+        self.right_pane.append(self.title_label)
+        self.artist_label = Gtk.Label(label="")
+        self.artist_label.set_xalign(0)
+        self.artist_label.set_ellipsize(3)
+        self.right_pane.append(self.artist_label)
+
+        self.open_rmpc = Gtk.Button(label="Open rmpc")
+        self.open_rmpc.set_halign(Gtk.Align.END)
+        self.open_rmpc.connect("clicked", self.launch_rmpc)
+        self.right_pane.append(self.open_rmpc)
+
+        transport = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+        self.shuffle_button = Gtk.ToggleButton(label="Shuffle")
+        self.shuffle_button.connect("toggled", self.on_shuffle)
+        transport.append(self.shuffle_button)
+        self.repeat_button = Gtk.Button(label="Repeat: Off")
+        self.repeat_button.connect("clicked", self.on_repeat)
+        transport.append(self.repeat_button)
+        self.previous_button = Gtk.Button(label="Previous")
+        self.previous_button.connect("clicked", lambda _button: self.command("prev"))
+        transport.append(self.previous_button)
+        self.play_button = Gtk.Button(label="▶")
+        self.play_button.set_tooltip_text("Play or pause")
+        self.play_button.connect("clicked", lambda _button: self.command("toggle"))
+        transport.append(self.play_button)
+        self.next_button = Gtk.Button(label="Next")
+        self.next_button.connect("clicked", lambda _button: self.command("next"))
+        transport.append(self.next_button)
+        self.right_pane.append(transport)
+
+        progress = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.seek_scale = Gtk.Scale.new_with_range(
+            Gtk.Orientation.HORIZONTAL, 0, 100, 1
+        )
+        self.seek_scale.set_draw_value(False)
+        self.seek_scale.connect("value-changed", self.on_seek_changed)
+        progress.append(self.seek_scale)
+        times = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.elapsed_label = Gtk.Label(label="00:00")
+        self.elapsed_label.set_xalign(0)
+        self.elapsed_label.set_hexpand(True)
+        self.total_label = Gtk.Label(label="00:00")
+        self.total_label.set_xalign(1)
+        times.append(self.elapsed_label)
+        times.append(self.total_label)
+        progress.append(times)
+        self.right_pane.append(progress)
+
+        volume_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=7)
+        volume_icon = Gtk.Label(label="󰕾")
+        volume_row.append(volume_icon)
+        self.volume_scale = Gtk.Scale.new_with_range(
+            Gtk.Orientation.HORIZONTAL, 0, 100, 1
+        )
+        self.volume_scale.set_draw_value(False)
+        self.volume_scale.set_hexpand(True)
+        self.volume_scale.connect("value-changed", self.on_volume_changed)
+        volume_row.append(self.volume_scale)
+        self.volume_label = Gtk.Label(label="0%")
+        self.volume_label.set_width_chars(4)
+        volume_row.append(self.volume_label)
+        self.right_pane.append(volume_row)
+
+        self.append_error()
+        self.refresh()
+        self.refresh_source = GLib.timeout_add_seconds(1, self.refresh_tick)
+
+    @staticmethod
+    def format_time(seconds: int) -> str:
+        seconds = max(0, seconds)
+        return f"{seconds // 60:02}:{seconds % 60:02}"
+
+    def refresh_tick(self) -> bool:
+        if self.closed:
+            return self.GLib.SOURCE_REMOVE
+        self.refresh()
+        return self.GLib.SOURCE_CONTINUE
+
+    def refresh(self) -> None:
+        if self.refresh_pending or self.closed:
+            return
+        self.refresh_pending = True
+        self.run_worker(_read_music_state, self.finish_refresh)
+
+    def finish_refresh(self, result, error) -> None:
+        self.refresh_pending = False
+        if error:
+            self.show_error(f"MPD is unavailable: {error}")
+            self.show_empty_state()
+            return
+        self.show_error("")
+        self.last_state = result
+        queue = result["queue"]
+        signature = tuple(
+            (item["position"], item["title"], item["artist"], item["duration"])
+            for item in queue
+        )
+        if signature != self.queue_signature:
+            selected = self.playlist.get_selected_row()
+            selected_position = selected.get_index() + 1 if selected else None
+            self.updating = True
+            while child := self.playlist.get_first_child():
+                self.playlist.remove(child)
+            self.queue_rows.clear()
+            for item in queue:
+                self.add_queue_row(item)
+            self.queue_signature = signature
+            self.updating = False
+            self.select_current_row(result["position"] or selected_position)
+        self.update_current_pane(result)
+
+    def add_queue_row(self, item: dict[str, Any]) -> None:
+        row = self.Gtk.ListBoxRow()
+        row_box = self.Gtk.Box(
+            orientation=self.Gtk.Orientation.HORIZONTAL, spacing=5
+        )
+        labels = self.Gtk.Box(
+            orientation=self.Gtk.Orientation.VERTICAL, spacing=1
+        )
+        labels.set_hexpand(True)
+        title = self.Gtk.Label(label=item["title"] or "Untitled")
+        title.set_xalign(0)
+        title.set_ellipsize(3)
+        labels.append(title)
+        artist = self.Gtk.Label(label=item["artist"])
+        artist.set_xalign(0)
+        artist.set_ellipsize(3)
+        artist.add_css_class("workstation-popup-muted")
+        labels.append(artist)
+        row_box.append(labels)
+        duration = self.Gtk.Label(label=item["duration"])
+        duration.set_xalign(1)
+        row_box.append(duration)
+        row.set_child(row_box)
+        row.set_activatable(True)
+        row.set_selectable(True)
+        if self.last_state and item["position"] == self.last_state.get("position"):
+            row.add_css_class("workstation-music-current")
+        self.playlist.append(row)
+        self.queue_rows[item["position"]] = row
+
+    def select_current_row(self, position) -> None:
+        if position in self.queue_rows:
+            self.playlist.select_row(self.queue_rows[position])
+
+    def on_track_selected(self, _list_box, row) -> None:
+        if self.updating or row is None:
+            return
+        position = row.get_index() + 1
+        self.command("play", str(position))
+
+    def jump_to_current(self, _button) -> None:
+        if not self.last_state:
+            return
+        position = self.last_state.get("position")
+        row = self.queue_rows.get(position)
+        if row is None:
+            return
+        self.updating = True
+        self.playlist.select_row(row)
+        self.updating = False
+        adjustment = self.playlist_scroll.get_vadjustment()
+        target = max(0.0, float(row.get_index()) * 40.0)
+        adjustment.set_value(min(target, max(0.0, adjustment.get_upper() - adjustment.get_page_size())))
+
+    def show_empty_state(self) -> None:
+        if self.queue_signature == ():
+            self.update_empty_right()
+            return
+        self.updating = True
+        while child := self.playlist.get_first_child():
+            self.playlist.remove(child)
+        self.queue_rows.clear()
+        self.queue_signature = ()
+        self.updating = False
+        self.update_empty_right()
+
+    def update_empty_right(self) -> None:
+        while child := self.right_pane.get_first_child():
+            self.right_pane.remove(child)
+        disabled = self.Gtk.Button(label="▶")
+        disabled.set_sensitive(False)
+        disabled.set_hexpand(True)
+        disabled.set_vexpand(True)
+        self.right_pane.append(disabled)
+
+    def update_current_pane(self, state: dict[str, Any]) -> None:
+        if not state["queue"]:
+            self.update_empty_right()
+            return
+        if self.title_label.get_parent() is None:
+            self.right_pane.remove(self.right_pane.get_first_child())
+            self.right_pane.append(self.title_label)
+            self.right_pane.append(self.artist_label)
+            self.right_pane.append(self.open_rmpc)
+            self.right_pane.append(self._transport)
+            self.right_pane.append(self._progress)
+            self.right_pane.append(self._volume_row)
+        self.title_label.set_text(state["title"] or "Untitled")
+        self.artist_label.set_text(state["artist"])
+        self.play_button.set_label("Ⅱ" if state["playing"] else "▶")
+        self.shuffle_button.set_active(state["random"])
+        repeat_labels = {"off": "Repeat: Off", "all": "Repeat: All", "one": "Repeat: One"}
+        self.repeat_button.set_label(repeat_labels[state["repeat"]])
+        self.elapsed_label.set_text(self.format_time(state["elapsed"]))
+        self.total_label.set_text(self.format_time(state["duration"]))
+        percent = (
+            100.0 * state["elapsed"] / state["duration"]
+            if state["duration"] > 0 else 0
+        )
+        self.updating = True
+        self.seek_scale.set_value(percent)
+        self.volume_scale.set_value(state["volume"])
+        self.volume_label.set_text(f'{state["volume"]}%')
+        self.updating = False
+
+    def command(self, *arguments: str) -> None:
+        self.run_worker(
+            lambda: _music_run(*arguments),
+            lambda _result, error: self.finish_command(error),
+        )
+
+    def finish_command(self, error) -> None:
+        if error:
+            self.show_error(str(error))
+        else:
+            self.show_error("")
+        self.refresh()
+
+    def on_shuffle(self, button) -> None:
+        if self.updating:
+            return
+        self.command("random", "on" if button.get_active() else "off")
+
+    def on_repeat(self, _button) -> None:
+        state = (self.last_state or {}).get("repeat", "off")
+        command = {
+            "off": ("repeat", "single", "off"),
+            "all": ("repeat", "single", "on"),
+            "one": ("repeat", "single", "off"),
+        }
+        if state == "off":
+            self.run_worker(
+                lambda: (_music_run("repeat", "on"), _music_run("single", "off")),
+                lambda _result, error: self.finish_command(error),
+            )
+        elif state == "all":
+            self.command("single", "on")
+        else:
+            self.run_worker(
+                lambda: (_music_run("single", "off"), _music_run("repeat", "off")),
+                lambda _result, error: self.finish_command(error),
+            )
+
+    def on_seek_changed(self, scale) -> None:
+        if self.updating or not self.last_state or self.last_state["duration"] <= 0:
+            return
+        if self.seek_timeout:
+            self.GLib.source_remove(self.seek_timeout)
+        self.seek_timeout = self.GLib.timeout_add(160, self.apply_seek)
+
+    def apply_seek(self) -> bool:
+        self.seek_timeout = 0
+        if self.closed:
+            return self.GLib.SOURCE_REMOVE
+        percent = int(round(self.seek_scale.get_value()))
+        self.command("seek", f"{percent}%")
+        return self.GLib.SOURCE_REMOVE
+
+    def on_volume_changed(self, scale) -> None:
+        if self.updating:
+            return
+        value = int(round(scale.get_value()))
+        self.volume_label.set_text(f"{value}%")
+        if self.volume_timeout:
+            self.GLib.source_remove(self.volume_timeout)
+        self.volume_timeout = self.GLib.timeout_add(120, self.apply_volume)
+
+    def apply_volume(self) -> bool:
+        self.volume_timeout = 0
+        if self.closed:
+            return self.GLib.SOURCE_REMOVE
+        value = int(round(self.volume_scale.get_value()))
+        self.command("volume", str(value))
+        return self.GLib.SOURCE_REMOVE
+
+    def launch_rmpc(self, _button) -> None:
+        subprocess.Popen(
+            ["kitty", "--title", "Music", "--", "rmpc"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+
+    def close(self) -> None:
+        if self.closed:
+            return
+        self.closed = True
+        self.GLib.source_remove(self.refresh_source)
+        if self.seek_timeout:
+            self.GLib.source_remove(self.seek_timeout)
+        if self.volume_timeout:
+            self.GLib.source_remove(self.volume_timeout)
+        super().close()
+
+
 class RecordingView(_View):
     QUALITY_KEYS = ("720p30", "1080p30", "1080p60", "1440p30")
 
@@ -721,6 +1169,11 @@ def build_power_profile_view(Gtk, GLib, Pango, notify):
 
 def build_timer_view(Gtk, GLib, Pango, notify):
     view = TimerView(Gtk, GLib, notify)
+    return view.root, view.close
+
+
+def build_music_view(Gtk, GLib, Pango, notify):
+    view = MusicView(Gtk, GLib, notify)
     return view.root, view.close
 
 
