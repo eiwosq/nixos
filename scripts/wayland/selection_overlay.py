@@ -339,6 +339,40 @@ class Selector:
             cr.rectangle(x, y, box_width, box_height)
             cr.stroke()
 
+            dimensions = geometry_for_drag(
+                self.outputs[output_name], local, (width, height)
+            )
+            label = f"{dimensions['width']} × {dimensions['height']} px"
+            label_width = max(104, len(label) * 9 + 16)
+            label_height = 24
+            candidates = (
+                (x, y - label_height - 8),
+                (x, y + box_height + 8),
+                (x - label_width - 8, y),
+                (x + box_width + 8, y),
+            )
+            for label_x, label_y in candidates:
+                inside_monitor = (
+                    label_x >= 0 and label_y >= 0
+                    and label_x + label_width <= width
+                    and label_y + label_height <= height
+                )
+                overlaps_selection = (
+                    label_x < x + box_width and label_x + label_width > x
+                    and label_y < y + box_height and label_y + label_height > y
+                )
+                if inside_monitor and not overlaps_selection:
+                    cr.set_dash([])
+                    cr.set_source_rgba(0.08, 0.10, 0.13, 0.95)
+                    cr.rectangle(label_x, label_y, label_width, label_height)
+                    cr.fill()
+                    cr.set_source_rgba(0.92, 0.94, 0.97, 1.0)
+                    cr.select_font_face("Sans", self.cairo.FONT_SLANT_NORMAL, self.cairo.FONT_WEIGHT_BOLD)
+                    cr.set_font_size(13)
+                    cr.move_to(label_x + 8, label_y + 17)
+                    cr.show_text(label)
+                    break
+
         show_hint = (
             not (self.selected and self.selected["output"] == output_name)
             and not (self.dragging and self.dragging["output"] == output_name)
@@ -455,37 +489,6 @@ class Outline:
         cr.rectangle(x - 6, y - 6, box_width + 12, box_height + 12)
         cr.stroke()
 
-        # Put the dimensions in a small label that does not overlap the capture.
-        label = f"{self.geometry['width']} × {self.geometry['height']} px"
-        label_width = max(104, len(label) * 9 + 16)
-        label_height = 24
-        candidates = (
-            (x, y - label_height - 8),
-            (x, y + box_height + 8),
-            (x - label_width - 8, y),
-            (x + box_width + 8, y),
-        )
-        for label_x, label_y in candidates:
-            inside_monitor = (
-                label_x >= 0 and label_y >= 0
-                and label_x + label_width <= width
-                and label_y + label_height <= height
-            )
-            overlaps_capture = (
-                label_x < x + box_width and label_x + label_width > x
-                and label_y < y + box_height and label_y + label_height > y
-            )
-            if inside_monitor and not overlaps_capture:
-                cr.set_dash([])
-                cr.set_source_rgba(0.02, 0.03, 0.05, 0.98)
-                cr.rectangle(label_x, label_y, label_width, label_height)
-                cr.fill()
-                cr.set_source_rgba(0.92, 0.94, 0.97, 1.0)
-                cr.select_font_face("Sans", self.cairo.FONT_SLANT_NORMAL, self.cairo.FONT_WEIGHT_BOLD)
-                cr.set_font_size(13)
-                cr.move_to(label_x + 8, label_y + 17)
-                cr.show_text(label)
-                break
         cr.restore()
 
     def run(self) -> None:
