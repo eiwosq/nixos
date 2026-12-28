@@ -244,16 +244,16 @@ diff --git a/src/modules/sni/tray.cpp b/src/modules/sni/tray.cpp
    nb_hosts_ += 1;
 +  // Bar widths can change when neighbouring modules update their labels or
 +  // when the output is resized. Recompute capacity without blocking GTK.
-+  overflow_timer_ = Glib::signal_timeout().connect_seconds([this] {
++  overflow_timer_ = Glib::signal_timeout().connect([this] {
 +    dp.emit();
 +    return true;
-+  }, 1);
++  }, 1000);
  }
  
 +Tray::~Tray() { overflow_timer_.disconnect(); }
 +
  void Tray::checkIgnoreList(std::unique_ptr<Item>* item_ptr) {
-@@ -119,12 +247,86 @@ void Tray::reorderBox() {
+@@ -119,12 +247,97 @@ void Tray::reorderBox() {
    const bool reverse =
        config_["reverse-direction"].isBool() && config_["reverse-direction"].asBool();
 -  // Stable sort keeps insertion order among items sharing the same order value.
@@ -313,7 +313,7 @@ diff --git a/src/modules/sni/tray.cpp b/src/modules/sni/tray.cpp
 +  int used_width = 0;
 +  int visible_items = 0;
 +  const int icon_spacing = box_.get_spacing();
-+  for (auto* item : items_) {
++  const auto update_item = [&](Item* item) {
 +    const std::string identity = item->id;
 +    bool show = item->isAvailableForTray() && manually_hidden.count(identity) == 0;
 +    if (show) {
@@ -332,6 +332,17 @@ diff --git a/src/modules/sni/tray.cpp b/src/modules/sni/tray.cpp
 +      }
 +    }
 +    item->event_box.set_visible(show);
++  };
++  const bool reverse =
++      config_["reverse-direction"].isBool() && config_["reverse-direction"].asBool();
++  if (reverse) {
++    for (auto item = items_.rbegin(); item != items_.rend(); ++item) {
++      update_item(*item);
++    }
++  } else {
++    for (auto* item : items_) {
++      update_item(item);
++    }
 +  }
 +
 +  if (!auto_hidden_initialized_ || next_auto_hidden != auto_hidden_) {
@@ -343,7 +354,7 @@ diff --git a/src/modules/sni/tray.cpp b/src/modules/sni/tray.cpp
 +}
 +
  auto Tray::update() -> void {
-@@ -134,6 +336,10 @@ auto Tray::update() -> void {
+@@ -134,6 +347,10 @@ auto Tray::update() -> void {
      host_.checkIgnoreList(ignore_list_, std::bind(&Tray::onRemove, this, std::placeholders::_1));
    }
  
