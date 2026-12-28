@@ -235,18 +235,6 @@ def validate_single_output(
     return str(matches[0]["name"])
 
 
-def validate_main_output(
-    rectangle: tuple[int, int, int, int], items: list[dict[str, Any]],
-) -> str:
-    main = choose_main_output(items)
-    selected = validate_single_output(rectangle, items)
-    if selected != str(main["name"]):
-        raise ValueError(
-            f"region recording is restricted to the configured main display ({main['name']})"
-        )
-    return selected
-
-
 def select_region() -> tuple[tuple[int, int, int, int], str]:
     selected = run("workstation-selection-overlay", "select", check=False, timeout=3600)
     if selected.returncode == 2:
