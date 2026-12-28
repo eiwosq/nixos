@@ -21,7 +21,7 @@ from popup_protocol import (
 
 SOCKET_DIRECTORY = "workstation-waybar-popup"
 SOCKET_FILENAME = "control.sock"
-DEFAULT_TIMEOUT = 1.5
+DEFAULT_TIMEOUT = 2.5
 ACCEPT_TIMEOUT = 0.25
 _READ_CHUNK_SIZE = 4096
 _STALE_SOCKET_ERRNOS = {errno.ECONNREFUSED, errno.ENOENT}
