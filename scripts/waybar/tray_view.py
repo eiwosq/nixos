@@ -228,6 +228,7 @@ class TrayView:
 
     def open_menu(self, anchor, item: TrayItem) -> None:
         if not item.menu_path:
+            self.close_active_menu()
             self.host.call_item(item, "ContextMenu", self.GLib.Variant("(ii)", (0, 0)))
             return
         self.close_active_menu()
@@ -425,7 +426,14 @@ class TrayView:
         if popover in self.popovers:
             self.popovers.remove(popover)
         if self.active_menu_popover is popover:
-            self.close_active_menu()
+            self.menu_generation += 1
+            if self.menu_refresh_timeout:
+                self.GLib.source_remove(self.menu_refresh_timeout)
+                self.menu_refresh_timeout = 0
+            self._unsubscribe_menu()
+            self.active_menu_item = None
+            self.active_menu_anchor = None
+            self.active_menu_popover = None
         if popover.get_parent() is not None:
             popover.unparent()
 
