@@ -234,7 +234,7 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         self.assertIn("self._close_view(surface.view)", MANAGER_SOURCE)
 
         manager_start = SOURCE.index("  popupManager = pkgs.writeShellApplication {")
-        manager_end = SOURCE.index("  bluetoothPopup = pkgs.writeShellApplication {", manager_start)
+        manager_end = SOURCE.index("\n  config = {", manager_start)
         manager = SOURCE[manager_start:manager_end]
         self.assertIn("pkgs.sway", manager)
         self.assertIn("pkgs.bluez", manager)
