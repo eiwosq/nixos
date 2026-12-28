@@ -1021,7 +1021,8 @@ def _create_application(
             from tray_view import build_tray_view
 
             widget, close_callback = build_tray_view(
-                Gtk, Gdk, Gio, GLib, GdkPixbuf, GObject, notify_content_changed
+                Gtk, Gdk, Gio, GLib, GdkPixbuf, GObject, notify_content_changed,
+                _context.output_name,
             )
             return PopupView(widget=widget, close_callback=close_callback)
 
