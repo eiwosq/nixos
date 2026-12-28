@@ -152,6 +152,24 @@ def _create_application(
             self._view_factories = {
                 "diagnostic": self._build_diagnostic_view,
                 "bluetooth": self._build_bluetooth_view,
+                "audio-output": lambda request, context, notify: self._build_system_view(
+                    "build_audio_output_view", request, context, notify
+                ),
+                "microphone": lambda request, context, notify: self._build_system_view(
+                    "build_microphone_view", request, context, notify
+                ),
+                "brightness": lambda request, context, notify: self._build_system_view(
+                    "build_brightness_view", request, context, notify
+                ),
+                "power-profile": lambda request, context, notify: self._build_system_view(
+                    "build_power_profile_view", request, context, notify
+                ),
+                "timer": lambda request, context, notify: self._build_system_view(
+                    "build_timer_view", request, context, notify
+                ),
+                "calendar": lambda request, context, notify: self._build_system_view(
+                    "build_calendar_view", request, context, notify
+                ),
             }
 
         def do_activate(self) -> None:
@@ -935,6 +953,23 @@ def _create_application(
             from bluetooth_view import build_bluetooth_view
 
             widget, close_callback = build_bluetooth_view(
+                Gtk, GLib, Pango, notify_content_changed
+            )
+            return PopupView(widget=widget, close_callback=close_callback)
+
+        def _build_system_view(
+            self,
+            view_name: str,
+            _request: dict[str, Any],
+            _context: AnchorContext,
+            notify_content_changed: Any,
+        ) -> PopupView:
+            import system_views
+
+            factory = getattr(system_views, view_name, None)
+            if not callable(factory):
+                raise ValueError(f"system popup view factory {view_name!r} is unavailable")
+            widget, close_callback = factory(
                 Gtk, GLib, Pango, notify_content_changed
             )
             return PopupView(widget=widget, close_callback=close_callback)
