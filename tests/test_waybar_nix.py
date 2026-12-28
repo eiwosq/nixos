@@ -128,6 +128,15 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         packages = SOURCE.split("  home.packages = [", 1)[1].split("  ];", 1)[0]
         self.assertIn("bluetoothPopup", packages)
 
+    def test_popup_client_is_packaged_without_rewiring_existing_modules(self):
+        self.assertIn('name = "workstation-popup";', SOURCE)
+        self.assertIn("../scripts/waybar/popup_client.py", SOURCE)
+        packages = SOURCE.split("  home.packages = [", 1)[1].split("  ];", 1)[0]
+        self.assertIn("popupClient", packages)
+        # Existing production popup actions remain on their current implementations
+        # until the GTK4 manager and registered views are available.
+        self.assertIn('\"on-click\" = "${bluetoothPopup}/bin/workstation-bluetooth-popup";', SOURCE)
+
     def test_gtk4_layer_shell_probe_is_packaged(self):
         self.assertIn("pkgs.gtk4-layer-shell", SOURCE)
         self.assertIn("pkgs.gtk4", SOURCE)
