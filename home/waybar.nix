@@ -99,8 +99,8 @@ let
     '';
   };
 
-  # GTK4 is used for new popup windows. The GTK3 tray host remains unchanged
-  # until its SNI implementation is migrated in the later popup-system stage.
+  # GTK4 owns popup windows and the SNI host/view. Waybar remains the visible
+  # tray presenter; both surfaces share the persisted tray identity/order state.
   popupPython = pkgs.python3.withPackages (pythonPackages: [
     pythonPackages.pygobject3
   ]);
@@ -374,8 +374,6 @@ let
       format = "{text}";
       tooltip = true;
       "on-click" = "workstation-popup brightness";
-      "on-scroll-up" = "${brightness}/bin/workstation-brightness up";
-      "on-scroll-down" = "${brightness}/bin/workstation-brightness down";
       "hide-empty-text" = true;
     };
 
@@ -435,7 +433,7 @@ let
       interval = 10;
       format = "{text}";
       tooltip = true;
-      "on-click" = "${status}/bin/workstation-waybar-status power-profile menu";
+      "on-click" = "workstation-popup power-profile";
       "hide-empty-text" = true;
     };
 
@@ -718,12 +716,5 @@ in
       Install.WantedBy = [ "sway-session.target" ];
     };
 
-      Service = {
-        ExecStart = "${trayHost}/bin/workstation-waybar-tray";
-        Restart = "on-failure";
-        RestartSec = "2s";
-      };
-      Install.WantedBy = [ "sway-session.target" ];
-    };
   };
 }
