@@ -136,7 +136,7 @@ The manager is the single owner of popup visibility.
 
 ## 6. GTK4 view contract
 
-The initial Python interface should remain deliberately small. Use a registry mapping stable identifiers to view factories; never use an IPC value as a Python module name or class name.
+The Python interface remains deliberately small. Use a registry mapping stable identifiers to view factories; never use an IPC value as a Python module name or class name. The active registry currently contains `diagnostic` and `bluetooth`.
 
 Conceptually:
 
@@ -180,7 +180,7 @@ The manager watches Sway `output`/`workspace` events and GDK monitor-list/invali
 
 View identity is kept separate from anchor geometry. A new request for the same registered view, output and module updates the existing surface in place: GTK Layer Shell is rebound to the exact connector when necessary, the content widget and its asynchronous work remain alive, and its dimensions/caret/margins are recalculated. A separate geometry generation invalidates outstanding Sway queries, while the view generation remains stable so legitimate `notify_content_changed()` callbacks are not discarded during monitor movement. When an output moves or changes dimensions, the last Waybar module rectangle is rebased by normalized horizontal center and bottom-edge inset. This preserves a stable anchor for the bottom panel, but it is a heuristic, not a fresh measurement of the Waybar module after a layout reflow; exact behavior after output scaling/resolution changes still needs Sway runtime acceptance.
 
-The view-factory contract returns a `PopupView` containing the GTK widget and an optional idempotent `close_callback`. The manager calls the cleanup hook when the view is replaced, dismissed or the manager shuts down. A stale content callback from a closed/replaced view is rejected by the view generation. A live view applies backend results on the GTK main thread, then calls `notify_content_changed()`; the manager remeasures it, updates the scroll viewport, caret ordering and Layer Shell margins. The diagnostic view is static and does not exercise this callback or a real backend yet.
+The view-factory contract returns a `PopupView` containing the GTK widget and an optional idempotent `close_callback`. The manager calls the cleanup hook when the view is replaced, dismissed or the manager shuts down. A stale content callback from a closed/replaced view is rejected by the view generation. A live view applies backend results on the GTK main thread, then calls `notify_content_changed()`; the manager remeasures it, updates the scroll viewport, caret ordering and Layer Shell margins. The diagnostic view is static. The Bluetooth view exercises this callback with asynchronous BlueZ state snapshots and power/connect/disconnect results.
 
 Tests added: `tests/test_popup_geometry.py` covers usable-area bounds, negative origins, above/below selection, constrained height, no-space failures and output rebasing. `tests/test_popup_sway.py` covers visible-workspace selection, malformed/out-of-bounds rectangles, bounded IPC queries, error diagnostics and event-stream shutdown. `tests/test_popup_manager.py` covers view identity, cleanup and generation-gate behavior; `tests/test_waybar_nix.py` checks active Sway/GTK integration, view-generation isolation, monitor remapping and bounded resize handling. These tests have NOT been executed.
 
@@ -193,11 +193,13 @@ Tests added: `tests/test_popup_geometry.py` covers usable-area bounds, negative 
 
 ### Stage C — Bluetooth migration
 
-- Turn `bluetooth_popup.py` into a registered content view; retain `bluetooth_control.py` as the domain backend.
-- Remove the Bluetooth-specific window, file lock and duplicate geometry/focus implementation.
-- Keep the exact approved paired-device scope, power control, connection states, internal scrolling and Blueman Manager action.
+**Source implementation checkpoint (2026-12-28):** `scripts/waybar/bluetooth_view.py` provides the registered GTK4 content view. It retains `bluetooth_control.py` as the BlueZ backend and moves refresh/action work to daemon threads, applying results on the GTK main context. The panel keeps the paired-device-only scope, adapter power switch, connect/disconnect progress and failure states, internal scrolling, device-address/battery tooltips and the Blueman Manager action. It does not expose discovery, pairing or an Add device action.
 
-**Exit gate:** Bluetooth behavior is unchanged, but all window ownership and dismissal are provided by Popup Manager.
+The Waybar click entry point invokes the shared `workstation-popup bluetooth` client. The old `bluetooth_popup.py` module is a compatibility shim only; it no longer creates a GTK window, acquires a lock or implements geometry/focus handling. Popup Manager owns the only GTK4 toplevel and holds the same `workstation-waybar-popup.lock` used by the GTK3 tray host. The Bluetooth launcher first asks that host to hide and waits briefly for its lock to be released before sending the manager request.
+
+Automated tests have been added but NOT executed; Nix evaluation/build and physical Sway/GTK runtime acceptance remain pending.
+
+**Exit gate:** accept adapter power, paired-device connect/disconnect, error recovery, list scrolling, Blueman launch, dismissal and tray exclusivity on the target Wayland workstation.
 
 ### Stage D — tray architecture decision and integration
 
