@@ -659,7 +659,8 @@ def record_worker(
             if part.is_file():
                 part.unlink(missing_ok=True)
         work.rmdir()
-        notify(f"Saved: {output}")
+        # Successful save is intentionally silent: the recording indicator
+        # is the only feedback surface, per the Waybar interaction contract.
         return 0
 
     finally:
