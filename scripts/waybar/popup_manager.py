@@ -386,6 +386,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             old_window = self._window
             self._window = new_window
             self._window_had_focus = False
+            self._last_window_size: tuple[int, int] | None = None
             self._active_signature = signature
             self._active_request = _request_with_context(request, context)
             self._state_generation += 1
@@ -523,6 +524,33 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 usable_area,
                 caret,
             )
+            GLib.timeout_add(
+                100,
+                self._watch_window_allocation,
+                window,
+                context,
+                usable_area,
+                caret,
+            )
+
+        def _watch_window_allocation(
+            self,
+            window: Any,
+            context: AnchorContext,
+            usable_area: Rect,
+            caret: Any,
+        ) -> bool:
+            if self._window is not window:
+                return GLib.SOURCE_REMOVE
+            size = (window.get_width(), window.get_height())
+            if size[0] > 0 and size[1] > 0 and size != self._last_window_size:
+                self._correct_allocated_position(
+                    window,
+                    context,
+                    usable_area,
+                    caret,
+                )
+            return GLib.SOURCE_CONTINUE
 
         def _correct_allocated_position(
             self,
@@ -552,6 +580,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 self._dismiss_window(window)
                 return GLib.SOURCE_REMOVE
 
+            self._last_window_size = (width, height)
             Gtk4LayerShell.set_margin(
                 window,
                 Gtk4LayerShell.Edge.LEFT,
