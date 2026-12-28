@@ -36,7 +36,8 @@ class WaybarNixInterpolationTests(unittest.TestCase):
         services = SOURCE.split("  systemd.user.services = {", 1)[1]
 
         self.assertIn('ExecStart = "${runner}/bin/workstation-waybar";', services)
-        self.assertIn('ExecStart = "${trayHost}/bin/workstation-waybar-tray";', services)
+        self.assertNotIn("trayHost", services)
+        self.assertNotIn("workstation-waybar-tray.service", services)
         self.assertNotIn(r"\${runner}", services)
         self.assertNotIn(r"\${trayHost}", services)
 
@@ -112,12 +113,12 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
             SOURCE,
         )
         runner_start = SOURCE.index('  runner = pkgs.writeShellApplication {')
-        runner_end = SOURCE.index('\n  trayCommand =', runner_start)
+        runner_end = SOURCE.index('\n  # GTK4 is used for popup windows and the SNI model', runner_start)
         runner = SOURCE[runner_start:runner_end]
         self.assertIn("waybarWithPopupContext", runner)
         self.assertNotIn("      waybar\n", runner)
 
-    def test_bluetooth_popup_is_declared_after_network_rate(self):
+    def test_bluetooth_popup_is_registered_after_network_rate(self):
         config_start = SOURCE.index("  config = {")
         config_end = SOURCE.index("\nin\n{", config_start)
         config = SOURCE[config_start:config_end]
@@ -127,9 +128,8 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         )
         self.assertIn('"custom/bluetooth" = {', config)
         self.assertIn('exec = "workstation-bluetooth status --waybar";', config)
-        self.assertIn('"on-click" = "${bluetoothPopup}/bin/workstation-bluetooth-popup";', config)
-        packages = SOURCE.split("  home.packages = [", 1)[1].split("  ];", 1)[0]
-        self.assertIn("bluetoothPopup", packages)
+        self.assertIn('"on-click" = "workstation-popup bluetooth";', config)
+        self.assertNotIn("bluetoothPopup", SOURCE)
 
     def test_popup_client_is_packaged_without_rewiring_existing_modules(self):
         self.assertIn('name = "workstation-popup";', SOURCE)
@@ -139,6 +139,19 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         client = (ROOT / "scripts" / "waybar" / "popup_client.py").read_text(encoding="utf-8")
         self.assertIn('"audio-output", "microphone", "brightness", "power-profile", "timer", "calendar"', client)
         self.assertIn('\"on-click\" = "${bluetoothPopup}/bin/workstation-bluetooth-popup";', SOURCE)
+
+    def test_tray_is_owned_by_the_shared_gtk4_popup_manager(self):
+        self.assertIn('"tray": lambda request, context, notify:', MANAGER_SOURCE)
+        self.assertIn('build_tray_view', MANAGER_SOURCE)
+        self.assertIn('SUPPORTED_VIEWS', (ROOT / "scripts" / "waybar" / "popup_client.py").read_text(encoding="utf-8"))
+        self.assertIn('"on-click" = "workstation-popup tray";', SOURCE)
+        self.assertIn('"custom/tray-overflow"\n      "tray"', SOURCE)
+        self.assertIn("../patches/waybar/0002-match-tray-ignore-identities-exactly.patch", SOURCE)
+        self.assertIn("../patches/waybar/0003-tray-drag-and-drop.patch", SOURCE)
+        self.assertIn("trayStateCommand", SOURCE)
+        self.assertNotIn("trayHost", SOURCE)
+        self.assertNotIn("workstation-waybar-tray.service", SOURCE)
+        self.assertIn("save_overflow_count(len(hidden))", (ROOT / "scripts" / "waybar" / "tray_view.py").read_text(encoding="utf-8"))
 
     def test_system_controls_use_shared_gtk4_popup_views(self):
         for view in (
@@ -178,7 +191,7 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         self.assertIn('PartOf = [ "sway-session.target" ];', popup_service)
         self.assertIn('Install.WantedBy = [ "sway-session.target" ];', popup_service)
         self.assertIn('"bluetooth": self._build_bluetooth_view', MANAGER_SOURCE)
-        self.assertIn('"on-click" = "${bluetoothPopup}/bin/workstation-bluetooth-popup";', SOURCE)
+        self.assertIn('"on-click" = "workstation-popup bluetooth";', SOURCE)
 
     def test_popup_manager_uses_measured_content_and_sway_work_area(self):
         self.assertIn("content.measure(", MANAGER_SOURCE)
