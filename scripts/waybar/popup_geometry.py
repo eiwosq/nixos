@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Pure geometry helpers for Waybar-anchored popups.
 
-All coordinates are Wayland logical/application pixels. Output and module
-rectangles use compositor-global coordinates; Placement uses output-local
-coordinates suitable for GTK Layer Shell margins with TOP + LEFT anchors.
+All coordinates are Wayland logical/application pixels. Output, module and
+usable-area rectangles use compositor-global coordinates; Placement contains
+output-local margins for GTK Layer Shell TOP + LEFT anchors.
 """
 
 from __future__ import annotations
@@ -21,6 +21,14 @@ class Rect:
     height: int
 
     def __post_init__(self) -> None:
+        for name, value in (
+            ("x", self.x),
+            ("y", self.y),
+            ("width", self.width),
+            ("height", self.height),
+        ):
+            if type(value) is not int:
+                raise ValueError(f"rectangle {name} must be an integer")
         if self.width <= 0 or self.height <= 0:
             raise ValueError("rectangle width and height must be positive")
 
@@ -43,6 +51,23 @@ class Rect:
             and self.y < other.bottom
             and self.bottom > other.y
         )
+
+    def contains(self, other: "Rect") -> bool:
+        return (
+            self.x <= other.x
+            and self.y <= other.y
+            and self.right >= other.right
+            and self.bottom >= other.bottom
+        )
+
+    def intersection(self, other: "Rect") -> "Rect | None":
+        left = max(self.x, other.x)
+        top = max(self.y, other.y)
+        right = min(self.right, other.right)
+        bottom = min(self.bottom, other.bottom)
+        if right <= left or bottom <= top:
+            return None
+        return Rect(left, top, right - left, bottom - top)
 
 
 @dataclass(frozen=True)
@@ -108,15 +133,17 @@ def calculate_placement(
     requested_width: int,
     requested_height: int,
     *,
+    usable_area: Rect | None = None,
     gap: int = 6,
     margin: int = 8,
     caret_half_width: int = 8,
 ) -> Placement:
-    """Place a popup above its module, falling below when necessary.
+    """Fit a popup into the monitor's usable area and aim it at its module.
 
-    If neither side has enough vertical space, use the side with more room and
-    constrain the popup height to that space. Width is similarly constrained
-    to the output. Callers should make the constrained dimension scrollable.
+    Coordinates accepted by this function are compositor-global logical
+    pixels. The returned x/y values are local to the invoking output, as
+    required by GTK Layer Shell. If neither side has enough vertical space,
+    the popup is shortened to the roomier side and its content must scroll.
     """
 
     for name, value in (
@@ -135,44 +162,60 @@ def calculate_placement(
 
     output = context.output
     module = context.module
-    available_width = output.width - 2 * margin
-    available_height = output.height - 2 * margin
+    area = output if usable_area is None else output.intersection(usable_area)
+    if area is None:
+        raise ValueError("usable work area does not intersect the invoking output")
+
+    available_width = area.width - 2 * margin
+    available_height = area.height - 2 * margin
     if available_width <= 0 or available_height <= 0:
-        raise ValueError("output is too small for the configured popup margins")
+        raise ValueError("usable work area is too small for the configured popup margins")
 
     width = min(requested_width, available_width)
     height = min(requested_height, available_height)
-    raw_x = module.center_x - output.x - width / 2
-    x = max(margin, min(round(raw_x), output.width - margin - width))
+    left_min = area.x + margin
+    left_max = area.right - margin - width
+    raw_left = round(module.center_x - width / 2)
+    left = max(left_min, min(raw_left, left_max))
 
-    above_space = max(0, module.y - output.y - gap - margin)
-    below_space = max(0, output.bottom - module.bottom - gap - margin)
+    above_bottom = min(module.y - gap, area.bottom - margin)
+    above_space = max(0, above_bottom - (area.y + margin))
+    below_top = max(module.bottom + gap, area.y + margin)
+    below_space = max(0, area.bottom - margin - below_top)
+
     if height <= above_space:
         side = "above"
-        y = module.y - output.y - gap - height
+        top = above_bottom - height
     elif height <= below_space:
         side = "below"
-        y = module.bottom - output.y + gap
+        top = below_top
     elif above_space >= below_space:
         side = "above"
         height = above_space
-        y = margin
+        top = area.y + margin
     else:
         side = "below"
         height = below_space
-        y = module.bottom - output.y + gap
+        top = area.bottom - margin - height
 
     if height <= 0:
-        raise ValueError("there is no vertical space for a popup on this output")
+        raise ValueError("there is no vertical space for a popup in the usable work area")
 
     caret_min = min(caret_half_width, max(0, width // 2))
     caret_max = max(caret_min, width - caret_min)
-    caret_x = round(module.center_x - (output.x + x))
+    caret_x = round(module.center_x - left)
     caret_x = max(caret_min, min(caret_x, caret_max))
 
-    if x < margin or x + width > output.width - margin:
-        raise AssertionError("horizontal placement escaped output bounds")
-    if y < margin or y + height > output.height - margin:
-        raise AssertionError("vertical placement escaped output bounds")
+    if left < left_min or left + width > area.right - margin:
+        raise AssertionError("horizontal placement escaped the usable work area")
+    if top < area.y + margin or top + height > area.bottom - margin:
+        raise AssertionError("vertical placement escaped the usable work area")
 
-    return Placement(x, y, width, height, side, caret_x)
+    return Placement(
+        x=left - output.x,
+        y=top - output.y,
+        width=width,
+        height=height,
+        side=side,
+        caret_x=caret_x,
+    )
