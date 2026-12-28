@@ -13,9 +13,8 @@ from popup_transport import (
     request_manager,
 )
 
-# Only views registered by the manager may be requested. The diagnostic view is
-# the first view used to validate the transport before production migration.
-SUPPORTED_VIEWS = ("diagnostic",)
+# This allowlist mirrors the manager's explicit view registry.
+SUPPORTED_VIEWS = ("diagnostic", "bluetooth")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
