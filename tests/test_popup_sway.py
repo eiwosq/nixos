@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import io
 import subprocess
 import sys
+import threading
 from pathlib import Path
 import unittest
 from unittest.mock import Mock
@@ -16,6 +18,7 @@ from popup_sway import (  # noqa: E402
     PopupSwayError,
     parse_workspace_area,
     query_workspace_area,
+    watch_workspace_geometry,
 )
 
 
@@ -94,6 +97,66 @@ class PopupSwayWorkAreaTests(unittest.TestCase):
         runner = Mock(side_effect=FileNotFoundError("swaymsg"))
         with self.assertRaisesRegex(PopupSwayError, "cannot query Sway"):
             query_workspace_area("DP-1", self.output, runner=runner)
+
+
+    def test_event_watcher_dispatches_changes_and_reports_unexpected_eof(self):
+        class FakeProcess:
+            def __init__(self):
+                self.stdout = io.StringIO('{"change":"unspecified"}\\n')
+                self.terminated = False
+
+            def poll(self):
+                return 0
+
+            def terminate(self):
+                self.terminated = True
+
+            def wait(self, timeout=None):
+                return 0
+
+        process = FakeProcess()
+        changes = []
+        registered = []
+
+        with self.assertRaisesRegex(PopupSwayError, "ended unexpectedly"):
+            watch_workspace_geometry(
+                threading.Event(),
+                lambda: changes.append("change"),
+                on_process=registered.append,
+                popen=lambda *_args, **_kwargs: process,
+            )
+
+        self.assertEqual(changes, ["change"])
+        self.assertEqual(registered, [process])
+        self.assertTrue(process.stdout.closed)
+        self.assertFalse(process.terminated)
+
+    def test_event_watcher_stops_cleanly_when_requested(self):
+        class FakeProcess:
+            def __init__(self):
+                self.stdout = io.StringIO('{"change":"unspecified"}\\n')
+
+            def poll(self):
+                return 0
+
+            def terminate(self):
+                raise AssertionError("already exited")
+
+            def wait(self, timeout=None):
+                return 0
+
+        stop_event = threading.Event()
+        stop_event.set()
+        changes = []
+
+        watch_workspace_geometry(
+            stop_event,
+            lambda: changes.append("change"),
+            popen=lambda *_args, **_kwargs: FakeProcess(),
+        )
+
+        self.assertEqual(changes, [])
+
 
 
 if __name__ == "__main__":
