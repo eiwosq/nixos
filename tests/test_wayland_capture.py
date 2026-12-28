@@ -146,6 +146,29 @@ class SelectionGeometryTests(unittest.TestCase):
         self.assertIn((secondary_window, "exclusive"), keyboard_modes)
         self.assertIn((main_window, "none"), keyboard_modes)
 
+    def test_enter_without_selection_still_chooses_main_display(self) -> None:
+        main = {
+            "name": "DP-1",
+            "rect": {"x": 0, "y": 0, "width": 1920, "height": 1080},
+        }
+        instance = selector.Selector.__new__(selector.Selector)
+        instance.Gdk = SimpleNamespace(KEY_Return=13, KEY_KP_Enter=14, KEY_Escape=15)
+        instance.selected = None
+        instance.main = main
+        instance.result = None
+        instance.app = SimpleNamespace(quit=lambda: None)
+
+        self.assertTrue(selector.Selector.key_pressed(instance, None, 13, 0, None, "HDMI-A-1"))
+        self.assertEqual(instance.result, selector.entire_output(main))
+
+    def test_dimensions_label_is_part_of_selection_not_recording_outline(self) -> None:
+        source = (ROOT / "scripts/wayland/selection_overlay.py").read_text(encoding="utf-8")
+        selection_source = source.split("class Selector:", 1)[1].split("class Outline:", 1)[0]
+        outline_source = source.split("class Outline:", 1)[1]
+        self.assertIn("dimensions = geometry_for_drag(", selection_source)
+        self.assertIn(" × ", selection_source)
+        self.assertNotIn(" × ", outline_source)
+
     def test_enter_without_selection_returns_main_display(self) -> None:
         output = {
             "name": "DP-1",
@@ -222,6 +245,26 @@ class MainDisplayRestrictionTests(unittest.TestCase):
                     recording.choose_main_output(duplicate)
                 with self.assertRaisesRegex(RuntimeError, "not connected or is ambiguous"):
                     selector.choose_main_output(duplicate)
+
+    def test_select_region_accepts_a_secondary_output(self) -> None:
+        rectangle = {"x": -1700, "y": 100, "width": 800, "height": 600}
+        selected = SimpleNamespace(
+            returncode=0,
+            stdout=json.dumps({**rectangle, "output": "HDMI-A-1"}),
+            stderr="",
+        )
+        outputs = [{
+            "name": "HDMI-A-1",
+            "rect": {"x": -1920, "y": 0, "width": 1920, "height": 1080},
+        }]
+        with (
+            patch.object(recording, "run", return_value=selected),
+            patch.object(recording, "outputs", return_value=outputs),
+        ):
+            self.assertEqual(
+                recording.select_region(),
+                ((-1700, 100, 800, 600), "HDMI-A-1"),
+            )
 
     def test_region_capture_allows_secondary_but_requires_one_output(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
