@@ -19,6 +19,7 @@ import audio
 import brightness
 import panel
 import recording
+import microphone_meter
 
 
 class _View:
@@ -93,6 +94,11 @@ class AudioView(_View):
         self.muted = False
         self.updating = False
         self.level_timeout = 0
+        self.meter_monitor = None
+        self.meter_identity = None
+        self.meter_generation = 0
+        self.meter = None
+        self.meter_label = None
 
         title = "Microphone" if target == "mic" else "Output audio"
         self.add_title(title, "Changes apply immediately.")
@@ -124,14 +130,24 @@ class AudioView(_View):
         self.root.append(actions)
 
         if target == "mic":
-            note = Gtk.Label(label="Live input level: unavailable")
-            note.set_xalign(0)
-            note.add_css_class("workstation-popup-muted")
-            note.set_tooltip_text(
-                "The current PipeWire backend does not expose a real-time input amplitude meter. "
-                "No simulated activity is shown."
+            meter_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            meter_title = Gtk.Label(label="Live input level")
+            meter_title.set_xalign(0)
+            meter_title.set_hexpand(True)
+            meter_row.append(meter_title)
+            self.meter_label = Gtk.Label(label="—")
+            self.meter_label.set_width_chars(4)
+            meter_row.append(self.meter_label)
+            self.root.append(meter_row)
+            self.meter = Gtk.LevelBar.new_for_interval(0.0, 100.0)
+            self.meter.set_hexpand(True)
+            self.meter.set_min_value(0.0)
+            self.meter.set_max_value(100.0)
+            self.meter.set_value(0.0)
+            self.meter.set_tooltip_text(
+                "Live RMS amplitude captured from the default PipeWire microphone source."
             )
-            self.root.append(note)
+            self.root.append(self.meter)
 
         self.append_error()
         self.refresh()
@@ -157,6 +173,8 @@ class AudioView(_View):
     def finish_refresh(self, result, error) -> None:
         if error:
             self.show_error(f"Audio status unavailable: {error}")
+            if self.target == "mic":
+                self.stop_meter("Microphone level unavailable")
             return
         choices, current, percent, muted, icon = result
         self.devices = choices
@@ -189,6 +207,67 @@ class AudioView(_View):
             else:
                 self.level_label.set_tooltip_text(current.description)
         self.updating = False
+        if self.target == "mic":
+            self.start_meter()
+
+    def start_meter(self) -> None:
+        if self.current is None:
+            self.stop_meter("No default microphone")
+            return
+        if self.muted:
+            self.stop_meter("Muted")
+            return
+        if self.meter_monitor is not None and self.meter_identity == self.current.identity:
+            if self.meter_monitor.running:
+                return
+        self.stop_meter("Connecting…")
+        identity = self.current.identity
+        self.meter_identity = identity
+        self.meter_generation += 1
+        generation = self.meter_generation
+        monitor = microphone_meter.MicrophoneLevelMonitor(
+            lambda level, error: self.on_meter_sample(generation, level, error)
+        )
+        self.meter_monitor = monitor
+        try:
+            monitor.start()
+        except (OSError, RuntimeError, ValueError) as error:
+            self.stop_meter(f"Microphone level unavailable: {error}")
+
+    def on_meter_sample(self, generation: int, level: float | None, error: str | None) -> None:
+        self.GLib.idle_add(self.finish_meter_sample, generation, level, error)
+
+    def finish_meter_sample(
+        self, generation: int, level: float | None, error: str | None
+    ) -> bool:
+        if self.closed or generation != self.meter_generation or self.meter is None:
+            return self.GLib.SOURCE_REMOVE
+        if error is not None or level is None:
+            self.meter.set_value(0.0)
+            self.meter_label.set_text("—")
+            self.meter_label.set_tooltip_text(error or "Microphone signal unavailable")
+        else:
+            value = max(0.0, min(100.0, float(level)))
+            self.meter.set_value(value)
+            self.meter_label.set_text(f"{round(value)}%")
+            self.meter_label.set_tooltip_text(
+                f"Live microphone RMS amplitude: {value:.1f}%"
+            )
+        self.notify_content_changed()
+        return self.GLib.SOURCE_REMOVE
+
+    def stop_meter(self, label: str = "—") -> None:
+        self.meter_generation += 1
+        monitor = self.meter_monitor
+        self.meter_monitor = None
+        self.meter_identity = None
+        if monitor is not None:
+            monitor.stop()
+        if self.meter is not None:
+            self.meter.set_value(0.0)
+        if self.meter_label is not None:
+            self.meter_label.set_text("—")
+            self.meter_label.set_tooltip_text(label)
 
     def on_device_selected(self, dropdown, _pspec) -> None:
         if self.updating:
@@ -253,6 +332,14 @@ class AudioView(_View):
         else:
             self.show_error("")
             self.refresh()
+
+    def close(self) -> None:
+        if self.level_timeout:
+            self.GLib.source_remove(self.level_timeout)
+            self.level_timeout = 0
+        if self.target == "mic":
+            self.stop_meter("Popup closed")
+        super().close()
 
 
 class BrightnessView(_View):
