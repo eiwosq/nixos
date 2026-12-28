@@ -94,7 +94,7 @@ Only nixosConfigurations.audit exists. It is a deliberately non-deployable, eval
 - `workstation-popup-probe` is declared in the active Home Manager module. `scripts/waybar/popup_geometry.py` contains the pure output-relative placement algorithm.
 - Details, environment contract and runtime acceptance procedure: [docs/popup-system-stage-1.md](docs/popup-system-stage-1.md).
 
-**Validation performed:** 15 focused tests and Python compilation passed in an isolated work directory; the patch is syntactically parseable by `git apply --numstat`.
+**Validation performed:** 16 focused tests (10 geometry tests and 6 patch/probe-contract tests) and Python compilation passed in an isolated work directory; the patch is syntactically parseable by `git apply --numstat`.
 
 **Not yet verified:** clean application of the patch to the full Waybar source, C++ compilation, Nix evaluation/build, GTK4 Layer Shell execution, GDK connector matching, multi-monitor coordinate agreement, fractional scaling, layer stacking and caret alignment. The current environment has no Nix executable or Sway session. Do not mark this stage runtime-accepted until those checks pass on the physical workstation.
 
