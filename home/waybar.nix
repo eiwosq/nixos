@@ -172,33 +172,10 @@ let
       pkgs.gtk4
       pkgs.gtk4-layer-shell
       pkgs.sway
-    ];
-    text = ''
-      export GI_TYPELIB_PATH="${popupGiPath}''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
-      export LD_LIBRARY_PATH="${popupLibraryPath}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-      export PYTHONPATH="${../scripts/waybar}''${PYTHONPATH:+:$PYTHONPATH}"
-      export GDK_BACKEND=wayland
-      export WORKSTATION_THEME_BACKGROUND="${theme.background}"
-      export WORKSTATION_THEME_PANEL="${theme.panel}"
-      export WORKSTATION_THEME_FOREGROUND="${theme.foreground}"
-      export WORKSTATION_THEME_MUTED="${theme.muted}"
-      export WORKSTATION_THEME_YELLOW="${theme.yellow}"
-      exec ${popupPython}/bin/python3 ${../scripts/waybar/popup_manager.py}
-    '';
-  };
-
-  bluetoothPopup = pkgs.writeShellApplication {
-    name = "workstation-bluetooth-popup";
-    runtimeInputs = [
-      popupPython
-      pkgs.gtk4
-      pkgs.gtk4-layer-shell
       pkgs.bluez
       pkgs.blueman
-      pkgs.systemd
     ];
     text = ''
-      systemctl --user kill --signal=SIGWINCH workstation-waybar-tray.service >/dev/null 2>&1 || true
       export GI_TYPELIB_PATH="${popupGiPath}''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
       export LD_LIBRARY_PATH="${popupLibraryPath}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
       export PYTHONPATH="${../scripts/waybar}''${PYTHONPATH:+:$PYTHONPATH}"
@@ -212,10 +189,35 @@ let
       export WORKSTATION_THEME_RED="${theme.red}"
       export WORKSTATION_THEME_YELLOW="${theme.yellow}"
       export WORKSTATION_THEME_INACTIVE_BORDER="${theme.inactiveBorder}"
-      exec ${popupPython}/bin/python3 ${../scripts/waybar/bluetooth_popup.py} "$@"
+      exec ${popupPython}/bin/python3 ${../scripts/waybar/popup_manager.py}
     '';
   };
 
+  # Close the GTK3 tray popup before routing the request through GTK4.
+  bluetoothPopup = pkgs.writeShellApplication {
+    name = "workstation-bluetooth-popup";
+    runtimeInputs = [ pkgs.systemd pkgs.util-linux ];
+    text = ''
+      systemctl --user kill --signal=SIGWINCH workstation-waybar-tray.service >/dev/null 2>&1 || true
+      runtime="''${XDG_RUNTIME_DIR:-/run/user/$UID}"
+      lock="$runtime/workstation-waybar-popup.lock"
+      released=false
+      attempt=0
+      while [ "$attempt" -lt 20 ]; do
+        if flock --nonblock "$lock" -c true >/dev/null 2>&1; then
+          released=true
+          break
+        fi
+        attempt=$((attempt + 1))
+        sleep 0.05
+      done
+      if [ "$released" != true ]; then
+        echo "workstation-bluetooth-popup: another popup still owns the shared lock" >&2
+        exit 1
+      fi
+      exec ${popupClient}/bin/workstation-popup bluetooth
+    '';
+  };
   trayGiPath = lib.makeSearchPath "lib/girepository-1.0" [
     pkgs.gtk3
     pkgs.gdk-pixbuf
