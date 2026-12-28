@@ -1,0 +1,42 @@
+diff --git a/src/modules/sni/item.cpp b/src/modules/sni/item.cpp
+--- a/src/modules/sni/item.cpp
++++ b/src/modules/sni/item.cpp
+@@ -91,2 +91,11 @@
+   event_box.add(image);
+   event_box.add_events(Gdk::BUTTON_PRESS_MASK | Gdk::SCROLL_MASK | Gdk::SMOOTH_SCROLL_MASK);
++  event_box.drag_source_set(
++      {Gtk::TargetEntry("text/plain")}, Gdk::ModifierType::BUTTON1_MASK,
++      Gdk::DragAction::MOVE);
++  event_box.drag_dest_set(
++      {Gtk::TargetEntry("text/plain")}, Gdk::DragAction::MOVE);
++  event_box.signal_drag_data_get().connect(
++      [this](const Glib::RefPtr<Gdk::DragContext>&, Gtk::SelectionData& selection_data,
++             guint, guint) {
++        if (!id.empty()) {
++          selection_data.set_text(Glib::ustring(id));
++        }
++      });
++  event_box.signal_drag_data_received().connect(
++      [this](const Glib::RefPtr<Gdk::DragContext>& context, int, int,
++             const Gtk::SelectionData& selection_data, guint, guint time) {
++        const auto dragged = selection_data.get_text();
++        bool accepted = false;
++        if (dragged && !dragged->empty() && !id.empty() && *dragged != id) {
++          std::vector<std::string> arguments = {
++              "workstation-tray-state", "move-before", *dragged, id};
++          std::vector<gchar*> argv;
++          argv.reserve(arguments.size() + 1);
++          for (auto& argument : arguments) {
++            argv.push_back(argument.data());
++          }
++          argv.push_back(nullptr);
++          GError* error = nullptr;
++          accepted = g_spawn_async(nullptr, argv.data(), nullptr, G_SPAWN_SEARCH_PATH,
++                                   nullptr, nullptr, nullptr, &error) != FALSE;
++          if (error != nullptr) {
++            spdlog::warn("Tray: cannot persist dragged item order: {}", error->message);
++            g_error_free(error);
++          }
++        }
++        gtk_drag_finish(context->gobj(), accepted, FALSE, time);
++      });
