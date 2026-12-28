@@ -377,6 +377,8 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 content,
                 placement,
                 monitor,
+                context,
+                usable_area,
             )
 
             old_window = self._window
@@ -402,6 +404,8 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             content: Any,
             placement: Any,
             monitor: Any,
+            context: AnchorContext,
+            usable_area: Rect,
         ) -> Any:
             window = Gtk.Window(application=self)
             try:
@@ -410,6 +414,8 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                     content,
                     placement,
                     monitor,
+                    context,
+                    usable_area,
                 )
             except Exception:
                 window.close()
@@ -421,6 +427,8 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             content: Any,
             placement: Any,
             monitor: Any,
+            context: AnchorContext,
+            usable_area: Rect,
         ) -> Any:
             window.set_title("Workstation popup")
             window.set_decorated(False)
@@ -480,6 +488,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
 
             window.set_child(shell)
             window.set_default_size(placement.width, placement.height)
+            window.connect("map", self._on_window_mapped, context, usable_area, caret)
             window.connect("close-request", self._on_close_request)
             window.connect("notify::is-active", self._on_focus_changed)
 
@@ -494,6 +503,68 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             keys.connect("key-pressed", close_on_escape)
             window.add_controller(keys)
             return window
+
+        def _on_window_mapped(
+            self,
+            window: Any,
+            context: AnchorContext,
+            usable_area: Rect,
+            caret: Any,
+        ) -> None:
+            # Mapping occurs after GTK has run the initial allocation pass.
+            # Defer one GLib iteration so the actual toplevel dimensions are
+            # available before finalizing Layer Shell margins and caret aim.
+            GLib.idle_add(
+                self._correct_allocated_position,
+                window,
+                context,
+                usable_area,
+                caret,
+            )
+
+        def _correct_allocated_position(
+            self,
+            window: Any,
+            context: AnchorContext,
+            usable_area: Rect,
+            caret: Any,
+        ) -> bool:
+            if self._window is not window:
+                return GLib.SOURCE_REMOVE
+            width = window.get_width()
+            height = window.get_height()
+            if width <= 0 or height <= 0:
+                return GLib.SOURCE_REMOVE
+            try:
+                placement = calculate_placement(
+                    context,
+                    width,
+                    height,
+                    usable_area=usable_area,
+                )
+            except ValueError as error:
+                print(
+                    f"workstation-waybar-popup-manager: cannot finalize popup geometry: {error}",
+                    file=sys.stderr,
+                )
+                self._dismiss_window(window)
+                return GLib.SOURCE_REMOVE
+
+            Gtk4LayerShell.set_margin(
+                window,
+                Gtk4LayerShell.Edge.LEFT,
+                placement.x,
+            )
+            Gtk4LayerShell.set_margin(
+                window,
+                Gtk4LayerShell.Edge.TOP,
+                placement.y,
+            )
+            caret.set_content_width(width)
+            caret.set_draw_func(
+                lambda _area, cr, _width, _height: self._draw_caret(cr, placement)
+            )
+            return GLib.SOURCE_REMOVE
 
         def _draw_caret(self, cr: Any, placement: Any) -> None:
             center = placement.caret_x
