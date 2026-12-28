@@ -165,6 +165,27 @@ let
     '';
   };
 
+  popupManager = pkgs.writeShellApplication {
+    name = "workstation-waybar-popup-manager";
+    runtimeInputs = [
+      popupPython
+      pkgs.gtk4
+      pkgs.gtk4-layer-shell
+    ];
+    text = ''
+      export GI_TYPELIB_PATH="${popupGiPath}''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
+      export LD_LIBRARY_PATH="${popupLibraryPath}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      export PYTHONPATH="${../scripts/waybar}''${PYTHONPATH:+:$PYTHONPATH}"
+      export GDK_BACKEND=wayland
+      export WORKSTATION_THEME_BACKGROUND="${theme.background}"
+      export WORKSTATION_THEME_PANEL="${theme.panel}"
+      export WORKSTATION_THEME_FOREGROUND="${theme.foreground}"
+      export WORKSTATION_THEME_MUTED="${theme.muted}"
+      export WORKSTATION_THEME_YELLOW="${theme.yellow}"
+      exec ${popupPython}/bin/python3 ${../scripts/waybar/popup_manager.py}
+    '';
+  };
+
   bluetoothPopup = pkgs.writeShellApplication {
     name = "workstation-bluetooth-popup";
     runtimeInputs = [
@@ -526,6 +547,7 @@ in
     waybarWithPopupContext
     popupProbe
     popupClient
+    popupManager
     bluetoothPopup
     pkgs.playerctl
     pkgs.lazydocker
@@ -747,6 +769,22 @@ in
   '';
 
   systemd.user.services = {
+    workstation-waybar-popup = {
+      Unit = {
+        Description = "Shared GTK4 Layer Shell manager for Waybar popups";
+        PartOf = [ "sway-session.target" ];
+        After = [ "sway-session.target" ];
+      };
+      Service = {
+        ExecStart = "${popupManager}/bin/workstation-waybar-popup-manager";
+        Restart = "on-failure";
+        RestartSec = "2s";
+        KillSignal = "SIGTERM";
+        TimeoutStopSec = "5s";
+      };
+      Install.WantedBy = [ "sway-session.target" ];
+    };
+
     workstation-waybar = {
       Unit = {
         Description = "Single-instance Waybar for the selected Sway output";
