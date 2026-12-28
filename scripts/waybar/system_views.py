@@ -4,6 +4,11 @@
 from __future__ import annotations
 
 import calendar as month_calendar
+import os
+import pty
+import re
+import select
+import time
 import json
 from datetime import date
 import subprocess
@@ -539,6 +544,593 @@ def _read_music_state() -> dict[str, Any]:
         "repeat": repeat_mode,
         "queue": queue,
     }
+
+
+def _nmcli_fields(line: str) -> list[str]:
+    fields: list[str] = []
+    current: list[str] = []
+    escaped = False
+    for character in line.rstrip("\r\n"):
+        if escaped:
+            current.append(character)
+            escaped = False
+        elif character == "\\":
+            escaped = True
+        elif character == ":":
+            fields.append("".join(current))
+            current.clear()
+        else:
+            current.append(character)
+    if escaped:
+        current.append("\\")
+    fields.append("".join(current))
+    return fields
+
+
+def _nmcli(*arguments: str, timeout: float = 6.0) -> str:
+    result = subprocess.run(
+        ["nmcli", *arguments],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=timeout,
+    )
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip() or "NetworkManager command failed")
+    return result.stdout.strip()
+
+
+def _network_signal_icon(signal: int) -> str:
+    if signal >= 80:
+        return "󰤨"
+    if signal >= 60:
+        return "󰤥"
+    if signal >= 40:
+        return "󰤢"
+    if signal >= 20:
+        return "󰤟"
+    return "󰤯"
+
+
+def _read_network_state() -> dict[str, Any]:
+    radio = _nmcli("radio", "wifi").strip().lower() == "enabled"
+    wifi_raw = _nmcli(
+        "-t", "-e", "yes", "-f", "IN-USE,SSID,SECURITY,SIGNAL,BSSID",
+        "device", "wifi", "list", "--rescan", "no",
+    )
+    wifi: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+    for line in wifi_raw.splitlines():
+        fields = _nmcli_fields(line)
+        if len(fields) < 5 or not fields[1]:
+            continue
+        try:
+            signal = max(0, min(100, int(fields[3])))
+        except ValueError:
+            signal = 0
+        entry = {
+            "kind": "wifi",
+            "ssid": fields[1],
+            "security": fields[2] or "Open",
+            "signal": signal,
+            "bssid": fields[4],
+            "connected": fields[0] == "*",
+        }
+        key = (entry["ssid"], entry["security"])
+        if key not in seen:
+            seen.add(key)
+            wifi.append(entry)
+        elif entry["connected"]:
+            for previous in wifi:
+                if (previous["ssid"], previous["security"]) == key:
+                    previous.update(entry)
+                    break
+    wifi.sort(key=lambda item: (not item["connected"], -item["signal"], item["ssid"].casefold()))
+
+    devices_raw = _nmcli(
+        "-t", "-e", "yes", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device", "status"
+    )
+    devices = []
+    for line in devices_raw.splitlines():
+        fields = _nmcli_fields(line)
+        if len(fields) >= 4:
+            devices.append({
+                "device": fields[0],
+                "type": fields[1],
+                "state": fields[2],
+                "connection": fields[3],
+            })
+    ethernet = next(
+        (
+            {
+                "kind": "ethernet",
+                "device": item["device"],
+                "state": item["state"],
+                "connection": item["connection"],
+                "connected": item["state"].casefold() == "connected",
+            }
+            for item in devices
+            if item["type"] in {"ethernet", "802-3-ethernet"}
+        ),
+        None,
+    )
+    connectivity = "unknown"
+    try:
+        connectivity = _nmcli("networking", "connectivity", timeout=3).strip().lower()
+    except (OSError, RuntimeError, subprocess.TimeoutExpired):
+        pass
+
+    active_raw = _nmcli(
+        "-t", "-e", "yes", "-f", "UUID,NAME,TYPE,DEVICE", "connection", "show", "--active"
+    )
+    active = []
+    for line in active_raw.splitlines():
+        fields = _nmcli_fields(line)
+        if len(fields) >= 4:
+            active.append({
+                "uuid": fields[0],
+                "name": fields[1],
+                "type": fields[2],
+                "device": fields[3],
+            })
+    return {
+        "wifi_enabled": radio,
+        "wifi": wifi,
+        "ethernet": ethernet,
+        "connectivity": connectivity,
+        "active": active,
+    }
+
+
+def _nmcli_connect_wifi(
+    ssid: str,
+    interface: str,
+    password: str,
+    autoconnect: bool,
+    process_changed: Callable[[subprocess.Popen], None] | None = None,
+    cancelled: Callable[[], bool] | None = None,
+) -> str:
+    command = [
+        "nmcli", "--wait", "30", "device", "wifi", "connect", ssid,
+        "ifname", interface,
+    ]
+    if password:
+        command.insert(1, "--ask")
+    master, slave = pty.openpty()
+    process = subprocess.Popen(
+        command,
+        stdin=slave,
+        stdout=slave,
+        stderr=slave,
+        close_fds=True,
+    )
+    os.close(slave)
+    if process_changed:
+        process_changed(process)
+    output = bytearray()
+    sent = 0
+    deadline = time.monotonic() + 35
+    prompt = re.compile(rb"(?i)(password|passphrase)[^\r\n:]{0,100}:\s*$")
+    try:
+        while process.poll() is None:
+            if cancelled and cancelled():
+                process.terminate()
+                try:
+                    process.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+                raise RuntimeError("Connection attempt cancelled")
+            if time.monotonic() >= deadline:
+                process.terminate()
+                try:
+                    process.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+                raise TimeoutError("Network did not respond before the connection timeout")
+            ready, _, _ = select.select([master], [], [], 0.2)
+            if not ready:
+                continue
+            try:
+                chunk = os.read(master, 4096)
+            except OSError:
+                break
+            if not chunk:
+                break
+            output.extend(chunk)
+            tail = bytes(output[-512:])
+            if password and sent < 2 and prompt.search(tail):
+                os.write(master, password.encode("utf-8") + b"\n")
+                sent += 1
+        return_code = process.wait(timeout=2)
+    finally:
+        os.close(master)
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+
+    message = output.decode("utf-8", errors="replace").replace(password, "[redacted]") if password else output.decode("utf-8", errors="replace")
+    if return_code:
+        if "secrets were required" in message.casefold() or "wrong" in message.casefold() or "password" in message.casefold():
+            raise PermissionError("Authentication failed. Check the Wi-Fi password and try again.")
+        raise RuntimeError(message.strip() or "Could not connect to the selected Wi-Fi network")
+
+    active_raw = _nmcli(
+        "-t", "-e", "yes", "-f", "UUID,NAME,TYPE,DEVICE", "connection", "show", "--active"
+    )
+    for line in active_raw.splitlines():
+        fields = _nmcli_fields(line)
+        if len(fields) >= 4 and fields[1] == ssid and fields[2] in {"802-11-wireless", "wifi"}:
+            _nmcli("connection", "modify", fields[0], "connection.autoconnect", "yes" if autoconnect else "no")
+            return fields[0]
+    return "connected"
+
+
+class NetworkView(_View):
+    def __init__(self, Gtk: Any, GLib: Any, notify: Callable[[], None]):
+        super().__init__(Gtk, GLib, notify)
+        self.updating = False
+        self.refresh_pending = False
+        self.selected: dict[str, Any] | None = None
+        self.network_state: dict[str, Any] = {}
+        self.connect_process: subprocess.Popen | None = None
+        self.cancel_requested = threading.Event()
+        self.connecting = False
+        self.add_title("Network", "Select a connection to inspect it. Selection never connects automatically.")
+
+        panes = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        panes.set_size_request(570, 250)
+        self.root.append(panes)
+        self.left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
+        self.left.set_size_request(245, 245)
+        panes.append(self.left)
+
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        wifi_label = Gtk.Label(label="Wi-Fi")
+        wifi_label.set_xalign(0)
+        wifi_label.set_hexpand(True)
+        header.append(wifi_label)
+        self.wifi_switch = Gtk.Switch()
+        self.wifi_switch.connect("notify::active", self.on_wifi_toggle)
+        header.append(self.wifi_switch)
+        self.left.append(header)
+
+        self.network_list = Gtk.ListBox()
+        self.network_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self.network_list.connect("row-selected", self.on_network_selected)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_min_content_height(160)
+        scroll.set_max_content_height(160)
+        scroll.set_child(self.network_list)
+        self.left.append(scroll)
+        self.ethernet_button = Gtk.Button(label="Ethernet — unavailable")
+        self.ethernet_button.set_halign(Gtk.Align.FILL)
+        self.ethernet_button.connect("clicked", self.select_ethernet)
+        self.left.append(self.ethernet_button)
+
+        self.right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.right.set_size_request(300, 245)
+        self.right.set_hexpand(True)
+        panes.append(self.right)
+        self.details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.right.append(self.details)
+
+        self.progress_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=7)
+        self.spinner = Gtk.Spinner()
+        self.progress_box.append(self.spinner)
+        self.progress_label = Gtk.Label(label="Waiting for NetworkManager…")
+        self.progress_label.set_xalign(0)
+        self.progress_label.set_hexpand(True)
+        self.progress_box.append(self.progress_label)
+        self.cancel_button = Gtk.Button(label="Cancel")
+        self.cancel_button.connect("clicked", self.cancel_connection)
+        self.progress_box.append(self.cancel_button)
+        self.progress_box.set_visible(False)
+        self.right.append(self.progress_box)
+
+        footer = Gtk.Button(label="Open Network settings")
+        footer.set_halign(Gtk.Align.END)
+        footer.connect("clicked", self.open_editor)
+        self.right.append(footer)
+        self.append_error()
+        self.refresh()
+        self.refresh_source = GLib.timeout_add_seconds(15, self.refresh_tick)
+
+    def refresh_tick(self) -> bool:
+        if self.closed:
+            return self.GLib.SOURCE_REMOVE
+        self.refresh()
+        return self.GLib.SOURCE_CONTINUE
+
+    def refresh(self) -> None:
+        if self.refresh_pending or self.closed:
+            return
+        self.refresh_pending = True
+        self.run_worker(_read_network_state, self.finish_refresh)
+
+    def finish_refresh(self, result, error) -> None:
+        self.refresh_pending = False
+        if error:
+            self.show_error(f"NetworkManager is unavailable: {error}")
+            return
+        previous = self.selected
+        self.network_state = result
+        self.updating = True
+        self.wifi_switch.set_active(result["wifi_enabled"])
+        self.wifi_switch.set_sensitive(not self.connecting)
+        self.network_list.set_sensitive(result["wifi_enabled"] and not self.connecting)
+        ethernet = result["ethernet"]
+        if ethernet is None:
+            self.ethernet_button.set_label("Ethernet — unavailable")
+            self.ethernet_button.set_sensitive(False)
+        else:
+            self.ethernet_button.set_label(
+                f"Ethernet · {ethernet['device']} · {ethernet['state']}"
+            )
+            self.ethernet_button.set_sensitive(not self.connecting)
+        signature = tuple(
+            (item["ssid"], item["security"], item["signal"], item["connected"], item["bssid"])
+            for item in result["wifi"]
+        )
+        if signature != getattr(self, "wifi_signature", None):
+            while child := self.network_list.get_first_child():
+                self.network_list.remove(child)
+            self.wifi_rows = []
+            for item in result["wifi"]:
+                row = self.make_wifi_row(item)
+                self.network_list.append(row)
+                self.wifi_rows.append((row, item))
+            self.wifi_signature = signature
+        self.updating = False
+        if previous and previous.get("kind") == "wifi":
+            match = next(
+                (item for item in result["wifi"] if item["ssid"] == previous.get("ssid") and item["security"] == previous.get("security")),
+                None,
+            )
+            if match:
+                self.selected = match
+        elif previous and previous.get("kind") == "ethernet" and ethernet:
+            self.selected = ethernet
+        if self.selected is None and ethernet is not None:
+            self.selected = ethernet if not result["wifi"] else None
+        self.render_details()
+        self.show_error("")
+
+    def make_wifi_row(self, item: dict[str, Any]):
+        row = self.Gtk.ListBoxRow()
+        row.item = item
+        content = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=7)
+        icon = self.Gtk.Label(label=_network_signal_icon(item["signal"]))
+        content.append(icon)
+        name = self.Gtk.Label(label=item["ssid"])
+        name.set_xalign(0)
+        name.set_hexpand(True)
+        name.set_ellipsize(3)
+        content.append(name)
+        if item["security"] not in {"", "Open"}:
+            lock = self.Gtk.Label(label="󰌾")
+            lock.set_tooltip_text(item["security"])
+            content.append(lock)
+        if item["connected"]:
+            connected = self.Gtk.Label(label="✓")
+            connected.set_tooltip_text("Connected")
+            content.append(connected)
+        row.set_child(content)
+        return row
+
+    def on_network_selected(self, _list, row) -> None:
+        if self.updating or row is None:
+            return
+        self.selected = row.item
+        self.render_details()
+
+    def select_ethernet(self, _button) -> None:
+        ethernet = self.network_state.get("ethernet")
+        if ethernet is None:
+            return
+        self.selected = ethernet
+        self.render_details()
+
+    def add_detail_label(self, text: str, title: bool = False) -> None:
+        label = self.Gtk.Label(label=text)
+        label.set_xalign(0)
+        label.set_wrap(True)
+        if title:
+            label.add_css_class("workstation-popup-title")
+        self.details.append(label)
+
+    def render_details(self) -> None:
+        while child := self.details.get_first_child():
+            self.details.remove(child)
+        item = self.selected
+        if item is None:
+            self.add_detail_label("Select a Wi-Fi network or Ethernet connection.", True)
+            return
+        if item["kind"] == "ethernet":
+            self.render_ethernet_details(item)
+            return
+        connected = item["connected"]
+        connectivity = self.network_state.get("connectivity", "unknown")
+        self.add_detail_label(item["ssid"], True)
+        self.add_detail_label(f"Security: {item['security']}")
+        self.add_detail_label(f"Signal: {_network_signal_icon(item['signal'])} {item['signal']}%")
+        if connected:
+            if connectivity == "full":
+                state = "Connected · Internet available"
+            elif connectivity in {"none", "limited", "portal"}:
+                state = "Connected · No internet access"
+            else:
+                state = "Connected · Internet status unknown"
+            self.add_detail_label(state)
+        else:
+            self.add_detail_label("Not connected")
+
+        self.autoconnect = self.Gtk.CheckButton(label="Connect automatically")
+        self.autoconnect.set_active(self.connection_autoconnect(item["ssid"]))
+        self.autoconnect.set_sensitive(not self.connecting)
+        self.details.append(self.autoconnect)
+
+        secure = item["security"] not in {"", "Open"}
+        if secure and not connected:
+            self.password_entry = self.Gtk.PasswordEntry()
+            self.password_entry.set_placeholder_text("Wi-Fi password")
+            self.password_entry.set_show_peek_icon(True)
+            self.password_entry.set_sensitive(not self.connecting)
+            self.details.append(self.password_entry)
+        else:
+            self.password_entry = None
+
+        action = self.Gtk.Button(label="Disconnect" if connected else "Connect")
+        action.set_sensitive(not self.connecting and self.network_state.get("wifi_enabled", False))
+        action.connect("clicked", self.on_wifi_action, item)
+        self.details.append(action)
+
+    def render_ethernet_details(self, item: dict[str, Any]) -> None:
+        connected = item["connected"]
+        self.add_detail_label("Ethernet", True)
+        self.add_detail_label(f"Interface: {item['device']}")
+        self.add_detail_label(f"Connection: {item['connection'] or 'Not connected'}")
+        self.add_detail_label("Connected" if connected else "Disconnected")
+        button = self.Gtk.Button(label="Disconnect" if connected else "Connect")
+        button.set_sensitive(not self.connecting)
+        button.connect("clicked", self.on_ethernet_action, item)
+        self.details.append(button)
+
+    def connection_autoconnect(self, ssid: str) -> bool:
+        try:
+            rows = _nmcli("-t", "-e", "yes", "-f", "UUID,NAME,TYPE", "connection", "show")
+        except (OSError, RuntimeError, subprocess.TimeoutExpired):
+            return False
+        for line in rows.splitlines():
+            fields = _nmcli_fields(line)
+            if len(fields) >= 3 and fields[1] == ssid and fields[2] in {"802-11-wireless", "wifi"}:
+                try:
+                    return _nmcli("-g", "connection.autoconnect", "connection", "show", fields[0]).lower() == "yes"
+                except (OSError, RuntimeError, subprocess.TimeoutExpired):
+                    return False
+        return False
+
+    def begin_operation(self, message: str) -> None:
+        self.connecting = True
+        self.progress_label.set_text(message)
+        self.progress_box.set_visible(True)
+        self.spinner.start()
+        self.wifi_switch.set_sensitive(False)
+        self.network_list.set_sensitive(False)
+        self.ethernet_button.set_sensitive(False)
+        self.render_details()
+
+    def finish_operation(self, result, error) -> None:
+        self.connecting = False
+        self.connect_process = None
+        self.cancel_requested.clear()
+        self.spinner.stop()
+        self.progress_box.set_visible(False)
+        self.show_error(str(error) if error else "")
+        self.refresh()
+
+    def on_wifi_action(self, _button, item) -> None:
+        if item["connected"]:
+            self.begin_operation("Disconnecting…")
+            self.run_worker(
+                lambda: _nmcli("connection", "down", "id", item["ssid"]),
+                self.finish_operation,
+            )
+            return
+        password = self.password_entry.get_text() if self.password_entry else ""
+        secure = item["security"] not in {"", "Open"}
+        if secure and not password:
+            self.show_error("Enter the Wi-Fi password.")
+            return
+        autoconnect = self.autoconnect.get_active()
+        self.begin_operation("Connecting…")
+
+        def operation():
+            wifi_devices = [
+                device["device"]
+                for device in self._device_snapshot()
+                if device["type"] in {"wifi", "802-11-wireless"}
+            ]
+            if not wifi_devices:
+                raise RuntimeError("No Wi-Fi interface is available")
+            return _nmcli_connect_wifi(
+                item["ssid"], wifi_devices[0], password, autoconnect,
+                self.set_connect_process, self.cancel_requested.is_set,
+            )
+
+        self.run_worker(operation, self.finish_operation)
+
+    def _device_snapshot(self):
+        raw = _nmcli("-t", "-e", "yes", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device", "status")
+        devices = []
+        for line in raw.splitlines():
+            fields = _nmcli_fields(line)
+            if len(fields) >= 4:
+                devices.append({"device": fields[0], "type": fields[1], "state": fields[2], "connection": fields[3]})
+        return devices
+
+    def set_connect_process(self, process: subprocess.Popen) -> None:
+        self.connect_process = process
+
+    def on_ethernet_action(self, _button, item) -> None:
+        self.begin_operation("Connecting…" if not item["connected"] else "Disconnecting…")
+        if item["connected"]:
+            operation = lambda: _nmcli("device", "disconnect", item["device"])
+        else:
+            operation = lambda: _nmcli("device", "connect", item["device"])
+        self.run_worker(operation, self.finish_operation)
+
+    def on_wifi_toggle(self, switch, _pspec) -> None:
+        if self.updating or self.connecting:
+            return
+        enabled = switch.get_active()
+        if not enabled:
+            self.cancel_requested.set()
+            process = self.connect_process
+            if process is not None and process.poll() is None:
+                process.terminate()
+        self.begin_operation("Turning Wi-Fi on…" if enabled else "Turning Wi-Fi off…")
+        self.run_worker(
+            lambda: _nmcli("radio", "wifi", "on" if enabled else "off"),
+            self.finish_operation,
+        )
+
+    def cancel_connection(self, _button) -> None:
+        self.cancel_requested.set()
+        process = self.connect_process
+        if process is not None and process.poll() is None:
+            process.terminate()
+        self.connecting = False
+        self.spinner.stop()
+        self.progress_box.set_visible(False)
+        self.show_error("Connection attempt cancelled.")
+        self.refresh()
+
+    def open_editor(self, _button) -> None:
+        subprocess.Popen(
+            ["nm-connection-editor"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+
+    def close(self) -> None:
+        if self.closed:
+            return
+        self.closed = True
+        self.cancel_requested.set()
+        process = self.connect_process
+        if process is not None and process.poll() is None:
+            process.terminate()
+        self.GLib.source_remove(self.refresh_source)
+        super().close()
 
 
 class MusicView(_View):
@@ -1172,6 +1764,11 @@ def build_power_profile_view(Gtk, GLib, Pango, notify):
 
 def build_timer_view(Gtk, GLib, Pango, notify):
     view = TimerView(Gtk, GLib, notify)
+    return view.root, view.close
+
+
+def build_network_view(Gtk, GLib, Pango, notify):
+    view = NetworkView(Gtk, GLib, notify)
     return view.root, view.close
 
 
