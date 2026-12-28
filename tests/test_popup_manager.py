@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "waybar"))
 
-from popup_manager_core import classify_open_request, request_signature  # noqa: E402
+from popup_manager_core import RepositionGate, classify_open_request, request_signature  # noqa: E402
 from popup_manager import _context_from_request  # noqa: E402
 
 
@@ -83,6 +83,47 @@ class PopupManagerRequestIdentityTests(unittest.TestCase):
         self.assertEqual(context.module.x, -1840)
         self.assertEqual(context.output_name, "DP-1")
         self.assertEqual(context.module_name, "custom/bluetooth")
+
+
+class RepositionGateTests(unittest.TestCase):
+    def test_coalesces_multiple_geometry_events_into_one_follow_up(self):
+        gate = RepositionGate()
+
+        self.assertTrue(gate.begin(4))
+        self.assertFalse(gate.begin(4))
+        self.assertFalse(gate.begin(4))
+        self.assertTrue(gate.dirty)
+
+        self.assertTrue(gate.finish(4))
+        self.assertIsNone(gate.pending_generation)
+        self.assertFalse(gate.dirty)
+
+        self.assertTrue(gate.begin(5))
+        self.assertFalse(gate.finish(5))
+
+    def test_stale_completion_does_not_clear_a_newer_generation(self):
+        gate = RepositionGate()
+
+        self.assertTrue(gate.begin(10))
+        gate.reset()
+        self.assertTrue(gate.begin(11))
+
+        self.assertFalse(gate.finish(10))
+        self.assertEqual(gate.pending_generation, 11)
+        self.assertFalse(gate.finish(11))
+        self.assertIsNone(gate.pending_generation)
+
+    def test_reset_discards_pending_and_dirty_state(self):
+        gate = RepositionGate()
+
+        self.assertTrue(gate.begin(20))
+        self.assertFalse(gate.begin(20))
+        gate.reset()
+
+        self.assertIsNone(gate.pending_generation)
+        self.assertFalse(gate.dirty)
+        self.assertTrue(gate.begin(21))
+
 
 
 if __name__ == "__main__":
