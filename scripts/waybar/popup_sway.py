@@ -140,6 +140,13 @@ def watch_workspace_geometry(
                 continue
             if isinstance(event, dict) and "change" in event:
                 on_change()
+
+        if not stop_event.is_set():
+            return_code = process.poll()
+            raise PopupSwayError(
+                "Sway event subscription ended unexpectedly"
+                + (f" (exit status {return_code})" if return_code is not None else "")
+            )
     except (OSError, subprocess.SubprocessError) as error:
         if not stop_event.is_set():
             raise PopupSwayError(f"cannot monitor Sway geometry events: {error}") from error
