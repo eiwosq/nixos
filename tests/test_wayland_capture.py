@@ -159,7 +159,7 @@ class SelectionGeometryTests(unittest.TestCase):
         instance.app = SimpleNamespace(quit=lambda: None)
 
         self.assertTrue(selector.Selector.key_pressed(instance, None, 13, 0, None, "HDMI-A-1"))
-        self.assertEqual(instance.result, selector.entire_output(main))
+        self.assertEqual(instance.result, {**selector.entire_output(main), "mode": "screen"})
 
     def test_dimensions_label_is_part_of_selection_not_recording_outline(self) -> None:
         source = (ROOT / "scripts/wayland/selection_overlay.py").read_text(encoding="utf-8")
@@ -250,7 +250,7 @@ class MainDisplayRestrictionTests(unittest.TestCase):
         rectangle = {"x": -1700, "y": 100, "width": 800, "height": 600}
         selected = SimpleNamespace(
             returncode=0,
-            stdout=json.dumps({**rectangle, "output": "HDMI-A-1"}),
+            stdout=json.dumps({**rectangle, "output": "HDMI-A-1", "mode": "region"}),
             stderr="",
         )
         outputs = [{
@@ -263,8 +263,33 @@ class MainDisplayRestrictionTests(unittest.TestCase):
         ):
             self.assertEqual(
                 recording.select_region(),
-                ((-1700, 100, 800, 600), "HDMI-A-1"),
+                ((-1700, 100, 800, 600), "HDMI-A-1", "region"),
             )
+
+    def test_select_region_preserves_main_screen_fallback_mode(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.set_main(root, {
+                "kind": "edid",
+                "identity": {"make": "PanelCo", "model": "Primary", "serial": "MAIN-02"},
+            })
+            selected = SimpleNamespace(
+                returncode=0,
+                stdout=json.dumps({
+                    "x": 1920, "y": 0, "width": 2560, "height": 1440,
+                    "output": "DP-2", "mode": "screen",
+                }),
+                stderr="",
+            )
+            with (
+                patch.dict(os.environ, {"XDG_CONFIG_HOME": str(root)}),
+                patch.object(recording, "run", return_value=selected),
+                patch.object(recording, "outputs", return_value=self.outputs),
+            ):
+                self.assertEqual(
+                    recording.select_region(),
+                    ((1920, 0, 2560, 1440), "DP-2", "screen"),
+                )
 
     def test_region_capture_allows_secondary_but_requires_one_output(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
