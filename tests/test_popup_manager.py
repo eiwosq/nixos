@@ -9,7 +9,12 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "waybar"))
 
-from popup_manager_core import RepositionGate, classify_open_request, request_signature  # noqa: E402
+from popup_manager_core import (
+    RepositionGate,
+    classify_open_request,
+    request_signature,
+    same_view_owner,
+)  # noqa: E402
 from popup_manager import PopupView, _context_from_request  # noqa: E402
 
 
@@ -83,6 +88,36 @@ class PopupManagerRequestIdentityTests(unittest.TestCase):
         self.assertEqual(context.module.x, -1840)
         self.assertEqual(context.output_name, "DP-1")
         self.assertEqual(context.module_name, "custom/bluetooth")
+
+
+class PopupViewIdentityTests(unittest.TestCase):
+    def test_geometry_changes_keep_the_same_registered_view_owner(self):
+        self.assertTrue(
+            same_view_owner(
+                request(),
+                request(module_x=-1800),
+            )
+        )
+
+    def test_different_module_or_view_replaces_the_view_owner(self):
+        self.assertFalse(
+            same_view_owner(
+                request(),
+                request(view="bluetooth"),
+            )
+        )
+        self.assertFalse(
+            same_view_owner(
+                request(),
+                {
+                    **request(),
+                    "anchor": {
+                        **request()["anchor"],
+                        "module_name": "custom/clock",
+                    },
+                },
+            )
+        )
 
 
 class RepositionGateTests(unittest.TestCase):
