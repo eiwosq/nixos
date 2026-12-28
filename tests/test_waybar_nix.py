@@ -194,6 +194,8 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         self.assertIn("Gtk4LayerShell.set_monitor(self._surface.window, monitor)", MANAGER_SOURCE)
         self.assertIn("surface.window.set_default_size(placement.width, placement.height)", MANAGER_SOURCE)
         self.assertIn("surface.resize_retries >= 5", MANAGER_SOURCE)
+        self.assertIn("allocated popup width is below the content's minimum width", MANAGER_SOURCE)
+        self.assertIn("allocated popup cannot satisfy the minimum shell height", MANAGER_SOURCE)
         self.assertIn("self._surface.requested_size is not None", MANAGER_SOURCE)
         self.assertIn("self._allocation_watch_window is not window", MANAGER_SOURCE)
         self.assertIn("GLib.idle_add(self._schedule_reposition)", MANAGER_SOURCE)
