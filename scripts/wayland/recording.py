@@ -235,7 +235,7 @@ def validate_single_output(
     return str(matches[0]["name"])
 
 
-def select_region() -> tuple[tuple[int, int, int, int], str]:
+def select_region() -> tuple[tuple[int, int, int, int], str, str]:
     selected = run("workstation-selection-overlay", "select", check=False, timeout=3600)
     if selected.returncode == 2:
         raise InterruptedError("recording selection cancelled")
@@ -243,16 +243,32 @@ def select_region() -> tuple[tuple[int, int, int, int], str]:
         raise RuntimeError(selected.stderr.strip() or "selection overlay failed")
     try:
         data = json.loads(selected.stdout)
+        if not isinstance(data, dict):
+            raise ValueError("selection result must be a JSON object")
         rectangle = tuple(int(data[key]) for key in ("x", "y", "width", "height"))
         output_name = str(data["output"])
+        selection_mode = data.get("mode", "region")
+        if selection_mode not in ("screen", "region"):
+            raise ValueError("selection mode must be screen or region")
     except (KeyError, TypeError, ValueError, json.JSONDecodeError):
         raise ValueError("selection overlay returned invalid data") from None
     if len(rectangle) != 4:
         raise ValueError("selection overlay returned invalid dimensions")
-    actual_output = validate_single_output(rectangle, outputs())
+    active_outputs = outputs()
+    actual_output = validate_single_output(rectangle, active_outputs)
     if actual_output != output_name:
         raise ValueError("selected display changed during selection")
-    return rectangle, output_name
+    if selection_mode == "screen":
+        main = choose_main_output(active_outputs)
+        rect = main["rect"]
+        main_rectangle = (
+            int(rect["x"]), int(rect["y"]),
+            int(rect["width"]) - int(rect["width"]) % 2,
+            int(rect["height"]) - int(rect["height"]) % 2,
+        )
+        if output_name != str(main["name"]) or rectangle != main_rectangle:
+            raise ValueError("full-screen selection must identify the configured main display")
+    return rectangle, output_name, selection_mode
 
 
 def notify(message: str) -> None:
@@ -283,9 +299,12 @@ def start(mode: str) -> None:
     audio_capture_sources(settings)
     geometry = ""
     if mode == "region":
-        rectangle, output_name = select_region()
-        x, y, width, height = rectangle
-        geometry = f"{x},{y} {width}x{height}"
+        rectangle, output_name, selection_mode = select_region()
+        if selection_mode == "screen":
+            mode = "screen"
+        else:
+            x, y, width, height = rectangle
+            geometry = f"{x},{y} {width}x{height}"
     else:
         output_name = str(choose_main_output(outputs())["name"])
 
