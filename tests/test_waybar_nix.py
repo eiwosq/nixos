@@ -143,7 +143,7 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         client = (ROOT / "scripts" / "waybar" / "popup_client.py").read_text(encoding="utf-8")
         for view in (
             "diagnostic", "bluetooth", "audio-output", "microphone",
-            "brightness", "power-profile", "timer", "calendar", "tray",
+            "brightness", "power-profile", "timer", "calendar", "recording", "tray",
         ):
             with self.subTest(view=view):
                 self.assertIn(f'"{view}"', client)
@@ -167,7 +167,7 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
     def test_system_controls_use_shared_gtk4_popup_views(self):
         for view in (
             "audio-output", "microphone", "brightness",
-            "power-profile", "timer", "calendar",
+            "power-profile", "timer", "calendar", "recording",
         ):
             with self.subTest(view=view):
                 self.assertIn(f'"{view}": lambda request, context, notify:', MANAGER_SOURCE)
@@ -179,6 +179,7 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         self.assertIn('"on-click-right" = "${panel}/bin/workstation-panel timer popup";', SOURCE)
         self.assertIn('"on-click" = "workstation-popup audio-output";', SOURCE)
         self.assertIn('"on-click" = "workstation-popup brightness";', SOURCE)
+        self.assertIn('"on-click-right" = "workstation-recording right-click";', SOURCE)
 
     def test_gtk4_layer_shell_probe_is_packaged(self):
         self.assertIn("pkgs.gtk4-layer-shell", SOURCE)
