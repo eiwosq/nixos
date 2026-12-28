@@ -102,7 +102,7 @@ let
     name = "workstation-tray";
     runtimeInputs = [ pkgs.systemd ];
     text = ''
-      case "''\${1:-}" in
+      case "''${1:-}" in
         toggle) signal=SIGUSR1 ;;
         manage) signal=SIGUSR2 ;;
         *) echo "Usage: workstation-tray {toggle|manage}" >&2; exit 2 ;;
@@ -166,20 +166,20 @@ let
       pkgs.blueman
     ];
     text = ''
-      export GI_TYPELIB_PATH="\${popupGiPath}''\${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
-      export LD_LIBRARY_PATH="\${popupLibraryPath}''\${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-      export PYTHONPATH="\${../scripts/waybar}''\${PYTHONPATH:+:$PYTHONPATH}"
+      export GI_TYPELIB_PATH="${popupGiPath}''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
+      export LD_LIBRARY_PATH="${popupLibraryPath}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      export PYTHONPATH="${../scripts/waybar}''${PYTHONPATH:+:$PYTHONPATH}"
       export GDK_BACKEND=wayland
-      export WORKSTATION_THEME_BACKGROUND="\${theme.background}"
-      export WORKSTATION_THEME_PANEL="\${theme.panel}"
-      export WORKSTATION_THEME_FOREGROUND="\${theme.foreground}"
-      export WORKSTATION_THEME_MUTED="\${theme.muted}"
-      export WORKSTATION_THEME_BLUE="\${theme.blue}"
-      export WORKSTATION_THEME_GREEN="\${theme.green}"
-      export WORKSTATION_THEME_RED="\${theme.red}"
-      export WORKSTATION_THEME_YELLOW="\${theme.yellow}"
-      export WORKSTATION_THEME_INACTIVE_BORDER="\${theme.inactiveBorder}"
-      exec \${popupPython}/bin/python3 \${../scripts/waybar/bluetooth_popup.py} "$@"
+      export WORKSTATION_THEME_BACKGROUND="${theme.background}"
+      export WORKSTATION_THEME_PANEL="${theme.panel}"
+      export WORKSTATION_THEME_FOREGROUND="${theme.foreground}"
+      export WORKSTATION_THEME_MUTED="${theme.muted}"
+      export WORKSTATION_THEME_BLUE="${theme.blue}"
+      export WORKSTATION_THEME_GREEN="${theme.green}"
+      export WORKSTATION_THEME_RED="${theme.red}"
+      export WORKSTATION_THEME_YELLOW="${theme.yellow}"
+      export WORKSTATION_THEME_INACTIVE_BORDER="${theme.inactiveBorder}"
+      exec ${popupPython}/bin/python3 ${../scripts/waybar/bluetooth_popup.py} "$@"
     '';
   };
 
@@ -214,9 +214,9 @@ let
       pkgs.systemd
     ];
     text = ''
-      export PYTHONPATH="${pkgs.nwg-panel}/${pkgs.python3.sitePackages}''\${PYTHONPATH:+:$PYTHONPATH}"
-      export GI_TYPELIB_PATH="${trayGiPath}''\${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
-      export LD_LIBRARY_PATH="${trayLibraryPath}''\${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      export PYTHONPATH="${pkgs.nwg-panel}/${pkgs.python3.sitePackages}''${PYTHONPATH:+:$PYTHONPATH}"
+      export GI_TYPELIB_PATH="${trayGiPath}''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
+      export LD_LIBRARY_PATH="${trayLibraryPath}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
       export GDK_BACKEND=wayland
       exec ${trayPython}/bin/python3 ${../scripts/waybar/tray_overflow.py}
     '';
@@ -385,12 +385,12 @@ let
     };
 
     "custom/bluetooth" = {
-      exec = "\${bluetooth}/bin/workstation-bluetooth status --waybar";
+      exec = "workstation-bluetooth status --waybar";
       "return-type" = "json";
       interval = 5;
       format = "{text}";
       tooltip = true;
-      "on-click" = "\${bluetoothPopup}/bin/workstation-bluetooth-popup";
+      "on-click" = "${bluetoothPopup}/bin/workstation-bluetooth-popup";
       "max-length" = 1;
     };
 
