@@ -13,7 +13,7 @@ import os
 import signal
 import sys
 import threading
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 from popup_geometry import (
     AnchorContext,
@@ -49,12 +49,27 @@ class PendingRequest:
 
 
 @dataclass
+class PopupView:
+    widget: Any
+    close_callback: Callable[[], None] | None = None
+    _closed: bool = False
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        if self.close_callback is not None:
+            self.close_callback()
+
+
+@dataclass
 class PopupSurface:
     window: Any
     shell: Any
     panel: Any
     scroller: Any
     caret: Any
+    view: PopupView
 
 
 def _context_from_request(request: Mapping[str, Any]) -> AnchorContext:
@@ -170,6 +185,9 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
         def _connect_monitor_invalidations(self) -> None:
             if self._monitor_model is None:
                 return
+            self._connected_monitors = [
+                monitor for monitor in self._connected_monitors if monitor.is_valid()
+            ]
             for index in range(self._monitor_model.get_n_items()):
                 monitor = self._monitor_model.get_item(index)
                 if any(existing is monitor for existing in self._connected_monitors):
@@ -369,45 +387,51 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 raise ValueError("Sway workspace area escaped the invoking output")
 
             next_generation = self._state_generation + 1
-            content = view_factory(
+            view = view_factory(
                 request,
                 context,
                 lambda: self._queue_content_layout(next_generation),
             )
-            minimum_width, natural_width, _min_baseline, _nat_baseline = content.measure(
+            try:
+                content = view.widget
+                minimum_width, natural_width, _min_baseline, _nat_baseline = content.measure(
                 Gtk.Orientation.HORIZONTAL,
                 -1,
             )
-            maximum_width = min(PREFERRED_WIDTH, usable_area.width - 16)
-            if maximum_width <= 0 or minimum_width > maximum_width:
-                raise ValueError(
-                    "popup content minimum width exceeds the invoking output's usable area"
-                )
-            width = max(1, min(maximum_width, max(minimum_width, natural_width)))
+                maximum_width = min(PREFERRED_WIDTH, usable_area.width - 16)
+                if maximum_width <= 0 or minimum_width > maximum_width:
+                    raise ValueError(
+                        "popup content minimum width exceeds the invoking output's usable area"
+                    )
+                width = max(1, min(maximum_width, max(minimum_width, natural_width)))
 
-            _minimum_height, natural_height, _min_baseline, _nat_baseline = content.measure(
-                Gtk.Orientation.VERTICAL,
-                width,
-            )
-            requested_height = max(MIN_WINDOW_HEIGHT - CARET_HEIGHT, natural_height)
-            placement = calculate_placement(
-                context,
-                width,
-                requested_height + CARET_HEIGHT,
-                usable_area=usable_area,
-            )
-            if placement.height < MIN_WINDOW_HEIGHT:
-                raise ValueError(
-                    "not enough vertical space in the invoking output's usable area"
+                _minimum_height, natural_height, _min_baseline, _nat_baseline = content.measure(
+                    Gtk.Orientation.VERTICAL,
+                    width,
                 )
-            new_surface = self._build_window(
-                content,
-                placement,
-                monitor,
-                context,
-                usable_area,
-            )
+                requested_height = max(MIN_WINDOW_HEIGHT - CARET_HEIGHT, natural_height)
+                placement = calculate_placement(
+                    context,
+                    width,
+                    requested_height + CARET_HEIGHT,
+                    usable_area=usable_area,
+                )
+                if placement.height < MIN_WINDOW_HEIGHT:
+                    raise ValueError(
+                        "not enough vertical space in the invoking output's usable area"
+                    )
+                new_surface = self._build_window(
+                    view,
+                    placement,
+                    monitor,
+                    context,
+                    usable_area,
+                )
+            except Exception:
+                self._close_view(view)
+                raise
 
+            old_surface = self._surface
             old_window = self._window
             self._surface = new_surface
             self._window = new_surface.window
@@ -420,6 +444,8 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             self._active_request = _request_with_context(request, context)
             self._state_generation = next_generation
             self._reposition_gate.reset()
+            if old_surface is not None:
+                self._close_view(old_surface.view)
             if old_window is not None:
                 old_window.close()
 
@@ -433,7 +459,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
 
         def _build_window(
             self,
-            content: Any,
+            view: PopupView,
             placement: Any,
             monitor: Any,
             context: AnchorContext,
@@ -443,7 +469,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             try:
                 return self._configure_window(
                     window,
-                    content,
+                    view,
                     placement,
                     monitor,
                     context,
@@ -456,7 +482,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
         def _configure_window(
             self,
             window: Any,
-            content: Any,
+            view: PopupView,
             placement: Any,
             monitor: Any,
             context: AnchorContext,
@@ -504,7 +530,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             scroller.set_propagate_natural_height(True)
             scroller.set_hexpand(True)
             scroller.set_vexpand(True)
-            scroller.set_child(content)
+            scroller.set_child(view.widget)
             panel.append(scroller)
 
             caret = Gtk.DrawingArea()
@@ -543,6 +569,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 panel=panel,
                 scroller=scroller,
                 caret=caret,
+                view=view,
             )
 
         def _queue_content_layout(self, generation: int) -> None:
@@ -798,7 +825,16 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             content.append(state)
             content.append(details)
             content.append(hint)
-            return content
+            return PopupView(widget=content)
+
+        def _close_view(self, view: PopupView) -> None:
+            try:
+                view.close()
+            except Exception as error:
+                print(
+                    f"workstation-waybar-popup-manager: popup view cleanup failed: {error}",
+                    file=sys.stderr,
+                )
 
         def _schedule_reposition(self) -> bool:
             if self._active_request is None or self._window is None:
@@ -909,6 +945,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
 
         def _on_close_request(self, window: Any) -> bool:
             if self._window is window:
+                surface = self._surface
                 self._window = None
                 self._surface = None
                 self._window_had_focus = False
@@ -919,10 +956,13 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 self._active_request = None
                 self._state_generation += 1
                 self._reposition_gate.reset()
+                if surface is not None:
+                    self._close_view(surface.view)
             return False
 
         def _dismiss_window(self, window: Any) -> None:
             if self._window is window:
+                surface = self._surface
                 self._window = None
                 self._surface = None
                 self._window_had_focus = False
@@ -933,6 +973,8 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 self._active_request = None
                 self._state_generation += 1
                 self._reposition_gate.reset()
+                if surface is not None:
+                    self._close_view(surface.view)
             window.close()
 
         def _on_focus_changed(self, window: Any, _property: Any) -> None:
