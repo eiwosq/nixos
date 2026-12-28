@@ -214,7 +214,7 @@ def encode_response(
     if type(ok) is not bool:
         raise PopupProtocolError("response ok flag must be a boolean")
     if ok:
-        if result not in _SUCCESS_RESULTS or error is not None:
+        if not isinstance(result, str) or result not in _SUCCESS_RESULTS or error is not None:
             raise PopupProtocolError("successful response requires a supported result only")
         payload: dict[str, Any] = {
             "version": PROTOCOL_VERSION,
@@ -224,8 +224,10 @@ def encode_response(
     else:
         if result is not None or not isinstance(error, str) or not error.strip():
             raise PopupProtocolError("error response requires a non-empty diagnostic only")
+        if any(ord(char) < 32 for char in error):
+            raise PopupProtocolError("error diagnostic contains control characters")
         diagnostic = error.strip()
-        if len(diagnostic) > MAX_DIAGNOSTIC_LENGTH or any(ord(char) < 32 for char in diagnostic):
+        if len(diagnostic) > MAX_DIAGNOSTIC_LENGTH:
             raise PopupProtocolError("error diagnostic is invalid or too long")
         payload = {"version": PROTOCOL_VERSION, "ok": False, "error": diagnostic}
 
@@ -265,7 +267,7 @@ def decode_response(message: bytes | bytearray | memoryview | str) -> dict[str, 
 
     if payload["ok"]:
         _require_exact_keys(payload, {"version", "ok", "result"}, "successful response")
-        if payload["result"] not in _SUCCESS_RESULTS:
+        if not isinstance(payload["result"], str) or payload["result"] not in _SUCCESS_RESULTS:
             raise PopupProtocolError("popup response contains an unsupported result")
     else:
         _require_exact_keys(payload, {"version", "ok", "error"}, "error response")
