@@ -59,17 +59,17 @@ def main() -> int:
                 self.quit()
                 return
 
+            monitors = display.get_monitors()
             matches = []
-            for index in range(display.get_n_monitors()):
-                monitor = display.get_monitor(index)
-                if monitor.get_connector() == context.output_name:
+            found = []
+            for index in range(monitors.get_n_items()):
+                monitor = monitors.get_item(index)
+                connector = monitor.get_connector()
+                found.append(connector)
+                if connector == context.output_name:
                     matches.append(monitor)
 
             if len(matches) != 1:
-                found = [
-                    display.get_monitor(index).get_connector()
-                    for index in range(display.get_n_monitors())
-                ]
                 print(
                     "workstation-popup-probe: expected exactly one GDK monitor matching "
                     f"{context.output_name!r}, found {len(matches)}; connectors={found!r}",
