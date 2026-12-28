@@ -1,4 +1,4 @@
-"""Persistent identity and assignments for the Waybar status notifier tray."""
+"""Persistent identity, visibility and order for the Waybar status notifier tray."""
 
 from __future__ import annotations
 
@@ -24,27 +24,46 @@ def item_key(properties: dict[str, Any], service_name: str = "") -> str:
     return str(service_name).strip()[:256]
 
 
-def load_hidden() -> set[str]:
+def _clean_strings(values: Any) -> list[str]:
+    if not isinstance(values, list):
+        return []
+    result: list[str] = []
+    seen: set[str] = set()
+    for value in values:
+        if not isinstance(value, str):
+            continue
+        item = value.strip()[:256]
+        if item and item not in seen:
+            seen.add(item)
+            result.append(item)
+    return result
+
+
+def load_state() -> dict[str, Any]:
     try:
         data = json.loads(state_path().read_text(encoding="utf-8"))
-        if data.get("version") != 1 or not isinstance(data.get("hidden"), list):
-            return set()
-        return {
-            value.strip()[:256]
-            for value in data["hidden"]
-            if isinstance(value, str) and value.strip()
-        }
+        version = data.get("version")
+        if version == 1:
+            return {"version": 2, "hidden": _clean_strings(data.get("hidden")), "order": []}
+        if version == 2:
+            return {
+                "version": 2,
+                "hidden": _clean_strings(data.get("hidden")),
+                "order": _clean_strings(data.get("order")),
+            }
     except (OSError, ValueError, TypeError, AttributeError):
-        return set()
+        pass
+    return {"version": 2, "hidden": [], "order": []}
 
 
-def save_hidden(values: set[str]) -> None:
+def save_state(hidden: set[str] | list[str], order: list[str]) -> None:
     path = state_path()
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(path.parent, 0o700)
     payload = {
-        "version": 1,
-        "hidden": sorted({str(value).strip()[:256] for value in values if str(value).strip()}),
+        "version": 2,
+        "hidden": sorted(set(_clean_strings(list(hidden)))),
+        "order": _clean_strings(order),
     }
     fd, temporary_name = tempfile.mkstemp(prefix=".tray-", suffix=".tmp", dir=path.parent)
     temporary = Path(temporary_name)
@@ -59,6 +78,45 @@ def save_hidden(values: set[str]) -> None:
         os.chmod(path, 0o600)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def load_hidden() -> set[str]:
+    return set(load_state()["hidden"])
+
+
+def load_order() -> list[str]:
+    return list(load_state()["order"])
+
+
+def save_hidden(values: set[str]) -> None:
+    state = load_state()
+    save_state(values, state["order"])
+
+
+def set_visibility(key: str, visible: bool) -> None:
+    normalized = str(key).strip()[:256]
+    if not normalized:
+        raise ValueError("tray item identity cannot be empty")
+    state = load_state()
+    hidden = set(state["hidden"])
+    if visible:
+        hidden.discard(normalized)
+    else:
+        hidden.add(normalized)
+    save_state(hidden, state["order"])
+
+
+def move_in_order(key: str, before: str | None = None) -> None:
+    normalized = str(key).strip()[:256]
+    if not normalized:
+        raise ValueError("tray item identity cannot be empty")
+    state = load_state()
+    order = [item for item in state["order"] if item != normalized]
+    if before is None or before not in order:
+        order.append(normalized)
+    else:
+        order.insert(order.index(before), normalized)
+    save_state(set(state["hidden"]), order)
 
 
 def overflow_count_path() -> Path:
