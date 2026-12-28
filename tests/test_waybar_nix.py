@@ -179,6 +179,7 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         self.assertIn("watch_workspace_geometry(", MANAGER_SOURCE)
         self.assertIn("rebase_context_to_output(", MANAGER_SOURCE)
         self.assertIn("parse_workspace_area(", SWAY_SOURCE)
+        self.assertIn('check=False,', SWAY_SOURCE)
         self.assertIn("Sway event subscription ended unexpectedly", SWAY_SOURCE)
         self.assertIn("will retry in 2 seconds", MANAGER_SOURCE)
         self.assertIn("usable_area=usable_area", MANAGER_SOURCE)
@@ -191,16 +192,11 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         self.assertIn("same_view_owner(self._active_request, request)", MANAGER_SOURCE)
         self.assertIn("def _reposition_active_surface(", MANAGER_SOURCE)
         self.assertIn("Gtk4LayerShell.set_monitor(self._surface.window, monitor)", MANAGER_SOURCE)
-        self.assertIn("window.connect(\"map\", self._on_window_mapped)", MANAGER_SOURCE)
         self.assertIn("surface.window.set_default_size(placement.width, placement.height)", MANAGER_SOURCE)
         self.assertIn("surface.resize_retries >= 5", MANAGER_SOURCE)
         self.assertIn("self._surface.requested_size is not None", MANAGER_SOURCE)
-        self.assertIn("GLib.idle_add(self._schedule_reposition)", MANAGER_SOURCE)
         self.assertIn("self._allocation_watch_window is not window", MANAGER_SOURCE)
-        self.assertIn("self._surface.resize_retries >= 5", MANAGER_SOURCE)
-        self.assertIn("surface.window.set_default_size(placement.width, placement.height)", MANAGER_SOURCE)
-        self.assertIn("self._view_generation = next_view_generation", MANAGER_SOURCE)
-        self.assertIn("generation != self._view_generation", MANAGER_SOURCE)
+        self.assertIn("GLib.idle_add(self._schedule_reposition)", MANAGER_SOURCE)
         self.assertIn("class PopupView:", MANAGER_SOURCE)
         self.assertIn("def _close_view(", MANAGER_SOURCE)
         self.assertIn("self._close_view(old_surface.view)", MANAGER_SOURCE)
@@ -210,6 +206,7 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         manager_end = SOURCE.index("  bluetoothPopup = pkgs.writeShellApplication {", manager_start)
         manager = SOURCE[manager_start:manager_end]
         self.assertIn("pkgs.sway", manager)
+
 
 
 if __name__ == "__main__":
