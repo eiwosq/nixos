@@ -14,7 +14,7 @@ diff --git a/include/bar.hpp b/include/bar.hpp
 diff --git a/src/bar.cpp b/src/bar.cpp
 --- a/src/bar.cpp
 +++ b/src/bar.cpp
-@@ -733,5 +733,40 @@ void waybar::Bar::handleSignal(int signal) {
+@@ -735,5 +735,40 @@ void waybar::Bar::handleSignal(int signal) {
  }
  
 +int waybar::Bar::getAvailableWidthForModule(AModule* excluded) const {
