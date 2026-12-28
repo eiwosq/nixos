@@ -289,6 +289,10 @@ def is_active() -> bool:
 def start(mode: str) -> None:
     if is_active():
         raise RuntimeError("A screen recording is already active")
+    settings = load_settings()
+    ensure_output_directory(settings["output_dir"])
+    # Fail before opening the selector if one of the explicitly requested audio sources is unavailable.
+    audio_capture_sources(settings)
     geometry = ""
     if mode == "region":
         rectangle, output_name = select_region()
@@ -314,6 +318,7 @@ def start(mode: str) -> None:
     command.extend([
         sys.executable, str(Path(__file__).resolve()),
         "worker", mode, geometry, output_name,
+        json.dumps(settings, separators=(",", ":")),
     ])
     run(*command, timeout=10)
 
@@ -346,12 +351,19 @@ def stop() -> None:
         run("systemctl", "--user", "stop", UNIT + ".service", check=False, timeout=250)
 
 
-def publish(elapsed: float, started: float | None, paused: bool, saving: bool = False) -> None:
+def publish(
+    elapsed: float,
+    started: float | None,
+    paused: bool,
+    saving: bool = False,
+    countdown: int | None = None,
+) -> None:
     data = {
         "elapsed": elapsed,
         "started": started,
         "paused": paused,
         "saving": saving,
+        "countdown": countdown,
         "updated": time.time(),
     }
     temporary = STAMP.with_suffix(".tmp")
@@ -401,10 +413,20 @@ def stop_outline(process: subprocess.Popen | None) -> None:
 
 
 def start_segment(
-    mode: str, work: Path, index: int, geometry: str, output_name: str,
+    mode: str,
+    work: Path,
+    index: int,
+    geometry: str,
+    output_name: str,
+    settings: dict[str, Any],
 ) -> subprocess.Popen:
     part = work / f"{index:06d}.mkv"
-    command = ["wf-recorder", "-f", str(part)]
+    preset = QUALITY_PRESETS[settings["quality"]]
+    command = [
+        "wf-recorder", "-f", str(part),
+        "-r", str(preset["fps"]),
+        "-F", f"scale=-2:{preset['height']}",
+    ]
     if mode == "screen":
         command.extend(["-o", output_name])
     elif mode == "region":
@@ -416,7 +438,49 @@ def start_segment(
     return subprocess.Popen(command, stdin=subprocess.DEVNULL, close_fds=True)
 
 
-def record_worker(mode: str, geometry: str = "", output_name: str = "") -> int:
+def start_audio_segment(
+    sources: list[str], work: Path, index: int,
+) -> subprocess.Popen | None:
+    if not sources:
+        return None
+    part = work / f"{index:06d}-audio.mka"
+    command = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y"]
+    for source in sources:
+        command.extend(["-thread_queue_size", "512", "-f", "pulse", "-i", source])
+    if len(sources) == 1:
+        command.extend(["-map", "0:a:0"])
+    else:
+        command.extend([
+            "-filter_complex",
+            "[0:a:0][1:a:0]amix=inputs=2:duration=longest:dropout_transition=2[aout]",
+            "-map", "[aout]",
+        ])
+    command.extend(["-c:a", "aac", "-b:a", "192k", str(part)])
+    return subprocess.Popen(command, stdin=subprocess.DEVNULL, close_fds=True)
+
+
+def stop_capture_process(process: subprocess.Popen | None, timeout: int = 15) -> None:
+    if process is None:
+        return
+    if process.poll() is None:
+        process.send_signal(signal.SIGINT)
+    try:
+        process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+
+
+def record_worker(
+    mode: str,
+    geometry: str = "",
+    output_name: str = "",
+    settings_json: str = "",
+) -> int:
     global STOP, PAUSE_TOGGLE
     STOP = False
     PAUSE_TOGGLE = False
