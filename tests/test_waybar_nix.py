@@ -184,6 +184,10 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         self.assertIn("self._reposition_gate.begin(generation)", MANAGER_SOURCE)
         self.assertIn("self._reposition_gate.finish(generation)", MANAGER_SOURCE)
         self.assertIn("if any(existing is monitor for existing in self._connected_monitors)", MANAGER_SOURCE)
+        self.assertIn("class PopupView:", MANAGER_SOURCE)
+        self.assertIn("def _close_view(", MANAGER_SOURCE)
+        self.assertIn("self._close_view(old_surface.view)", MANAGER_SOURCE)
+        self.assertIn("self._close_view(surface.view)", MANAGER_SOURCE)
 
         manager_start = SOURCE.index("  popupManager = pkgs.writeShellApplication {")
         manager_end = SOURCE.index("  bluetoothPopup = pkgs.writeShellApplication {", manager_start)
