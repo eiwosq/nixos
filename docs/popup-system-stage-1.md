@@ -94,7 +94,7 @@ The helper does not talk to GTK or the compositor and can therefore be tested wi
 
 - loads `libgtk4-layer-shell` before importing the GI namespace;
 - checks Wayland and Layer Shell support;
-- finds exactly one `Gdk.Monitor` whose connector matches `WAYBAR_OUTPUT_NAME`;
+- enumerates monitors through GTK4's `Gdk.Display.get_monitors()` `GListModel` API and finds exactly one `Gdk.Monitor` whose connector matches `WAYBAR_OUTPUT_NAME`;
 - refuses ambiguous or missing monitor matches rather than silently choosing another output;
 - creates an undecorated GTK4 Layer Shell window on the matching monitor;
 - applies the computed output-local margins;
@@ -106,7 +106,7 @@ The command `workstation-popup-probe` is exposed through the active Home Manager
 ## Validation performed
 
 - 10 unit tests for environment parsing and placement passed in an isolated work directory.
-- 5 static tests for the patch contract passed in the same isolated work directory.
+- 6 static tests for the patch contract and GTK4 monitor enumeration passed in the same isolated work directory.
 - `py_compile` passed for the geometry helper, GTK probe and tests.
 - `git apply --numstat` parsed the patch and reported the four intended upstream files.
 
