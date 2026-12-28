@@ -121,7 +121,7 @@ The manager must:
 6. Recalculate after view content changes and after relevant monitor/output geometry changes.
 7. Preserve support for negative compositor-global output origins and logical-pixel coordinates.
 
-The existing geometry helper currently uses the output rectangle as its placement bounds and the Bluetooth view supplies estimated dimensions. The manager implementation must make the usable-area and post-layout measurement contract explicit. Do not silently claim that the existing helper already handles all work-area and dynamic-layout cases.
+The active manager obtains the usable workspace rectangle from Sway's `GET_WORKSPACES` IPC response (the visible workspace's `rect` for the exact output), rather than assuming GTK4 exposes a generic monitor work area. It verifies that this rectangle is contained by the Waybar/GDK monitor rectangle before using it as the placement bounds. GTK4 `Gtk.Widget.measure()` supplies the initial natural content dimensions; after mapping, the manager reads the allocated toplevel dimensions and performs a final placement/caret correction. The diagnostic view is static. A production view still needs an explicit content-change/update hook so the manager can remeasure and reposition it when its content changes.
 
 ## 5. Window lifecycle and threading
 
@@ -175,14 +175,20 @@ Implement in small commits. Keep the current Bluetooth popup and tray overflow w
 
 ### Stage B — shared shell and geometry acceptance
 
-**Source progress:** the manager now owns exact connector matching, output-relative placement through `popup_geometry.py`, caret drawing, the One Dark adapter, the GTK window and Escape/focus lifecycle. The diagnostic view currently requests a fixed 380×210 logical-pixel surface; placement is calculated from that requested size before GTK layout. It does not yet measure the realized widget/window after layout, apply a separately defined usable work area, or reposition an open popup after monitor geometry changes. The new manager tests check request identity and negative-origin anchor conversion, but the geometry edge/constrained-space cases and runtime behavior still need acceptance.
+**Source progress (2026-12-28):** the manager now measures the diagnostic content using GTK4 `Gtk.Widget.measure()` at the selected width, uses its natural height as the placement request, and caps the `Gtk.ScrolledWindow` viewport at the available panel height. After the window is mapped, a GLib callback reads the actual allocated toplevel width/height and recalculates its Layer Shell margins and caret alignment. This final correction uses the realized window dimensions rather than assuming that the preferred size was allocated exactly.
 
-- Complete post-layout measurement and make the usable-area/minimum-size contract explicit.
-- Add tests for protocol-to-anchor conversion, negative output origins, edge clamping, above/below placement, constrained height and no-space failure.
-- Confirm the GTK4 Layer Shell API behavior against the pinned Nixpkgs revision.
+The available area comes from `swaymsg -t get_workspaces -r`: `popup_sway.py` selects exactly one visible workspace on the invoking output and validates that its `rect` remains inside the Waybar-reported output. `popup_geometry.calculate_placement()` intersects that usable area with the output, clamps both axes, prefers the space above the invoking module and falls below when needed, and constrains the height to the roomier side when neither side fits. The content remains internally scrollable. The manager watches Sway `output`/`workspace` events and GDK monitor invalidation/list changes; it re-queries the work area off the GTK thread and rebuilds the one active window.
+
+When an output moves or changes dimensions while a popup is open, the last Waybar module rectangle is rebased to the new monitor geometry using its normalized horizontal center and bottom-edge inset. This preserves a stable anchor for the bottom panel, but it is not a fresh measurement of the Waybar module after a layout reflow. Exact behavior when output scaling/resolution changes must still be accepted under Sway. The diagnostic view is static; a production view's dynamic content update/re-measure lifecycle is not yet implemented.
+
+Tests added: `tests/test_popup_geometry.py` covers work-area bounds, negative origins, side selection, constrained height, tiny/no-space cases and output rebasing. `tests/test_popup_sway.py` covers visible workspace selection, malformed/out-of-bounds rectangles and bounded IPC queries. `tests/test_popup_manager.py` covers request identity and anchor conversion; `tests/test_waybar_nix.py` checks active Sway/GTK integration. These tests have NOT been executed.
+
+- Confirm the GTK4 measurement and scroller sizing behavior against the pinned Nixpkgs revision.
+- Validate Layer Shell margin semantics, monitor geometry agreement and live repositioning under Sway, including two monitors and fractional scaling.
+- Add the production-view content-change hook before migrating views.
 - Build the package and run the probe/manager under Sway before migrating production views.
 
-**Exit gate:** the measured window and caret stay inside the correct output at left/right edges, with negative monitor origins and after output geometry changes.
+**Exit gate:** the measured window and caret remain inside the invoking output's usable area at left/right edges, with negative monitor origins, variable content height, work-area changes and output geometry changes.
 
 ### Stage C — Bluetooth migration
 
