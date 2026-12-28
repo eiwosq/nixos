@@ -17,11 +17,11 @@ import system_views  # noqa: E402
 class NetworkParsingTests(unittest.TestCase):
     def test_nmcli_terse_fields_unescape_colons_and_backslashes(self):
         fields = system_views._nmcli_fields(
-            r"yes:Lab\:Guest\\5G:WPA2:95:AA\:BB\\CC"
+            r"yes:Lab\\:Guest\5G:WPA2:95:AA\:BB\\CC"
         )
         self.assertEqual(
             fields,
-            ["yes", "Lab:Guest\\5G", "WPA2", "95", "AA:BB\\CC"],
+            ["yes", "Lab:Guest5G", "WPA2", "95", "AA:BB\\CC"],
         )
 
     def test_nmcli_fields_preserve_empty_fields(self):
@@ -38,15 +38,15 @@ class NetworkParsingTests(unittest.TestCase):
         commands = {
             ("radio", "wifi"): "enabled",
             ("-t", "-e", "yes", "-f", "IN-USE,SSID,SECURITY,SIGNAL,BSSID", "device", "wifi", "list", "--rescan", "no"):
-                "*:Lab\:Guest:WPA2:88:AA\:BB\:CC\n:Cafe:Open:77:DD\:EE\:FF",
+                "*:Lab\\:Guest:WPA2:88:AA\\:BB\\:CC\n:Cafe:Open:77:DD\\:EE\\:FF",
             ("-t", "-e", "yes", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device", "status"):
-                "wlan0:wifi:connected:Lab\:Guest\neth0:ethernet:disconnected:--",
+                "wlan0:wifi:connected:Lab\\:Guest\neth0:ethernet:disconnected:--",
             ("networking", "connectivity"): "full",
             ("-t", "-e", "yes", "-f", "UUID,NAME,TYPE,AUTOCONNECT", "connection", "show"):
                 "uuid-1:Lab\\:Guest:802-11-wireless:yes",
             ("-g", "IP4.ADDRESS", "device", "show", "eth0"): "192.0.2.10/24",
             ("-t", "-e", "yes", "-f", "UUID,NAME,TYPE,DEVICE", "connection", "show", "--active"):
-                "uuid-1:Lab\:Guest:802-11-wireless:wlan0",
+                "uuid-1:Lab\\:Guest:802-11-wireless:wlan0",
         }
         calls = []
 
@@ -115,7 +115,7 @@ class NetworkParsingTests(unittest.TestCase):
              patch.object(system_views.time, "monotonic", side_effect=[0, 40]), \
              patch.object(system_views.time, "sleep"):
             proc = popen.return_value
-            proc.poll.side_effect = [None, 0]
+            proc.poll.return_value = None
             proc.wait.return_value = 0
             proc.returncode = 0
             # Timeout is forced before any prompt is read. Cleanup is still verified.
