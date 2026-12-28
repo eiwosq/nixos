@@ -106,6 +106,7 @@ def watch_workspace_geometry(
     stop_event: threading.Event,
     on_change: Callable[[], None],
     *,
+    on_process: Callable[[Any], None] | None = None,
     popen: Callable[..., Any] = subprocess.Popen,
 ) -> None:
     """Watch output/workspace IPC events until stopped."""
@@ -125,6 +126,8 @@ def watch_workspace_geometry(
             text=True,
             bufsize=1,
         )
+        if on_process is not None:
+            on_process(process)
         if process.stdout is None:
             raise PopupSwayError("Sway event subscription has no output stream")
 
