@@ -2,6 +2,14 @@
 let
   theme = import ./theme.nix;
 
+  waybarWithPopupContext =
+    assert pkgs.waybar.version == "0.16.0";
+    pkgs.waybar.overrideAttrs (old: {
+      patches = (old.patches or []) ++ [
+        ../patches/waybar/0001-export-module-geometry-to-event-commands.patch
+      ];
+    });
+
   panel = pkgs.writeShellApplication {
     name = "workstation-panel";
     runtimeInputs = with pkgs; [
@@ -82,7 +90,7 @@ let
     runtimeInputs = with pkgs; [
       python3
       sway
-      waybar
+      waybarWithPopupContext
       systemd
     ];
     text = ''
@@ -109,6 +117,44 @@ let
     dasbus
     pygobject3
   ]);
+
+  # GTK4 is used for new popup windows. The GTK3 tray host remains unchanged
+  # until its SNI implementation is migrated in the later popup-system stage.
+  popupPython = pkgs.python3.withPackages (pythonPackages: [
+    pythonPackages.pygobject3
+  ]);
+
+  popupGiPath = lib.makeSearchPath "lib/girepository-1.0" [
+    pkgs.gtk4
+    pkgs.gtk4-layer-shell
+    pkgs.glib
+    pkgs.gdk-pixbuf
+    pkgs.pango
+  ];
+
+  popupLibraryPath = lib.makeLibraryPath [
+    pkgs.gtk4
+    pkgs.gtk4-layer-shell
+    pkgs.glib
+    pkgs.gdk-pixbuf
+    pkgs.pango
+  ];
+
+  popupProbe = pkgs.writeShellApplication {
+    name = "workstation-popup-probe";
+    runtimeInputs = [
+      popupPython
+      pkgs.gtk4
+      pkgs.gtk4-layer-shell
+    ];
+    text = ''
+      export GI_TYPELIB_PATH="${popupGiPath}''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
+      export LD_LIBRARY_PATH="${popupLibraryPath}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      export PYTHONPATH="${../scripts/waybar}''${PYTHONPATH:+:$PYTHONPATH}"
+      export GDK_BACKEND=wayland
+      exec ${popupPython}/bin/python3 ${../scripts/waybar/popup_geometry_probe.py} "$@"
+    '';
+  };
 
   trayGiPath = lib.makeSearchPath "lib/girepository-1.0" [
     pkgs.gtk3
@@ -428,7 +474,8 @@ let
 in
 {
   home.packages = [
-    pkgs.waybar
+    waybarWithPopupContext
+    popupProbe
     pkgs.playerctl
     pkgs.lazydocker
     pkgs.kdePackages.kdeconnect-kde
