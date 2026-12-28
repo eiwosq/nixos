@@ -183,6 +183,9 @@ def _create_application(
                 "music": lambda request, context, notify: self._build_system_view(
                     "build_music_view", request, context, notify
                 ),
+                "network": lambda request, context, notify: self._build_system_view(
+                    "build_network_view", request, context, notify
+                ),
                 "tray": lambda request, context, notify: self._build_tray_view(
                     request, context, notify
                 ),
