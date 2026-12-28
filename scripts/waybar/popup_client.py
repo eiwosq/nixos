@@ -9,7 +9,6 @@ from typing import Sequence
 
 from popup_protocol import PopupProtocolError, encode_request
 from popup_transport import (
-    PopupRemoteError,
     PopupTransportError,
     request_manager,
 )
