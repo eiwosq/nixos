@@ -1,0 +1,175 @@
+diff --git a/include/util/command.hpp b/include/util/command.hpp
+--- a/include/util/command.hpp
++++ b/include/util/command.hpp
+@@ -18,5 +18,7 @@
+ 
+ #include <array>
+ #include <string_view>
++#include <utility>
++#include <vector>
+ #include "util/scope_guard.hpp"
+ #include "util/sleeper_thread.hpp"
+@@ -216,6 +218,7 @@ inline struct res execNoRead(const std::string& cmd) {
+   return {WEXITSTATUS(stat), ""};
+ }
+-inline int32_t forkExec(const std::string& cmd, const std::string& output_name) {
++inline int32_t forkExec(const std::string& cmd, const std::string& output_name,
++                        const std::vector<std::pair<std::string, std::string>>& extra_env) {
+   if (cmd == "") return -1;
+   // See open(): the child inherits the disabled state and reaches execl().
+   CancellationGuard cancel_lock;
+@@ -237,6 +240,9 @@ inline int32_t forkExec(const std::string& cmd, const std::string& output_name) {
+     if (!output_name.empty()) {
+       setenv("WAYBAR_OUTPUT_NAME", output_name.c_str(), 1);
+     }
++    for (const auto& [key, value] : extra_env) {
++      setenv(key.c_str(), value.c_str(), 1);
++    }
+     execl("/bin/sh", "sh", "-c", cmd.c_str(), (char*)0);
+     const int saved_errno = errno;
+     spdlog::error("execl(/bin/sh) failed in forkExec: {}", strerror(saved_errno));
+@@ -251,5 +257,9 @@ inline int32_t forkExec(const std::string& cmd, const std::string& output_name) {
+   return pid;
+ }
+ 
++inline int32_t forkExec(const std::string& cmd, const std::string& output_name) {
++  return forkExec(cmd, output_name, {});
++}
++
+ inline int32_t forkExec(const std::string& cmd) { return forkExec(cmd, ""); }
+ 
+diff --git a/include/AModule.hpp b/include/AModule.hpp
+--- a/include/AModule.hpp
++++ b/include/AModule.hpp
+@@ -8,6 +8,7 @@
+ #include <json/json.h>
+ 
+ #include <string>
+ #include <utility>
++#include <vector>
+ 
+ #include "IModule.hpp"
+@@ -99,5 +101,7 @@
+  private:
+   bool handleUserEvent(GdkEventButton* const& ev);
++  std::vector<std::pair<std::string, std::string>> popupContext() const;
++  int forkExecWithPopupContext(const std::string& command);
+   const bool isTooltip;
+   const bool isExpand;
+   bool hasUserEvents_;
+diff --git a/src/bar.cpp b/src/bar.cpp
+--- a/src/bar.cpp
++++ b/src/bar.cpp
+@@ -184,5 +184,7 @@ waybar::Bar::Bar(struct waybar_output* w_output, const Json::Value& w_config)
+   window.set_title("waybar");
+   window.set_name("waybar");
++  // Let child modules resolve their owning bar without changing every module constructor.
++  g_object_set_data(G_OBJECT(window.gobj()), "workstation-waybar-bar", this);
+   window.set_decorated(false);
+   window.get_style_context()->add_class(output->name);
+   window.get_style_context()->add_class(config["name"].asString());
+diff --git a/src/AModule.cpp b/src/AModule.cpp
+--- a/src/AModule.cpp
++++ b/src/AModule.cpp
+@@ -6,5 +6,6 @@
+ #include <algorithm>
+ #include <util/command.hpp>
++#include "bar.hpp"
+ 
+ #include "gdk/gdk.h"
+ #include "gdkmm/cursor.h"
+@@ -189,3 +190,82 @@ bool AModule::handleToggle(GdkEventButton* const& e) { return handleUserEvent(e); }
+ bool AModule::handleRelease(GdkEventButton* const& e) { return handleUserEvent(e); }
+ 
++std::vector<std::pair<std::string, std::string>> AModule::popupContext() const {
++  auto* toplevel = gtk_widget_get_toplevel(GTK_WIDGET(event_box_.gobj()));
++  if (toplevel == nullptr || !GTK_IS_WINDOW(toplevel)) {
++    return {};
++  }
++
++  auto* bar = static_cast<Bar*>(
++      g_object_get_data(G_OBJECT(toplevel), "workstation-waybar-bar"));
++  if (bar == nullptr || bar->output == nullptr || !bar->output->monitor) {
++    return {};
++  }
++
++  gint module_x = 0;
++  gint module_y = 0;
++  if (!gtk_widget_translate_coordinates(GTK_WIDGET(event_box_.gobj()), toplevel, 0, 0,
++                                        &module_x, &module_y)) {
++    return {};
++  }
++
++  GtkAllocation allocation;
++  gtk_widget_get_allocation(GTK_WIDGET(event_box_.gobj()), &allocation);
++  if (allocation.width <= 0 || allocation.height <= 0) {
++    return {};
++  }
++
++  GdkRectangle output_rect;
++  gdk_monitor_get_geometry(bar->output->monitor->gobj(), &output_rect);
++  const int bar_width = gtk_widget_get_allocated_width(GTK_WIDGET(bar->window.gobj()));
++  const int bar_height = gtk_widget_get_allocated_height(GTK_WIDGET(bar->window.gobj()));
++  if (output_rect.width <= 0 || output_rect.height <= 0 || bar_width <= 0 || bar_height <= 0) {
++    return {};
++  }
++
++  const char* bar_position = "top";
++  switch (bar->position) {
++    case Gtk::POS_BOTTOM:
++      bar_position = "bottom";
++      break;
++    case Gtk::POS_LEFT:
++      bar_position = "left";
++      break;
++    case Gtk::POS_RIGHT:
++      bar_position = "right";
++      break;
++    case Gtk::POS_TOP:
++      bar_position = "top";
++      break;
++  }
++
++  return {
++      {"WAYBAR_MODULE_NAME", name_},
++      {"WAYBAR_MODULE_X", std::to_string(bar->x_global + module_x)},
++      {"WAYBAR_MODULE_Y", std::to_string(bar->y_global + module_y)},
++      {"WAYBAR_MODULE_WIDTH", std::to_string(allocation.width)},
++      {"WAYBAR_MODULE_HEIGHT", std::to_string(allocation.height)},
++      {"WAYBAR_MODULE_LOCAL_X", std::to_string(module_x)},
++      {"WAYBAR_MODULE_LOCAL_Y", std::to_string(module_y)},
++      {"WAYBAR_OUTPUT_NAME", bar->output->name},
++      {"WAYBAR_OUTPUT_X", std::to_string(output_rect.x)},
++      {"WAYBAR_OUTPUT_Y", std::to_string(output_rect.y)},
++      {"WAYBAR_OUTPUT_WIDTH", std::to_string(output_rect.width)},
++      {"WAYBAR_OUTPUT_HEIGHT", std::to_string(output_rect.height)},
++      {"WAYBAR_BAR_X", std::to_string(bar->x_global)},
++      {"WAYBAR_BAR_Y", std::to_string(bar->y_global)},
++      {"WAYBAR_BAR_WIDTH", std::to_string(bar_width)},
++      {"WAYBAR_BAR_HEIGHT", std::to_string(bar_height)},
++      {"WAYBAR_BAR_POSITION", bar_position},
++  };
++}
++
++int AModule::forkExecWithPopupContext(const std::string& command) {
++  auto context = popupContext();
++  if (context.empty()) {
++    // Preserve normal Waybar event behavior if the module is not attached to a bar window.
++    return util::command::forkExec(command);
++  }
++  return util::command::forkExec(command, "", context);
++}
++
+ bool AModule::handleUserEvent(GdkEventButton* const& e) {
+@@ -263,4 +323,4 @@ bool AModule::handleUserEvent(GdkEventButton* const& e) {
+     }
+     forgetReapedChildren(pid_children_);
+-    pid_children_.push_back(util::command::forkExec(cmd));
++    pid_children_.push_back(forkExecWithPopupContext(cmd));
+   }
+@@ -342,4 +402,4 @@ bool AModule::handleScroll(GdkEventScroll* e) {
+   if (config_[eventName].isString()) {
+     forgetReapedChildren(pid_children_);
+-    pid_children_.push_back(util::command::forkExec(config_[eventName].asString()));
++    pid_children_.push_back(forkExecWithPopupContext(config_[eventName].asString()));
+   }
