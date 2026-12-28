@@ -244,8 +244,14 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
 
         def _set_sway_event_process(self, process: Any) -> None:
             self._sway_event_process = process
-            if self._stop_event.is_set() and process.poll() is None:
-                process.terminate()
+            if self._stop_event.is_set():
+                if process.poll() is None:
+                    process.terminate()
+                return
+            # A reconnect may have missed output/workspace events while the
+            # Sway IPC stream was unavailable. Refresh the active popup once
+            # the new subscription is established.
+            GLib.idle_add(self._schedule_reposition)
 
         def _serve_socket(self) -> None:
             try:
