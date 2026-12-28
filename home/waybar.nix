@@ -262,7 +262,6 @@ let
       "custom/brightness"
       "sway/language"
       "clock"
-      "custom/power-profile"
       "custom/battery"
     ];
 
@@ -286,7 +285,7 @@ let
       format = "{text}";
       tooltip = true;
       "on-click" = "${panel}/bin/workstation-panel timer toggle";
-      "on-click-right" = "workstation-popup timer";
+      "on-click-right" = "${panel}/bin/workstation-panel timer popup";
       "on-scroll-up" = "${panel}/bin/workstation-panel timer up";
       "on-scroll-down" = "${panel}/bin/workstation-panel timer down";
     };
@@ -464,16 +463,6 @@ let
 
     "custom/battery" = {
       exec = "${status}/bin/workstation-waybar-status battery";
-      "return-type" = "json";
-      interval = 10;
-      format = "{text}";
-      tooltip = true;
-      "on-click" = "workstation-popup power-profile";
-      "hide-empty-text" = true;
-    };
-
-    "custom/power-profile" = {
-      exec = "${status}/bin/workstation-waybar-status power-profile";
       "return-type" = "json";
       interval = 10;
       format = "{text}";
@@ -677,27 +666,18 @@ in
     }
 
     #custom-recording.idle,
-    #custom-camera.normal,
-    #custom-power-profile.balanced {
+    #custom-camera.normal {
       color: ${theme.muted};
     }
 
     #custom-tray-overflow {
-      color: ${theme.blue};
+      color: ${theme.muted};
       padding-left: 7px;
       padding-right: 7px;
     }
 
     #custom-microphone.active {
       color: ${theme.red};
-    }
-
-    #custom-power-profile.power-saver {
-      color: ${theme.green};
-    }
-
-    #custom-power-profile.performance {
-      color: ${theme.yellow};
     }
 
     #custom-cpu.warning,
