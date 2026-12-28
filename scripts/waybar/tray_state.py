@@ -157,3 +157,27 @@ def save_overflow_count(count: int) -> None:
         os.replace(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def auto_hidden_path() -> Path:
+    """Runtime file containing automatically overflowed IDs per Waybar output."""
+    return overflow_count_path().with_name("auto-hidden.json")
+
+
+def load_auto_hidden(output_name: str = "") -> set[str]:
+    """Return automatic overflow IDs for one output, or the union for all outputs."""
+    try:
+        data = json.loads(auto_hidden_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return set()
+    if not isinstance(data, dict) or data.get("version") != 1:
+        return set()
+    outputs = data.get("outputs")
+    if not isinstance(outputs, dict):
+        return set()
+    if output_name:
+        return set(_clean_strings(outputs.get(output_name)))
+    result: set[str] = set()
+    for values in outputs.values():
+        result.update(_clean_strings(values))
+    return result
