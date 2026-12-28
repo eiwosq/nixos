@@ -21,6 +21,7 @@ Rect = popup_geometry.Rect
 AnchorContext = popup_geometry.AnchorContext
 calculate_placement = popup_geometry.calculate_placement
 context_from_env = popup_geometry.context_from_env
+rebase_context_to_output = popup_geometry.rebase_context_to_output
 
 
 class ContextParsingTests(unittest.TestCase):
@@ -141,6 +142,122 @@ class PlacementTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "too small"):
             calculate_placement(context, 200, 100)
+
+
+class UsableAreaPlacementTests(unittest.TestCase):
+    def test_clamps_popup_to_workspace_area_excluding_bottom_panel(self):
+        context = AnchorContext(
+            "DP-1",
+            Rect(0, 0, 1920, 1080),
+            Rect(900, 1055, 60, 25),
+            "clock",
+        )
+        usable = Rect(0, 0, 1920, 1055)
+
+        result = calculate_placement(
+            context,
+            380,
+            210,
+            usable_area=usable,
+        )
+
+        self.assertEqual(result.side, "above")
+        self.assertEqual(result.x, 740)
+        self.assertEqual(result.y, 837)
+        self.assertEqual(result.height, 210)
+        self.assertLessEqual(result.y + result.height, usable.height - 8)
+
+    def test_clamps_horizontal_position_to_nonzero_work_area_origin(self):
+        context = AnchorContext(
+            "DP-1",
+            Rect(-1920, 0, 1920, 1080),
+            Rect(-1915, 500, 60, 25),
+            "network",
+        )
+        usable = Rect(-1900, 24, 1880, 1040)
+
+        result = calculate_placement(
+            context,
+            500,
+            180,
+            usable_area=usable,
+        )
+
+        self.assertEqual(result.x, 28)
+        self.assertGreaterEqual(result.x, usable.x - context.output.x + 8)
+        self.assertGreaterEqual(result.caret_x, 8)
+
+    def test_uses_below_area_when_top_panel_reduces_space_above(self):
+        context = AnchorContext(
+            "DP-1",
+            Rect(0, 0, 1280, 720),
+            Rect(600, 120, 80, 25),
+            "clock",
+        )
+        usable = Rect(0, 40, 1280, 680)
+
+        result = calculate_placement(
+            context,
+            300,
+            180,
+            usable_area=usable,
+        )
+
+        self.assertEqual(result.side, "below")
+        self.assertGreaterEqual(result.y, usable.y + 8)
+
+    def test_constrains_to_roomier_side_inside_usable_area(self):
+        context = AnchorContext(
+            "DP-1",
+            Rect(0, 0, 800, 300),
+            Rect(370, 140, 60, 20),
+            "clock",
+        )
+        usable = Rect(0, 30, 800, 240)
+
+        result = calculate_placement(
+            context,
+            400,
+            250,
+            usable_area=usable,
+        )
+
+        self.assertEqual(result.side, "above")
+        self.assertEqual(result.height, 96)
+        self.assertEqual(result.y, 38)
+
+    def test_rejects_work_area_outside_output(self):
+        context = AnchorContext(
+            "DP-1",
+            Rect(0, 0, 800, 600),
+            Rect(300, 500, 50, 25),
+            "clock",
+        )
+        with self.assertRaisesRegex(ValueError, "does not intersect"):
+            calculate_placement(
+                context,
+                300,
+                180,
+                usable_area=Rect(900, 0, 100, 100),
+            )
+
+    def test_rebases_module_position_when_output_moves_and_resizes(self):
+        context = AnchorContext(
+            "DP-1",
+            Rect(-1920, 0, 1920, 1080),
+            Rect(-500, 1055, 60, 25),
+            "clock",
+        )
+
+        rebased = rebase_context_to_output(
+            context,
+            Rect(0, -100, 2560, 1440),
+        )
+
+        self.assertEqual(rebased.output, Rect(0, -100, 2560, 1440))
+        self.assertEqual(rebased.module, Rect(1903, 1315, 60, 25))
+        self.assertEqual(rebased.module_name, "clock")
+
 
 
 if __name__ == "__main__":
