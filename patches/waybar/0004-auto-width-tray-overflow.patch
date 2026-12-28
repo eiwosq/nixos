@@ -14,7 +14,7 @@ diff --git a/include/bar.hpp b/include/bar.hpp
 diff --git a/src/bar.cpp b/src/bar.cpp
 --- a/src/bar.cpp
 +++ b/src/bar.cpp
-@@ -725,6 +725,32 @@ void waybar::Bar::handleSignal(int signal) {
+@@ -725,5 +725,40 @@ void waybar::Bar::handleSignal(int signal) {
  }
  
 +int waybar::Bar::getAvailableWidthForModule(AModule* excluded) const {
@@ -58,7 +58,7 @@ diff --git a/src/bar.cpp b/src/bar.cpp
 diff --git a/include/modules/sni/item.hpp b/include/modules/sni/item.hpp
 --- a/include/modules/sni/item.hpp
 +++ b/include/modules/sni/item.hpp
-@@ -47,6 +47,11 @@ class Item : public sigc::trackable {
+@@ -47,5 +47,11 @@ class Item : public sigc::trackable {
    bool isReady() const;
  
 +  // Whether the item is permitted to be shown by its own SNI status and
@@ -73,14 +73,14 @@ diff --git a/include/modules/sni/item.hpp b/include/modules/sni/item.hpp
 diff --git a/include/modules/sni/tray.hpp b/include/modules/sni/tray.hpp
 --- a/include/modules/sni/tray.hpp
 +++ b/include/modules/sni/tray.hpp
-@@ -4,8 +4,11 @@
+@@ -4,5 +4,6 @@
  #include <sigc++/connection.h>
  
 +#include <set>
  #include <unordered_map>
  #include <utility>
  
-@@ -18,6 +21,7 @@ class Tray : public AModule {
+@@ -18,6 +19,6 @@ class Tray : public AModule {
   public:
    Tray(const std::string&, const Bar&, const Json::Value&);
 -  ~Tray() override = default;
@@ -88,13 +88,13 @@ diff --git a/include/modules/sni/tray.hpp b/include/modules/sni/tray.hpp
    auto update() -> void override;
  
   private:
-@@ -27,6 +31,7 @@ class Tray : public AModule {
+@@ -27,4 +28,5 @@ class Tray : public AModule {
    void reorderBox();
 +  void updateOverflow();
    void checkIgnoreList(std::unique_ptr<Item>* item);
    std::vector<std::string> parseIgnoreList(const Json::Value& config);
    void queueUpdate();
-@@ -40,6 +45,9 @@ class Tray : public AModule {
+@@ -40,5 +42,8 @@ class Tray : public AModule {
    // disconnected on removal instead of leaking and accumulating.
    std::unordered_map<Item*, std::pair<sigc::connection, sigc::connection>> item_connections_;
 +  sigc::connection overflow_timer_;
@@ -106,7 +106,7 @@ diff --git a/include/modules/sni/tray.hpp b/include/modules/sni/tray.hpp
 diff --git a/src/modules/sni/tray.cpp b/src/modules/sni/tray.cpp
 --- a/src/modules/sni/tray.cpp
 +++ b/src/modules/sni/tray.cpp
-@@ -1,9 +1,96 @@
+@@ -1,11 +1,130 @@
  #include "modules/sni/tray.hpp"
  
  #include <spdlog/spdlog.h>
@@ -237,7 +237,7 @@ diff --git a/src/modules/sni/tray.cpp b/src/modules/sni/tray.cpp
 +}  // namespace
  
  static void initIconsConfig(const Json::Value& config) {
-@@ -55,6 +142,11 @@ Tray::Tray(const std::string& id, const Bar& bar, const Json::Value& config)
+@@ -55,6 +174,14 @@ Tray::Tray(const std::string& id, const Bar& bar, const Json::Value& config)
      box_.set_spacing(config_["spacing"].asUInt());
    }
    nb_hosts_ += 1;
@@ -252,7 +252,7 @@ diff --git a/src/modules/sni/tray.cpp b/src/modules/sni/tray.cpp
 +Tray::~Tray() { overflow_timer_.disconnect(); }
 +
  void Tray::checkIgnoreList(std::unique_ptr<Item>* item_ptr) {
-@@ -112,15 +204,87 @@ void Tray::reorderBox() {
+@@ -112,12 +239,86 @@ void Tray::reorderBox() {
    const bool reverse =
        config_["reverse-direction"].isBool() && config_["reverse-direction"].asBool();
 -  // Stable sort keeps insertion order among items sharing the same order value.
@@ -342,7 +342,7 @@ diff --git a/src/modules/sni/tray.cpp b/src/modules/sni/tray.cpp
 +}
 +
  auto Tray::update() -> void {
-@@ -132,6 +296,7 @@ auto Tray::update() -> void {
+@@ -132,6 +333,8 @@ auto Tray::update() -> void {
      host_.checkIgnoreList(ignore_list_, std::bind(&Tray::onRemove, this, std::placeholders::_1));
    }
  
