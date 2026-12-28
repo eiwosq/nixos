@@ -79,6 +79,19 @@ class WaybarNixInterpolationTests(unittest.TestCase):
         self.assertIn('"on-click" = "gnome-calendar";', SOURCE)
         self.assertIn('"on-click" = "kdeconnect-app";', SOURCE)
 
+    def test_workspace_module_is_a_single_noninteractive_current_indicator(self):
+        config_start = SOURCE.index("  config = {")
+        config_end = SOURCE.index("\nin\n{", config_start)
+        config = SOURCE[config_start:config_end]
+        start = config.index('"sway/workspaces" = {')
+        end = config.index("\n    };", start)
+        workspace = config[start:end]
+
+        self.assertIn('"all-outputs" = true;', workspace)
+        self.assertIn('"current-only" = true;', workspace)
+        self.assertIn('"disable-click" = true;', workspace)
+        self.assertIn('"disable-scroll" = true;', workspace)
+
     def test_music_module_has_a_persistent_no_track_state(self):
         self.assertIn('"custom/music" = {', SOURCE)
         self.assertIn('exec = "${music}/bin/workstation-music";', SOURCE)

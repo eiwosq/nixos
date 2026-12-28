@@ -1,7 +1,8 @@
-# Waybar finalization audit — 2026-12-27
+# Waybar finalization audit — 2026-12-28
 
 ## Implemented in active source
 
+- The workspace module is a single display-only indicator: `current-only = true` shows the globally focused workspace, while `all-outputs = true` keeps it available on the single primary-output panel when focus is on another output. Click and scroll switching are disabled.
 - CPU and RAM use custom status commands instead of stock Waybar modules. CPU utilization is sampled from aggregate /proc/stat counters; RAM uses MemTotal and MemAvailable from /proc/meminfo.
 - CPU/GPU indicators are neutral below 70%, yellow from 70% through 89%, and red from 90%. RAM uses the same critical threshold but begins warning at 75%. Percentage labels are padded to a constant five-character suffix, with usage details in the tooltip.
 - GPU status retains the AMD sysfs and NVIDIA nvidia-smi paths and now applies the same utilization thresholds.
@@ -11,7 +12,7 @@
 
 ## Regression coverage
 
-tests/test_waybar_resources.py covers resource thresholds and fixed-width labels, RAM parsing, CPU counter deltas, Docker state payloads, default-route selection and network-rate calculation/formatting.
+tests/test_waybar_nix.py also asserts that the workspace module remains a single, non-interactive current-workspace indicator. tests/test_waybar_resources.py covers resource thresholds and fixed-width labels, RAM parsing, CPU counter deltas, Docker state payloads, default-route selection and network-rate calculation/formatting.
 
 ## Validation state
 

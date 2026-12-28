@@ -190,7 +190,9 @@ let
 
     "sway/workspaces" = {
       format = "{name}";
-      "all-outputs" = false;
+      "all-outputs" = true;
+      "current-only" = true;
+      "disable-click" = true;
       "disable-scroll" = true;
     };
 
