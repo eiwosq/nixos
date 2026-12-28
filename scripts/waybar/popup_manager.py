@@ -212,18 +212,27 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             self._schedule_reposition()
 
         def _watch_sway(self) -> None:
-            try:
-                watch_workspace_geometry(
-                    self._stop_event,
-                    lambda: GLib.idle_add(self._schedule_reposition),
-                    on_process=self._set_sway_event_process,
-                )
-            except PopupSwayError as error:
-                if not self._stop_event.is_set():
-                    print(
-                        f"workstation-waybar-popup-manager: Sway geometry watcher stopped: {error}",
-                        file=sys.stderr,
+            while not self._stop_event.is_set():
+                try:
+                    watch_workspace_geometry(
+                        self._stop_event,
+                        lambda: GLib.idle_add(self._schedule_reposition),
+                        on_process=self._set_sway_event_process,
                     )
+                    if self._stop_event.is_set():
+                        return
+                    diagnostic = "Sway event stream ended"
+                except PopupSwayError as error:
+                    if self._stop_event.is_set():
+                        return
+                    diagnostic = str(error)
+
+                print(
+                    "workstation-waybar-popup-manager: Sway geometry watcher "
+                    f"will retry in 2 seconds: {diagnostic}",
+                    file=sys.stderr,
+                )
+                self._stop_event.wait(2.0)
 
         def _set_sway_event_process(self, process: Any) -> None:
             self._sway_event_process = process
