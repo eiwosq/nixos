@@ -512,22 +512,18 @@ def _read_music_state() -> dict[str, Any]:
         elapsed = _music_seconds(match.group(2))
         duration = _music_seconds(match.group(3))
     queue_raw = _music_run(
-        "--format", "%position%\t%title%\t%artist%\t%time%", "playlist"
+        "--format", "%title%\t%artist%\t%time%", "playlist"
     )
     queue = []
-    for line in queue_raw.splitlines():
-        fields = line.split("\t", 3)
-        if len(fields) != 4:
-            continue
-        try:
-            item_position = int(fields[0])
-        except ValueError:
+    for item_position, line in enumerate(queue_raw.splitlines(), start=1):
+        fields = line.split("\t", 2)
+        if len(fields) != 3:
             continue
         queue.append({
             "position": item_position,
-            "title": fields[1],
-            "artist": fields[2],
-            "duration": fields[3],
+            "title": fields[0],
+            "artist": fields[1],
+            "duration": fields[2],
         })
     repeat_mode = "one" if repeat and single else ("all" if repeat else "off")
     return {
@@ -785,6 +781,8 @@ class MusicView(_View):
             self.right_pane.remove(child)
         disabled = self.Gtk.Button(label="▶")
         disabled.set_sensitive(False)
+        disabled.set_halign(self.Gtk.Align.CENTER)
+        disabled.set_valign(self.Gtk.Align.CENTER)
         disabled.set_hexpand(True)
         disabled.set_vexpand(True)
         self.right_pane.append(disabled)
