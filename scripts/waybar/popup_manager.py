@@ -192,6 +192,8 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
 
         def _set_sway_event_process(self, process: Any) -> None:
             self._sway_event_process = process
+            if self._stop_event.is_set() and process.poll() is None:
+                process.terminate()
 
         def _serve_socket(self) -> None:
             try:
