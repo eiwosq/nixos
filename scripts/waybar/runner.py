@@ -127,10 +127,6 @@ def main() -> int:
                 child = None
                 active_output = None
                 output_state.unlink(missing_ok=True)
-                subprocess.run(
-                    ["systemctl", "--user", "stop", "workstation-waybar-tray.service"],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
-                )
                 time.sleep(2)
                 continue
 
@@ -181,10 +177,6 @@ def main() -> int:
                 if style.is_file():
                     command.extend(["--style", str(style)])
                 child = subprocess.Popen(command)
-                subprocess.run(
-                    ["systemctl", "--user", "restart", "workstation-waybar-tray.service"],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
-                )
                 active_output = selected
             time.sleep(0.5)
     except KeyboardInterrupt:
