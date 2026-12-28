@@ -150,6 +150,7 @@ class PopupResponseProtocolTests(unittest.TestCase):
     def test_rejects_invalid_response_shapes(self):
         invalid = (
             b'{"version":1,"ok":true,"result":"unknown"}\n',
+            b'{"version":1,"ok":true,"result":[]}\n',
             b'{"version":1,"ok":false,"error":""}\n',
             b'{"version":1,"ok":true,"result":"opened","command":"bad"}\n',
             b'{"version":1,"ok":1,"result":"opened"}\n',
