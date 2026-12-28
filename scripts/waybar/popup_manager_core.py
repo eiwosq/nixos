@@ -35,3 +35,36 @@ def classify_open_request(
     if active_signature == requested_signature:
         return "already-open", requested_signature
     return "replaced", requested_signature
+
+
+class RepositionGate:
+    """Coalesce output/workspace notifications without accepting stale results.
+
+    At most one geometry query is current at a time. Additional notifications
+    mark the result dirty so exactly one follow-up query is scheduled after the
+    current query finishes. A completion from an older generation cannot clear
+    a newer query's pending state.
+    """
+
+    def __init__(self) -> None:
+        self.pending_generation: int | None = None
+        self.dirty = False
+
+    def begin(self, generation: int) -> bool:
+        if self.pending_generation is not None:
+            self.dirty = True
+            return False
+        self.pending_generation = generation
+        return True
+
+    def finish(self, generation: int) -> bool:
+        if self.pending_generation != generation:
+            return False
+        self.pending_generation = None
+        should_repeat = self.dirty
+        self.dirty = False
+        return should_repeat
+
+    def reset(self) -> None:
+        self.pending_generation = None
+        self.dirty = False
