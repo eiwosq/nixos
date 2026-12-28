@@ -76,6 +76,7 @@ class PopupSurface:
     caret: Any
     view: PopupView
     requested_size: tuple[int, int] | None = None
+    resize_retries: int = 0
 
 
 def _context_from_request(request: Mapping[str, Any]) -> AnchorContext:
@@ -671,6 +672,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
         ) -> None:
             if resize:
                 surface.requested_size = (placement.width, placement.height)
+                surface.resize_retries = 0
                 surface.window.set_size_request(placement.width, placement.height)
                 surface.window.set_default_size(placement.width, placement.height)
                 surface.shell.set_size_request(placement.width, placement.height)
@@ -746,7 +748,17 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             if self._window is not window:
                 return GLib.SOURCE_REMOVE
             size = (window.get_width(), window.get_height())
-            if size[0] > 0 and size[1] > 0 and size != self._last_window_size:
+            if (
+                size[0] > 0
+                and size[1] > 0
+                and (
+                    size != self._last_window_size
+                    or (
+                        self._surface is not None
+                        and self._surface.requested_size is not None
+                    )
+                )
+            ):
                 self._correct_allocated_position(window)
             return GLib.SOURCE_CONTINUE
 
@@ -786,12 +798,14 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 target_size = (placement.width, placement.height)
                 if actual_size != target_size:
                     if self._surface.requested_size == target_size:
-                        print(
-                            "workstation-waybar-popup-manager: compositor did not "
-                            "apply the constrained popup size",
-                            file=sys.stderr,
-                        )
-                        self._dismiss_window(window)
+                        self._surface.resize_retries += 1
+                        if self._surface.resize_retries >= 5:
+                            print(
+                                "workstation-waybar-popup-manager: compositor did not "
+                                "apply the constrained popup size",
+                                file=sys.stderr,
+                            )
+                            self._dismiss_window(window)
                         return GLib.SOURCE_REMOVE
                     self._apply_surface_placement(
                         self._surface,
@@ -801,6 +815,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                     return GLib.SOURCE_REMOVE
 
                 self._surface.requested_size = None
+                self._surface.resize_retries = 0
                 self._apply_surface_placement(
                     self._surface,
                     placement,
