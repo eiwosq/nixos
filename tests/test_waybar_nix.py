@@ -56,7 +56,6 @@ class WaybarNixInterpolationTests(unittest.TestCase):
             "custom/camera",
             "custom/brightness",
             "custom/battery",
-            "custom/power-profile",
         ):
             with self.subTest(module=name):
                 start = config.index('"' + name + '" = {')
@@ -156,6 +155,8 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         self.assertIn('SUPPORTED_VIEWS', (ROOT / "scripts" / "waybar" / "popup_client.py").read_text(encoding="utf-8"))
         self.assertIn('"on-click" = "workstation-popup tray";', SOURCE)
         self.assertIn('"custom/tray-overflow"\n      "tray"', SOURCE)
+        self.assertIn('color: ${theme.muted};', SOURCE)
+        self.assertNotIn('"custom/power-profile"', SOURCE)
         self.assertIn("../patches/waybar/0002-match-tray-ignore-identities-exactly.patch", SOURCE)
         self.assertIn("../patches/waybar/0003-tray-drag-and-drop.patch", SOURCE)
         self.assertIn("trayStateCommand", SOURCE)
@@ -175,7 +176,7 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         self.assertIn("pkgs.brightnessctl", SOURCE)
         self.assertIn("pkgs.ddcutil", SOURCE)
         self.assertIn("pkgs.power-profiles-daemon", SOURCE)
-        self.assertIn('"on-click-right" = "workstation-popup timer";', SOURCE)
+        self.assertIn('"on-click-right" = "${panel}/bin/workstation-panel timer popup";', SOURCE)
         self.assertIn('"on-click" = "workstation-popup audio-output";', SOURCE)
         self.assertIn('"on-click" = "workstation-popup brightness";', SOURCE)
 
