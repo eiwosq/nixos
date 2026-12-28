@@ -10,6 +10,7 @@ from typing import Any
 
 import tray_state
 from tray_sni import StatusNotifierHost, TrayItem
+from tray_menu import MenuNode, fetch_menu_layout, send_menu_event
 
 
 class TrayView:
@@ -22,6 +23,8 @@ class TrayView:
         self.GObject = GObject
         self.notify_content_changed = notify_content_changed
         self.closed = False
+        self.menu_generation = 0
+        self.popovers = []
         self.root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.root.set_margin_start(12)
         self.root.set_margin_end(12)
@@ -180,20 +183,151 @@ class TrayView:
         image.set_pixel_size(24)
         return image
 
-    def on_activate(self, _button, item: TrayItem) -> None:
-        method = "ContextMenu" if item.item_is_menu else "Activate"
+    def on_activate(self, button, item: TrayItem) -> None:
+        if item.item_is_menu:
+            if item.menu_path:
+                self.open_menu(button, item)
+            else:
+                self.host.call_item(
+                    item, "ContextMenu", self.GLib.Variant("(ii)", (0, 0))
+                )
+            return
         self.host.call_item(
-            item,
-            method,
-            self.GLib.Variant("(ii)", (0, 0)),
+            item, "Activate", self.GLib.Variant("(ii)", (0, 0))
         )
 
     def on_aux_click(self, gesture, _presses, _x, _y, item: TrayItem) -> None:
         button = gesture.get_current_button()
+        widget = gesture.get_widget()
         if button == 3:
-            self.host.call_item(item, "ContextMenu", self.GLib.Variant("(ii)", (0, 0)))
+            if item.menu_path:
+                self.open_menu(widget, item)
+            else:
+                self.host.call_item(item, "ContextMenu", self.GLib.Variant("(ii)", (0, 0)))
         elif button == 2:
             self.host.call_item(item, "SecondaryActivate", self.GLib.Variant("(ii)", (0, 0)))
+
+    def open_menu(self, anchor, item: TrayItem) -> None:
+        if not item.menu_path:
+            self.host.call_item(item, "ContextMenu", self.GLib.Variant("(ii)", (0, 0)))
+            return
+        self.menu_generation += 1
+        generation = self.menu_generation
+
+        def worker() -> None:
+            try:
+                result = fetch_menu_layout(
+                    item, self.host.connection, self.GLib, self.Gio
+                )
+                error = None
+            except Exception as failure:
+                result = None
+                error = failure
+            self.GLib.idle_add(
+                self.finish_menu_load, generation, anchor, item, result, error
+            )
+
+        threading.Thread(
+            target=worker, name="waybar-tray-menu", daemon=True
+        ).start()
+
+    def finish_menu_load(self, generation, anchor, item, result, error) -> bool:
+        if self.closed or generation != self.menu_generation:
+            return self.GLib.SOURCE_REMOVE
+        if error:
+            self.message.set_text(f"Could not open {item.title} menu: {error}")
+            self.message.set_visible(True)
+            return self.GLib.SOURCE_REMOVE
+        _revision, root = result
+        popover = self.Gtk.Popover()
+        popover.set_parent(anchor)
+        container = self.Gtk.Box(
+            orientation=self.Gtk.Orientation.VERTICAL, spacing=2
+        )
+        container.set_margin_start(6)
+        container.set_margin_end(6)
+        container.set_margin_top(6)
+        container.set_margin_bottom(6)
+        self.populate_menu(container, item, root.children, popover)
+        popover.set_child(container)
+        popover.connect("closed", self.on_menu_closed, popover)
+        self.popovers.append(popover)
+        popover.popup()
+        return self.GLib.SOURCE_REMOVE
+
+    def populate_menu(self, container, item: TrayItem, nodes, root_popover) -> None:
+        for node in nodes:
+            properties = node.properties
+            if properties.get("visible") is False:
+                continue
+            label = properties.get("label", "")
+            if not isinstance(label, str):
+                label = ""
+            if properties.get("type") == "separator":
+                container.append(
+                    self.Gtk.Separator(
+                        orientation=self.Gtk.Orientation.HORIZONTAL
+                    )
+                )
+                continue
+            enabled = properties.get("enabled") is not False
+            toggle_type = properties.get("toggle-type")
+            if node.children or properties.get("children-display") == "submenu":
+                button = self.Gtk.MenuButton()
+                button.set_label(label or item.title)
+                button.set_sensitive(enabled)
+                submenu = self.Gtk.Popover()
+                child_box = self.Gtk.Box(
+                    orientation=self.Gtk.Orientation.VERTICAL, spacing=2
+                )
+                child_box.set_margin_start(6)
+                child_box.set_margin_end(6)
+                child_box.set_margin_top(6)
+                child_box.set_margin_bottom(6)
+                self.populate_menu(child_box, item, node.children, root_popover)
+                submenu.set_child(child_box)
+                button.set_popover(submenu)
+                container.append(button)
+                continue
+            if toggle_type in {"checkmark", "radio"}:
+                button = self.Gtk.CheckButton(label=label)
+                button.set_active(properties.get("toggle-state") == 1)
+                button.connect(
+                    "toggled", self.on_menu_check_toggled,
+                    item, node.ident, root_popover
+                )
+            else:
+                button = self.Gtk.Button(label=label)
+                button.connect(
+                    "clicked", self.on_menu_item_clicked,
+                    item, node.ident, root_popover
+                )
+            button.set_halign(self.Gtk.Align.FILL)
+            button.set_sensitive(enabled)
+            icon_name = properties.get("icon-name")
+            if isinstance(icon_name, str) and icon_name:
+                button.set_tooltip_text(icon_name)
+            container.append(button)
+
+    def on_menu_item_clicked(self, _button, item, node_id, popover) -> None:
+        try:
+            send_menu_event(
+                item, node_id, self.host.connection, self.GLib, self.Gio
+            )
+        finally:
+            popover.popdown()
+
+    def on_menu_check_toggled(self, _button, item, node_id, popover) -> None:
+        send_menu_event(
+            item, node_id, self.host.connection, self.GLib, self.Gio
+        )
+        popover.popdown()
+
+    def on_menu_closed(self, _popover, popover) -> None:
+        if popover in self.popovers:
+            self.popovers.remove(popover)
+        if popover.get_parent() is not None:
+            popover.unparent()
 
     def on_scroll(self, _controller, dx: float, dy: float, item: TrayItem) -> bool:
         if abs(dy) >= abs(dx) and dy != 0:
@@ -277,6 +411,12 @@ class TrayView:
         if self.closed:
             return
         self.closed = True
+        self.menu_generation += 1
+        for popover in list(self.popovers):
+            popover.popdown()
+            if popover.get_parent() is not None:
+                popover.unparent()
+        self.popovers.clear()
         self.host.close()
 
 
