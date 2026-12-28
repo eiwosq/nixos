@@ -164,8 +164,10 @@ let
       pkgs.gtk4-layer-shell
       pkgs.bluez
       pkgs.blueman
+      pkgs.systemd
     ];
     text = ''
+      systemctl --user kill --signal=SIGWINCH workstation-waybar-tray.service >/dev/null 2>&1 || true
       export GI_TYPELIB_PATH="${popupGiPath}''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
       export LD_LIBRARY_PATH="${popupLibraryPath}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
       export PYTHONPATH="${../scripts/waybar}''${PYTHONPATH:+:$PYTHONPATH}"
