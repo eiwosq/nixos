@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Single-process GTK4 Layer Shell host for Waybar popups.
 
-Socket requests are handled away from GTK and marshalled into the GTK main
-context. This first registered view is deliberately diagnostic; production
-views are migrated only after the shared shell has been accepted.
+Socket I/O and Sway IPC run outside GTK's main thread. All window creation,
+measurement, positioning, updates and dismissal are marshalled to GLib.
 """
 
 from __future__ import annotations
@@ -16,22 +15,34 @@ import sys
 import threading
 from typing import Any, Mapping
 
-from popup_geometry import AnchorContext, Rect, calculate_placement
+from popup_geometry import (
+    AnchorContext,
+    Rect,
+    calculate_placement,
+    rebase_context_to_output,
+)
 from popup_manager_core import classify_open_request
+from popup_sway import (
+    PopupSwayError,
+    query_workspace_area,
+    watch_workspace_geometry,
+)
 from popup_transport import PopupSocketServer, PopupTransportError
 
 
-WINDOW_WIDTH = 380
-WINDOW_HEIGHT = 210
-CARET_HEIGHT = 10
+PREFERRED_WIDTH = 380
 MIN_WINDOW_HEIGHT = 96
-DISPATCH_TIMEOUT = 1.0
+CARET_HEIGHT = 10
+DISPATCH_TIMEOUT = 0.9
+WORKSPACE_QUERY_TIMEOUT = 0.5
 FOCUS_LOSS_DELAY_MS = 220
+INITIAL_FOCUS_CHECK_MS = 250
 
 
 @dataclass
 class PendingRequest:
     request: dict[str, Any]
+    usable_area: Rect
     completed: threading.Event = field(default_factory=threading.Event)
     result: str | None = None
     error: str | None = None
@@ -49,6 +60,28 @@ def _context_from_request(request: Mapping[str, Any]) -> AnchorContext:
     )
 
 
+def _request_with_context(
+    request: Mapping[str, Any],
+    context: AnchorContext,
+) -> dict[str, Any]:
+    updated = dict(request)
+    anchor = dict(request["anchor"])
+    anchor["output"] = {
+        "x": context.output.x,
+        "y": context.output.y,
+        "width": context.output.width,
+        "height": context.output.height,
+    }
+    anchor["module"] = {
+        "x": context.module.x,
+        "y": context.module.y,
+        "width": context.module.width,
+        "height": context.module.height,
+    }
+    updated["anchor"] = anchor
+    return updated
+
+
 def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell: Any) -> Any:
     class PopupManager(Gtk.Application):
         def __init__(self) -> None:
@@ -58,15 +91,21 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             )
             self._server = PopupSocketServer()
             self._server_thread: threading.Thread | None = None
+            self._sway_thread: threading.Thread | None = None
+            self._sway_event_process: Any | None = None
             self._stop_event = threading.Event()
             self._started = False
             self._held = False
             self._startup_error = False
             self._display = None
+            self._monitor_model = None
             self._css_provider = None
             self._window = None
             self._window_had_focus = False
             self._active_signature: tuple[Any, ...] | None = None
+            self._active_request: dict[str, Any] | None = None
+            self._state_generation = 0
+            self._reposition_pending = False
             self._view_factories = {
                 "diagnostic": self._build_diagnostic_view,
             }
@@ -86,6 +125,9 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
 
             try:
                 self._install_theme()
+                self._monitor_model = self._display.get_monitors()
+                self._monitor_model.connect("items-changed", self._on_monitor_items_changed)
+                self._connect_monitor_invalidations()
                 self._server.open()
                 self.hold()
                 self._held = True
@@ -99,11 +141,57 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 daemon=True,
             )
             self._server_thread.start()
+            self._sway_thread = threading.Thread(
+                target=self._watch_sway,
+                name="waybar-popup-sway-events",
+                daemon=True,
+            )
+            self._sway_thread.start()
 
         def _fail(self, diagnostic: str) -> None:
             self._startup_error = True
             print(f"workstation-waybar-popup-manager: {diagnostic}", file=sys.stderr)
             GLib.idle_add(self.quit)
+
+        def _connect_monitor_invalidations(self) -> None:
+            if self._monitor_model is None:
+                return
+            for index in range(self._monitor_model.get_n_items()):
+                monitor = self._monitor_model.get_item(index)
+                try:
+                    monitor.connect("invalidate", self._on_monitor_invalidated)
+                except (TypeError, RuntimeError):
+                    continue
+
+        def _on_monitor_items_changed(
+            self,
+            _model: Any,
+            _position: int,
+            _removed: int,
+            _added: int,
+        ) -> None:
+            self._connect_monitor_invalidations()
+            self._schedule_reposition()
+
+        def _on_monitor_invalidated(self, _monitor: Any, *_args: Any) -> None:
+            self._schedule_reposition()
+
+        def _watch_sway(self) -> None:
+            try:
+                watch_workspace_geometry(
+                    self._stop_event,
+                    lambda: GLib.idle_add(self._schedule_reposition),
+                    on_process=self._set_sway_event_process,
+                )
+            except PopupSwayError as error:
+                if not self._stop_event.is_set():
+                    print(
+                        f"workstation-waybar-popup-manager: Sway geometry watcher stopped: {error}",
+                        file=sys.stderr,
+                    )
+
+        def _set_sway_event_process(self, process: Any) -> None:
+            self._sway_event_process = process
 
         def _serve_socket(self) -> None:
             try:
@@ -125,7 +213,17 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             return GLib.SOURCE_REMOVE
 
         def _dispatch_request(self, request: dict[str, Any]) -> str:
-            pending = PendingRequest(request=request)
+            context = _context_from_request(request)
+            try:
+                usable_area = query_workspace_area(
+                    context.output_name,
+                    context.output,
+                    timeout=WORKSPACE_QUERY_TIMEOUT,
+                )
+            except PopupSwayError as error:
+                raise PopupTransportError(str(error)) from error
+
+            pending = PendingRequest(request=request, usable_area=usable_area)
             GLib.idle_add(self._process_pending_request, pending)
             if not pending.completed.wait(DISPATCH_TIMEOUT):
                 raise PopupTransportError("GTK main loop did not process the popup request in time")
@@ -137,7 +235,10 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
 
         def _process_pending_request(self, pending: PendingRequest) -> bool:
             try:
-                pending.result = self._open_request(pending.request)
+                pending.result = self._open_request(
+                    pending.request,
+                    pending.usable_area,
+                )
             except (ValueError, RuntimeError, OSError) as error:
                 pending.error = str(error) or "Popup request could not be opened"
             except Exception:
@@ -193,7 +294,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
             )
 
-        def _find_monitor(self, output_name: str) -> Any:
+        def _find_monitor(self, output_name: str) -> tuple[Any, Rect]:
             monitors = self._display.get_monitors()
             matches = []
             connectors = []
@@ -209,29 +310,74 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                     "expected exactly one GDK monitor matching "
                     f"{output_name!r}, found {len(matches)}; connectors={connectors!r}"
                 )
-            return matches[0]
 
-        def _open_request(self, request: dict[str, Any]) -> str:
+            monitor = matches[0]
+            geometry = monitor.get_geometry()
+            monitor_rect = Rect(
+                geometry.x,
+                geometry.y,
+                geometry.width,
+                geometry.height,
+            )
+            return monitor, monitor_rect
+
+        def _open_request(
+            self,
+            request: dict[str, Any],
+            usable_area: Rect,
+            *,
+            force_rebuild: bool = False,
+        ) -> str:
             view_factory = self._view_factories.get(request["view"])
             if view_factory is None:
                 raise ValueError(f"popup view {request['view']!r} is not registered")
 
             result, signature = classify_open_request(self._active_signature, request)
-            if result == "already-open":
+            if result == "already-open" and not force_rebuild:
                 return result
 
             context = _context_from_request(request)
-            placement = calculate_placement(context, WINDOW_WIDTH, WINDOW_HEIGHT)
+            monitor, monitor_rect = self._find_monitor(context.output_name)
+            if monitor_rect != context.output:
+                raise ValueError(
+                    "Waybar and GDK geometry disagree for "
+                    f"{context.output_name}: Waybar={context.output}, GDK={monitor_rect}"
+                )
+            if not context.output.contains(usable_area):
+                raise ValueError("Sway workspace area escaped the invoking output")
+
+            content = view_factory(request, context)
+            minimum_width, natural_width, _min_baseline, _nat_baseline = content.measure(
+                Gtk.Orientation.HORIZONTAL,
+                -1,
+            )
+            maximum_width = min(PREFERRED_WIDTH, usable_area.width - 16)
+            if maximum_width <= 0 or minimum_width > maximum_width:
+                raise ValueError(
+                    "popup content minimum width exceeds the invoking output's usable area"
+                )
+            width = min(maximum_width, max(minimum_width, natural_width))
+
+            minimum_height, natural_height, _min_baseline, _nat_baseline = content.measure(
+                Gtk.Orientation.VERTICAL,
+                width,
+            )
+            requested_height = max(MIN_WINDOW_HEIGHT - CARET_HEIGHT, natural_height)
+            placement = calculate_placement(
+                context,
+                width,
+                requested_height + CARET_HEIGHT,
+                usable_area=usable_area,
+            )
             if placement.height < MIN_WINDOW_HEIGHT:
                 raise ValueError(
-                    "not enough vertical space on the invoking output for the popup shell"
+                    "not enough vertical space in the invoking output's usable area"
                 )
+            if placement.height - CARET_HEIGHT < min(1, minimum_height):
+                raise ValueError("popup shell cannot satisfy the content's minimum height")
 
-            monitor = self._find_monitor(context.output_name)
             new_window = self._build_window(
-                view_factory,
-                request,
-                context,
+                content,
                 placement,
                 monitor,
             )
@@ -240,12 +386,15 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             self._window = new_window
             self._window_had_focus = False
             self._active_signature = signature
+            self._active_request = _request_with_context(request, context)
+            self._state_generation += 1
+            self._reposition_pending = False
             if old_window is not None:
                 old_window.close()
 
             new_window.present()
             GLib.timeout_add(
-                250,
+                INITIAL_FOCUS_CHECK_MS,
                 self._record_initial_focus,
                 new_window,
             )
@@ -253,9 +402,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
 
         def _build_window(
             self,
-            view_factory: Any,
-            request: dict[str, Any],
-            context: AnchorContext,
+            content: Any,
             placement: Any,
             monitor: Any,
         ) -> Any:
@@ -263,9 +410,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             try:
                 return self._configure_window(
                     window,
-                    view_factory,
-                    request,
-                    context,
+                    content,
                     placement,
                     monitor,
                 )
@@ -276,9 +421,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
         def _configure_window(
             self,
             window: Any,
-            view_factory: Any,
-            request: dict[str, Any],
-            context: AnchorContext,
+            content: Any,
             placement: Any,
             monitor: Any,
         ) -> Any:
@@ -316,10 +459,9 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             scroller = Gtk.ScrolledWindow()
             scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
             scroller.set_has_frame(False)
+            scroller.set_hexpand(True)
             scroller.set_vexpand(True)
-            scroller.set_child(
-                view_factory(request, context, placement)
-            )
+            scroller.set_child(content)
             panel.append(scroller)
 
             caret = Gtk.DrawingArea()
@@ -371,7 +513,6 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             self,
             request: dict[str, Any],
             context: AnchorContext,
-            placement: Any,
         ) -> Any:
             content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             content.set_margin_start(14)
@@ -394,9 +535,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 f"Output rectangle: ({output.x}, {output.y}) "
                 f"{output.width}×{output.height}\n"
                 f"Module rectangle: ({module.x}, {module.y}) "
-                f"{module.width}×{module.height}\n"
-                f"Popup: {placement.width}×{placement.height}, {placement.side}\n"
-                f"Output-local position: ({placement.x}, {placement.y})"
+                f"{module.width}×{module.height}"
             )
             details = Gtk.Label(label=details_text)
             details.set_xalign(0)
@@ -414,11 +553,97 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             content.append(hint)
             return content
 
+        def _schedule_reposition(self) -> bool:
+            if self._active_request is None or self._window is None or self._reposition_pending:
+                return GLib.SOURCE_REMOVE
+
+            request = self._active_request
+            generation = self._state_generation
+            try:
+                context = _context_from_request(request)
+                monitor, monitor_rect = self._find_monitor(context.output_name)
+                del monitor
+                updated_context = rebase_context_to_output(context, monitor_rect)
+                updated_request = _request_with_context(request, updated_context)
+            except (ValueError, RuntimeError) as error:
+                print(
+                    f"workstation-waybar-popup-manager: cannot rebase popup anchor: {error}",
+                    file=sys.stderr,
+                )
+                return GLib.SOURCE_REMOVE
+
+            self._reposition_pending = True
+            worker = threading.Thread(
+                target=self._query_reposition_area,
+                args=(generation, updated_request, updated_context),
+                name="waybar-popup-reposition",
+                daemon=True,
+            )
+            worker.start()
+            return GLib.SOURCE_REMOVE
+
+        def _query_reposition_area(
+            self,
+            generation: int,
+            request: dict[str, Any],
+            context: AnchorContext,
+        ) -> None:
+            try:
+                usable_area = query_workspace_area(
+                    context.output_name,
+                    context.output,
+                    timeout=WORKSPACE_QUERY_TIMEOUT,
+                )
+                error = None
+            except PopupSwayError as exception:
+                usable_area = None
+                error = str(exception)
+            GLib.idle_add(
+                self._finish_reposition,
+                generation,
+                request,
+                usable_area,
+                error,
+            )
+
+        def _finish_reposition(
+            self,
+            generation: int,
+            request: dict[str, Any],
+            usable_area: Rect | None,
+            error: str | None,
+        ) -> bool:
+            self._reposition_pending = False
+            if (
+                generation != self._state_generation
+                or self._active_request is None
+                or self._window is None
+            ):
+                return GLib.SOURCE_REMOVE
+            if error is not None or usable_area is None:
+                print(
+                    "workstation-waybar-popup-manager: cannot refresh popup work area: "
+                    f"{error or 'unknown Sway geometry error'}",
+                    file=sys.stderr,
+                )
+                return GLib.SOURCE_REMOVE
+            try:
+                self._open_request(request, usable_area, force_rebuild=True)
+            except (ValueError, RuntimeError, OSError) as exception:
+                print(
+                    f"workstation-waybar-popup-manager: cannot reposition popup: {exception}",
+                    file=sys.stderr,
+                )
+            return GLib.SOURCE_REMOVE
+
         def _on_close_request(self, window: Any) -> bool:
             if self._window is window:
                 self._window = None
                 self._window_had_focus = False
                 self._active_signature = None
+                self._active_request = None
+                self._state_generation += 1
+                self._reposition_pending = False
             return False
 
         def _dismiss_window(self, window: Any) -> None:
@@ -426,6 +651,9 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 self._window = None
                 self._window_had_focus = False
                 self._active_signature = None
+                self._active_request = None
+                self._state_generation += 1
+                self._reposition_pending = False
             window.close()
 
         def _on_focus_changed(self, window: Any, _property: Any) -> None:
@@ -456,9 +684,17 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
 
         def do_shutdown(self) -> None:
             self._stop_event.set()
+            if self._sway_event_process is not None:
+                try:
+                    if self._sway_event_process.poll() is None:
+                        self._sway_event_process.terminate()
+                except OSError:
+                    pass
             self._server.close()
             if self._server_thread is not None:
                 self._server_thread.join(timeout=0.75)
+            if self._sway_thread is not None:
+                self._sway_thread.join(timeout=0.75)
             if self._window is not None:
                 self._dismiss_window(self._window)
             if self._held:
