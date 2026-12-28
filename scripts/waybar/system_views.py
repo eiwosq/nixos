@@ -711,12 +711,13 @@ def _nmcli_connect_wifi(
     autoconnect: bool,
     process_changed: Callable[[subprocess.Popen], None] | None = None,
     cancelled: Callable[[], bool] | None = None,
+    ask_password: bool = False,
 ) -> str:
     command = [
         "nmcli", "--wait", "30", "device", "wifi", "connect", ssid,
         "ifname", interface,
     ]
-    if password:
+    if password or ask_password:
         command.insert(1, "--ask")
     master, slave = pty.openpty()
     terminal = termios.tcgetattr(slave)
@@ -779,6 +780,8 @@ def _nmcli_connect_wifi(
                 process.kill()
                 process.wait()
 
+    if cancelled and cancelled():
+        raise RuntimeError("Connection attempt cancelled")
     message = output.decode("utf-8", errors="replace").replace(password, "[redacted]") if password else output.decode("utf-8", errors="replace")
     if return_code:
         if "secrets were required" in message.casefold() or "wrong" in message.casefold() or "password" in message.casefold():
@@ -1027,7 +1030,15 @@ class NetworkView(_View):
         secure = item["security"] not in {"", "Open"}
         if secure and not connected:
             self.password_entry = self.Gtk.PasswordEntry()
-            self.password_entry.set_placeholder_text("Wi-Fi password")
+            saved_profile = any(
+                profile["name"] == item["ssid"]
+                and profile["type"] in {"802-11-wireless", "wifi"}
+                for profile in self.network_state.get("saved_connections", [])
+            )
+            self.password_entry.set_placeholder_text(
+                "Password (or leave empty to use saved credentials)"
+                if saved_profile else "Wi-Fi password"
+            )
             self.password_entry.set_show_peek_icon(True)
             self.password_entry.set_sensitive(not self.connecting)
             self.details.append(self.password_entry)
@@ -1103,7 +1114,12 @@ class NetworkView(_View):
             return
         password = self.password_entry.get_text() if self.password_entry else ""
         secure = item["security"] not in {"", "Open"}
-        if secure and not password:
+        saved_profile = any(
+            profile["name"] == item["ssid"]
+            and profile["type"] in {"802-11-wireless", "wifi"}
+            for profile in self.network_state.get("saved_connections", [])
+        )
+        if secure and not password and not saved_profile:
             self.show_error("Enter the Wi-Fi password.")
             return
         autoconnect = self.autoconnect.get_active()
@@ -1120,6 +1136,7 @@ class NetworkView(_View):
             return _nmcli_connect_wifi(
                 item["ssid"], wifi_devices[0], password, autoconnect,
                 self.set_connect_process, self.cancel_requested.is_set,
+                ask_password=secure,
             )
 
         self.run_worker(operation, self.finish_operation)
