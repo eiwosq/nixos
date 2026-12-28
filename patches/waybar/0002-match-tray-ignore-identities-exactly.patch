@@ -1,0 +1,22 @@
+diff --git a/src/modules/sni/host.cpp b/src/modules/sni/host.cpp
+index 5cf...0000..5cf...0000 100644
+--- a/src/modules/sni/host.cpp
++++ b/src/modules/sni/host.cpp
+@@
+-      if (item->bus_name.find(ignored) != std::string::npos ||
+-          item->category.find(ignored) != std::string::npos ||
+-          item->icon_name.find(ignored) != std::string::npos ||
+-          item->id.find(ignored) != std::string::npos ||
+-          item->title.find(ignored) != std::string::npos) {
++      if (item->bus_name == ignored || item->category == ignored ||
++          item->icon_name == ignored || item->id == ignored ||
++          item->title == ignored) {
+@@
+-  // Check service string directly before parsing
+-  for (const auto& ignored : ignore_list_) {
+-    if (service.find(ignored) != std::string::npos) {
+-      spdlog::info("Host: Ignoring service '{}' - matched pattern '{}'", service, ignored);
+-      return;
+-    }
+-  }
+   std::string bus_name;
