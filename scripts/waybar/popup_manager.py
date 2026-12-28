@@ -358,7 +358,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 )
             width = min(maximum_width, max(minimum_width, natural_width))
 
-            minimum_height, natural_height, _min_baseline, _nat_baseline = content.measure(
+            _minimum_height, natural_height, _min_baseline, _nat_baseline = content.measure(
                 Gtk.Orientation.VERTICAL,
                 width,
             )
@@ -373,9 +373,6 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 raise ValueError(
                     "not enough vertical space in the invoking output's usable area"
                 )
-            if placement.height - CARET_HEIGHT < min(1, minimum_height):
-                raise ValueError("popup shell cannot satisfy the content's minimum height")
-
             new_window = self._build_window(
                 content,
                 placement,
@@ -459,6 +456,9 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             scroller = Gtk.ScrolledWindow()
             scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
             scroller.set_has_frame(False)
+            scroller.set_min_content_height(1)
+            scroller.set_max_content_height(max(1, placement.height - CARET_HEIGHT - 2))
+            scroller.set_propagate_natural_height(True)
             scroller.set_hexpand(True)
             scroller.set_vexpand(True)
             scroller.set_child(content)
