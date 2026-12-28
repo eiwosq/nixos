@@ -171,6 +171,7 @@ let
       popupPython
       pkgs.gtk4
       pkgs.gtk4-layer-shell
+      pkgs.sway
     ];
     text = ''
       export GI_TYPELIB_PATH="${popupGiPath}''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
