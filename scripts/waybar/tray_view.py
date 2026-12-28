@@ -65,7 +65,7 @@ class TrayView:
         rank = {key: index for index, key in enumerate(order)}
         items = [
             item for item in self.host.items.values()
-            if item.key in hidden
+            if item.key in hidden and item.status != "Passive"
         ]
         items.sort(key=lambda item: (rank.get(item.key, len(rank)), item.title.casefold()))
         return items
@@ -121,7 +121,11 @@ class TrayView:
         return button
 
     def make_icon(self, item: TrayItem):
-        pixmaps = item.properties.get("IconPixmap")
+        attention = item.status == "NeedsAttention"
+        pixmaps = (
+            item.properties.get("AttentionIconPixmap")
+            if attention else None
+        ) or item.properties.get("IconPixmap")
         if isinstance(pixmaps, (tuple, list)):
             candidates = []
             for entry in pixmaps[:32]:
@@ -134,6 +138,11 @@ class TrayView:
                     or not 1 <= width <= 512 or not 1 <= height <= 512
                 ):
                     continue
+                if isinstance(raw, (tuple, list)) and all(
+                    isinstance(channel, int) and 0 <= channel <= 255
+                    for channel in raw
+                ):
+                    raw = bytes(raw)
                 if not isinstance(raw, (bytes, bytearray)) or len(raw) != width * height * 4:
                     continue
                 if len(raw) > 4 * 1024 * 1024:
@@ -164,7 +173,10 @@ class TrayView:
                 except Exception:
                     pass
 
-        icon_name = item.properties.get("IconName")
+        icon_name = (
+            item.properties.get("AttentionIconName")
+            if attention else None
+        ) or item.properties.get("IconName")
         if isinstance(icon_name, str) and icon_name:
             if icon_name.startswith("/") and os.path.isfile(icon_name):
                 try:
