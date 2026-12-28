@@ -501,14 +501,24 @@ def record_worker(
     else:
         raise ValueError("unknown recording mode")
 
-    directory = Path.home() / "Videos" / "Recordings"
-    directory.mkdir(parents=True, exist_ok=True)
+    try:
+        settings = validate_settings(
+            json.loads(settings_json) if settings_json else load_settings()
+        )
+        directory = ensure_output_directory(settings["output_dir"])
+        capture_sources = audio_capture_sources(settings)
+    except (OSError, RuntimeError, ValueError, json.JSONDecodeError) as failure:
+        notify(str(failure))
+        return 1
+
     work = Path(tempfile.mkdtemp(prefix=".recording-", dir=directory))
     output = directory / (
         dt.datetime.now().strftime("%Y%m%d-%H%M%S-") + work.name[-8:] + ".mkv"
     )
     segments: list[Path] = []
+    audio_segments: list[Path] = []
     process: subprocess.Popen | None = None
+    audio_process: subprocess.Popen | None = None
     outline: subprocess.Popen | None = None
     desired = True
     started: float | None = None
@@ -516,27 +526,32 @@ def record_worker(
     error = ""
 
     def close_segment() -> None:
-        nonlocal process, started, elapsed
-        if process is None:
+        nonlocal process, audio_process, started, elapsed
+        if process is None and audio_process is None:
             return
         if started is not None:
             elapsed += max(0, time.monotonic() - started)
         started = None
-        if process.poll() is None:
+        if process is not None and process.poll() is None:
             process.send_signal(signal.SIGINT)
-        try:
-            process.wait(timeout=15)
-        except subprocess.TimeoutExpired:
-            process.terminate()
-            try:
-                process.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait()
+        if audio_process is not None and audio_process.poll() is None:
+            audio_process.send_signal(signal.SIGINT)
+        stop_capture_process(process)
+        stop_capture_process(audio_process)
         process = None
+        audio_process = None
 
     try:
-        outline = start_outline(output_name, geometry, work)
+        if settings["countdown"]:
+            for remaining in (3, 2, 1):
+                if STOP:
+                    break
+                publish(0, None, False, countdown=remaining)
+                time.sleep(1)
+        if not STOP:
+            publish(0, None, False)
+            outline = start_outline(output_name, geometry, work)
+
         while not STOP:
             if PAUSE_TOGGLE:
                 desired = not desired
@@ -550,15 +565,25 @@ def record_worker(
             if desired and process is None:
                 try:
                     index = len(segments)
-                    process = start_segment(mode, work, index, geometry, output_name)
+                    process = start_segment(
+                        mode, work, index, geometry, output_name, settings
+                    )
+                    audio_process = start_audio_segment(capture_sources, work, index)
                     segments.append(work / f"{index:06d}.mkv")
+                    if audio_process is not None:
+                        audio_segments.append(work / f"{index:06d}-audio.mka")
                     started = time.monotonic()
                 except (OSError, RuntimeError, ValueError, InterruptedError) as failure:
                     error = str(failure)
                     STOP = True
+
             if process is not None and process.poll() is not None:
                 close_segment()
-                error = "Recorder process exited unexpectedly"
+                error = "The video recorder exited unexpectedly"
+                STOP = True
+            if audio_process is not None and audio_process.poll() is not None:
+                close_segment()
+                error = "Audio capture stopped unexpectedly; the recording was not silently saved without the selected audio"
                 STOP = True
             publish(elapsed, started, not desired)
             time.sleep(0.1)
@@ -570,30 +595,66 @@ def record_worker(
             notify(error or "No frames were recorded")
             return 1
 
-        manifest = work / "segments.txt"
-        manifest.write_text(
-            "".join("file '" + part.name.replace("'", "'\\''") + "'\n" for part in valid),
+        video_manifest = work / "segments.txt"
+        video_manifest.write_text(
+            "".join("file '" + part.name.replace("'", "'\\''") + "'\\n" for part in valid),
             encoding="utf-8",
         )
-        merged = run(
+        merged_video = output if not capture_sources else work / "merged-video.mkv"
+        video_result = run(
             "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
-            "-f", "concat", "-safe", "1", "-i", str(manifest), "-c", "copy", str(output),
+            "-f", "concat", "-safe", "1", "-i", str(video_manifest),
+            "-c", "copy", str(merged_video),
             check=False, timeout=180,
         )
-        if merged.returncode == 0 and output.is_file() and output.stat().st_size > 0:
-            for part in valid:
-                part.unlink(missing_ok=True)
-            manifest.unlink(missing_ok=True)
-            for part in work.iterdir():
-                if part.is_file():
-                    part.unlink(missing_ok=True)
-            work.rmdir()
-            notify(f"Saved: {output}")
-            return 0
+        if video_result.returncode != 0 or not merged_video.is_file() or merged_video.stat().st_size == 0:
+            output.unlink(missing_ok=True)
+            notify(f"Video merge failed; source segments were retained in {work}")
+            return 1
 
-        output.unlink(missing_ok=True)
-        notify(f"Merge failed; source segments were retained in {work}")
-        return 1
+        if capture_sources:
+            valid_audio = [
+                part for part in audio_segments if part.exists() and part.stat().st_size > 0
+            ]
+            if len(valid_audio) != len(valid):
+                output.unlink(missing_ok=True)
+                notify(f"Some selected audio segments are missing; all source files were retained in {work}")
+                return 1
+            audio_manifest = work / "audio-segments.txt"
+            audio_manifest.write_text(
+                "".join("file '" + part.name.replace("'", "'\\''") + "'\\n" for part in valid_audio),
+                encoding="utf-8",
+            )
+            merged_audio = work / "merged-audio.mka"
+            audio_result = run(
+                "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
+                "-f", "concat", "-safe", "1", "-i", str(audio_manifest),
+                "-c", "copy", str(merged_audio),
+                check=False, timeout=180,
+            )
+            if audio_result.returncode != 0 or not merged_audio.is_file() or merged_audio.stat().st_size == 0:
+                output.unlink(missing_ok=True)
+                notify(f"Audio merge failed; source segments were retained in {work}")
+                return 1
+            muxed = run(
+                "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+                "-i", str(merged_video), "-i", str(merged_audio),
+                "-map", "0:v:0", "-map", "1:a:0",
+                "-c:v", "copy", "-c:a", "copy", "-shortest", str(output),
+                check=False, timeout=180,
+            )
+            if muxed.returncode != 0 or not output.is_file() or output.stat().st_size == 0:
+                output.unlink(missing_ok=True)
+                notify(f"Audio/video mux failed; source segments were retained in {work}")
+                return 1
+
+        for part in work.iterdir():
+            if part.is_file():
+                part.unlink(missing_ok=True)
+        work.rmdir()
+        notify(f"Saved: {output}")
+        return 0
+
     finally:
         stop_outline(outline)
         STAMP.unlink(missing_ok=True)
