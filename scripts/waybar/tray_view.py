@@ -79,6 +79,7 @@ class TrayView:
     def render(self) -> bool:
         if self.closed:
             return self.GLib.SOURCE_REMOVE
+        self.close_active_menu()
         while child := self.items_grid.get_first_child():
             self.items_grid.remove(child)
         all_items = list(self.host.items.values())
