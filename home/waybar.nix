@@ -174,6 +174,12 @@ let
       pkgs.sway
       pkgs.bluez
       pkgs.blueman
+      pkgs.wireplumber
+      pkgs.pipewire
+      pkgs.pavucontrol
+      pkgs.brightnessctl
+      pkgs.ddcutil
+      pkgs.power-profiles-daemon
     ];
     text = ''
       export GI_TYPELIB_PATH="${popupGiPath}''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
@@ -320,8 +326,7 @@ let
       format = "{text}";
       tooltip = true;
       "on-click" = "${panel}/bin/workstation-panel timer toggle";
-      "on-click-right" = "${panel}/bin/workstation-panel timer reset";
-      "on-click-middle" = "${panel}/bin/workstation-panel timer set";
+      "on-click-right" = "workstation-popup timer";
       "on-scroll-up" = "${panel}/bin/workstation-panel timer up";
       "on-scroll-down" = "${panel}/bin/workstation-panel timer down";
     };
@@ -334,9 +339,6 @@ let
       tooltip = true;
       "on-click" = "${panel}/bin/workstation-panel stopwatch toggle";
       "on-click-right" = "${panel}/bin/workstation-panel stopwatch reset";
-      "on-click-middle" = "${panel}/bin/workstation-panel stopwatch copy";
-      "on-scroll-up" = "${panel}/bin/workstation-panel stopwatch up";
-      "on-scroll-down" = "${panel}/bin/workstation-panel stopwatch down";
     };
 
     "custom/music" = {
@@ -418,7 +420,7 @@ let
       format = "{text}";
       tooltip = true;
       "on-click" = "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
-      "on-click-right" = "${audio}/bin/workstation-audio mic menu";
+      "on-click-right" = "workstation-popup microphone";
       "on-click-middle" = "pavucontrol --tab=4";
     };
 
@@ -442,7 +444,7 @@ let
         hdmi = "󰍹";
         "alsa_output.usb" = "󰕓";
       };
-      "on-click" = "${audio}/bin/workstation-audio volume menu";
+      "on-click" = "workstation-popup audio-output";
       "on-click-right" = "pavucontrol --tab=3";
       "on-scroll-up" = "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+";
       "on-scroll-down" = "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-";
@@ -456,7 +458,7 @@ let
       interval = 10;
       format = "{text}";
       tooltip = true;
-      "on-click" = "${brightness}/bin/workstation-brightness menu";
+      "on-click" = "workstation-popup brightness";
       "on-scroll-up" = "${brightness}/bin/workstation-brightness up";
       "on-scroll-down" = "${brightness}/bin/workstation-brightness down";
       "hide-empty-text" = true;
@@ -508,7 +510,7 @@ let
       interval = 10;
       format = "{text}";
       tooltip = true;
-      "on-click" = "${status}/bin/workstation-waybar-status power-profile menu";
+      "on-click" = "workstation-popup power-profile";
       "hide-empty-text" = true;
     };
 
@@ -544,7 +546,7 @@ let
       interval = 30;
       format = "{:%a %d/%m %H:%M}";
       "tooltip-format" = "{:%A, %d %B %Y}";
-      "on-click" = "gnome-calendar";
+      "on-click" = "workstation-popup calendar";
     };
   };
 in
