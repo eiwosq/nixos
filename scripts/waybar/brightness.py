@@ -19,7 +19,7 @@ def run(*args: str, timeout: float = 4.0) -> subprocess.CompletedProcess[str]:
 def clamp_percent(value: float) -> int:
     if not math.isfinite(value):
         raise ValueError("brightness must be finite")
-    return max(0, min(100, round(value)))
+    return max(1, min(100, round(value)))
 
 
 def backlights() -> list[dict[str, Any]]:
