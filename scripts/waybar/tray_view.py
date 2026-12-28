@@ -9,12 +9,12 @@ import threading
 from typing import Any
 
 import tray_state
-from tray_sni import StatusNotifierHost, TrayItem
-from tray_menu import MenuNode, fetch_menu_layout, send_menu_event
+from tray_sni import DBUSMENU_IFACE, StatusNotifierHost, TrayItem
+from tray_menu import fetch_menu_layout, is_menu_update_signal, send_menu_event
 
 
 class TrayView:
-    def __init__(self, Gtk, Gdk, Gio, GLib, GdkPixbuf, GObject, notify_content_changed):
+    def __init__(self, Gtk, Gdk, Gio, GLib, GdkPixbuf, GObject, notify_content_changed, output_name=""):
         self.Gtk = Gtk
         self.Gdk = Gdk
         self.Gio = Gio
@@ -23,8 +23,14 @@ class TrayView:
         self.GObject = GObject
         self.notify_content_changed = notify_content_changed
         self.closed = False
+        self.output_name = output_name
         self.menu_generation = 0
         self.popovers = []
+        self.active_menu_item = None
+        self.active_menu_anchor = None
+        self.active_menu_popover = None
+        self.menu_subscriptions = []
+        self.menu_refresh_timeout = 0
         self.root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.root.set_margin_start(12)
         self.root.set_margin_end(12)
@@ -60,7 +66,7 @@ class TrayView:
             self.GLib.idle_add(self.render)
 
     def hidden_items(self) -> list[TrayItem]:
-        hidden = tray_state.load_hidden()
+        hidden = tray_state.load_hidden() | tray_state.load_auto_hidden(self.output_name)
         order = tray_state.load_order()
         rank = {key: index for index, key in enumerate(order)}
         items = [
@@ -223,6 +229,52 @@ class TrayView:
         if not item.menu_path:
             self.host.call_item(item, "ContextMenu", self.GLib.Variant("(ii)", (0, 0)))
             return
+        self.close_active_menu()
+        self.active_menu_item = item
+        self.active_menu_anchor = anchor
+        self.menu_subscriptions = [
+            self.host.connection.signal_subscribe(
+                item.bus_name,
+                DBUSMENU_IFACE,
+                signal_name,
+                item.menu_path,
+                None,
+                self.Gio.DBusSignalFlags.NONE,
+                self.on_menu_update,
+                item,
+            )
+            for signal_name in ("LayoutUpdated", "ItemsPropertiesUpdated")
+        ]
+        self.refresh_active_menu()
+
+    def on_menu_update(
+        self, _connection, _sender, _path, _interface, signal_name, _parameters,
+        item: TrayItem,
+    ) -> None:
+        if (
+            self.closed
+            or not is_menu_update_signal(signal_name)
+            or self.active_menu_item is not item
+            or self.host.items.get(item.service) is not item
+        ):
+            return
+        if self.menu_refresh_timeout:
+            self.GLib.source_remove(self.menu_refresh_timeout)
+        self.menu_refresh_timeout = self.GLib.timeout_add(
+            100, self.refresh_active_menu
+        )
+
+    def refresh_active_menu(self) -> bool:
+        self.menu_refresh_timeout = 0
+        item = self.active_menu_item
+        anchor = self.active_menu_anchor
+        if (
+            self.closed
+            or item is None
+            or anchor is None
+            or self.host.items.get(item.service) is not item
+        ):
+            return self.GLib.SOURCE_REMOVE
         self.menu_generation += 1
         generation = self.menu_generation
 
@@ -242,9 +294,14 @@ class TrayView:
         threading.Thread(
             target=worker, name="waybar-tray-menu", daemon=True
         ).start()
+        return self.GLib.SOURCE_REMOVE
 
     def finish_menu_load(self, generation, anchor, item, result, error) -> bool:
-        if self.closed or generation != self.menu_generation:
+        if (
+            self.closed
+            or generation != self.menu_generation
+            or self.active_menu_item is not item
+        ):
             return self.GLib.SOURCE_REMOVE
         if error:
             self.message.set_text(f"Could not open {item.title} menu: {error}")
@@ -263,9 +320,37 @@ class TrayView:
         self.populate_menu(container, item, root.children, popover)
         popover.set_child(container)
         popover.connect("closed", self.on_menu_closed, popover)
+        previous = self.active_menu_popover
+        self.active_menu_popover = popover
         self.popovers.append(popover)
+        if previous is not None:
+            previous.popdown()
+            if previous.get_parent() is not None:
+                previous.unparent()
         popover.popup()
         return self.GLib.SOURCE_REMOVE
+
+    def _unsubscribe_menu(self) -> None:
+        for subscription in self.menu_subscriptions:
+            self.host.connection.signal_unsubscribe(subscription)
+        self.menu_subscriptions.clear()
+
+    def close_active_menu(self) -> None:
+        self.menu_generation += 1
+        if self.menu_refresh_timeout:
+            self.GLib.source_remove(self.menu_refresh_timeout)
+            self.menu_refresh_timeout = 0
+        self._unsubscribe_menu()
+        popover = self.active_menu_popover
+        self.active_menu_item = None
+        self.active_menu_anchor = None
+        self.active_menu_popover = None
+        if popover is not None:
+            popover.popdown()
+            if popover.get_parent() is not None:
+                popover.unparent()
+            if popover in self.popovers:
+                self.popovers.remove(popover)
 
     def populate_menu(self, container, item: TrayItem, nodes, root_popover) -> None:
         for node in nodes:
@@ -338,6 +423,8 @@ class TrayView:
     def on_menu_closed(self, _popover, popover) -> None:
         if popover in self.popovers:
             self.popovers.remove(popover)
+        if self.active_menu_popover is popover:
+            self.close_active_menu()
         if popover.get_parent() is not None:
             popover.unparent()
 
@@ -423,7 +510,7 @@ class TrayView:
         if self.closed:
             return
         self.closed = True
-        self.menu_generation += 1
+        self.close_active_menu()
         for popover in list(self.popovers):
             popover.popdown()
             if popover.get_parent() is not None:
@@ -432,8 +519,10 @@ class TrayView:
         self.host.close()
 
 
-def build_tray_view(Gtk, Gdk, Gio, GLib, GdkPixbuf, GObject, notify_content_changed):
+def build_tray_view(
+    Gtk, Gdk, Gio, GLib, GdkPixbuf, GObject, notify_content_changed, output_name=""
+):
     view = TrayView(
-        Gtk, Gdk, Gio, GLib, GdkPixbuf, GObject, notify_content_changed
+        Gtk, Gdk, Gio, GLib, GdkPixbuf, GObject, notify_content_changed, output_name
     )
     return view.root, view.close
