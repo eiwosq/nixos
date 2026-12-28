@@ -356,26 +356,26 @@ def _create_application(
                     background-color: transparent;
                     border: none;
                 }}
-                .workstation-bluetooth-view { padding: 8px 12px 10px 12px; }
-                .workstation-bluetooth-header {
+                .workstation-bluetooth-view {{ padding: 8px 12px 10px 12px; }}
+                .workstation-bluetooth-header {{
                     padding: 3px 0 10px 0;
                     border-bottom: 1px solid {palette["inactive_border"]};
-                }
-                .workstation-bluetooth-title { color: {palette["yellow"]}; font-weight: 700; font-size: 14px; }
+                }}
+                .workstation-bluetooth-title {{ color: {palette["yellow"]}; font-weight: 700; font-size: 14px; }}
                 .workstation-bluetooth-subtitle,
                 .workstation-bluetooth-section,
-                .workstation-bluetooth-empty { color: {palette["muted"]}; font-size: 10px; }
-                .workstation-bluetooth-section { font-weight: 700; padding: 8px 0 4px 0; }
-                .workstation-bluetooth-row { padding: 5px 0; border-bottom: 1px solid {palette["inactive_border"]}; min-height: 64px; }
-                .workstation-bluetooth-icon { color: {palette["blue"]}; font-size: 19px; min-width: 30px; }
-                .workstation-bluetooth-name { font-weight: 600; }
-                .workstation-bluetooth-state.connected { color: {palette["green"]}; }
+                .workstation-bluetooth-empty {{ color: {palette["muted"]}; font-size: 10px; }}
+                .workstation-bluetooth-section {{ font-weight: 700; padding: 8px 0 4px 0; }}
+                .workstation-bluetooth-row {{ padding: 5px 0; border-bottom: 1px solid {palette["inactive_border"]}; min-height: 64px; }}
+                .workstation-bluetooth-icon {{ color: {palette["blue"]}; font-size: 19px; min-width: 30px; }}
+                .workstation-bluetooth-name {{ font-weight: 600; }}
+                .workstation-bluetooth-state.connected {{ color: {palette["green"]}; }}
                 .workstation-bluetooth-state.error,
-                .workstation-bluetooth-error { color: {palette["red"]}; }
-                .workstation-bluetooth-error { padding: 4px 0; font-size: 10px; }
-                .workstation-bluetooth-empty { padding: 18px 0; }
-                .workstation-bluetooth-footer { padding: 8px 0 0 0; }
-                .workstation-bluetooth-button { background: {palette["background"]}; color: {palette["foreground"]}; border: 1px solid {palette["border"]}; border-radius: 0; padding: 3px 8px; min-height: 26px; }
+                .workstation-bluetooth-error {{ color: {palette["red"]}; }}
+                .workstation-bluetooth-error {{ padding: 4px 0; font-size: 10px; }}
+                .workstation-bluetooth-empty {{ padding: 18px 0; }}
+                .workstation-bluetooth-footer {{ padding: 8px 0 0 0; }}
+                .workstation-bluetooth-button {{ background: {palette["background"]}; color: {palette["foreground"]}; border: 1px solid {palette["border"]}; border-radius: 0; padding: 3px 8px; min-height: 26px; }}
             """
             self._css_provider = Gtk.CssProvider()
             self._css_provider.load_from_data(css.encode("utf-8"))
