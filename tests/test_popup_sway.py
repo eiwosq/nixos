@@ -98,6 +98,17 @@ class PopupSwayWorkAreaTests(unittest.TestCase):
         with self.assertRaisesRegex(PopupSwayError, "cannot query Sway"):
             query_workspace_area("DP-1", self.output, runner=runner)
 
+    def test_query_preserves_sway_stderr_on_nonzero_exit(self):
+        runner = Mock(return_value=subprocess.CompletedProcess(
+            args=["swaymsg"],
+            returncode=1,
+            stdout="",
+            stderr="ipc socket unavailable",
+        ))
+
+        with self.assertRaisesRegex(PopupSwayError, "ipc socket unavailable"):
+            query_workspace_area("DP-1", self.output, runner=runner)
+
 
     def test_event_watcher_dispatches_changes_and_reports_unexpected_eof(self):
         class FakeProcess:
