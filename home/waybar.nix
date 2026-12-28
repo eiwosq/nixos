@@ -9,6 +9,7 @@ let
         ../patches/waybar/0001-export-module-geometry-to-event-commands.patch
         ../patches/waybar/0002-match-tray-ignore-identities-exactly.patch
         ../patches/waybar/0003-tray-drag-and-drop.patch
+        ../patches/waybar/0004-auto-width-tray-overflow.patch
       ];
     });
 
