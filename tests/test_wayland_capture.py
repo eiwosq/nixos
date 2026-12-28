@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -33,6 +34,12 @@ class RecordingGeometryTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 recording.parse_geometry(value)
 
+    def test_parse_geometry_accepts_negative_monitor_coordinates(self) -> None:
+        self.assertEqual(
+            recording.parse_geometry("-1920,0 960x540"),
+            (-1920, 0, 960, 540),
+        )
+
     def test_region_must_be_contained_by_exactly_one_output(self) -> None:
         displays = [
             {"name": "DP-1", "rect": {"x": 0, "y": 0, "width": 1920, "height": 1080}},
@@ -42,6 +49,18 @@ class RecordingGeometryTests(unittest.TestCase):
         self.assertEqual(recording.validate_single_output((2000, 100, 800, 600), displays), "DP-2")
         with self.assertRaises(ValueError):
             recording.validate_single_output((1800, 100, 400, 600), displays)
+
+    def test_region_validation_accepts_negative_monitor_origin(self) -> None:
+        displays = [
+            {
+                "name": "HDMI-A-1",
+                "rect": {"x": -1920, "y": 0, "width": 1920, "height": 1080},
+            },
+        ]
+        self.assertEqual(
+            recording.validate_single_output((-1700, 100, 800, 600), displays),
+            "HDMI-A-1",
+        )
 
     def test_duration_format_matches_waybar_width(self) -> None:
         self.assertEqual(recording.format_duration(65), "01:05")
@@ -61,6 +80,71 @@ class SelectionGeometryTests(unittest.TestCase):
         }
         result = selector.geometry_for_drag(output, (10, 20, 100, 50), (1280, 720))
         self.assertEqual(result, {"output": "DP-2", "x": 1940, "y": -60, "width": 200, "height": 100})
+
+
+    def test_drag_coordinates_map_to_secondary_display_with_negative_origin(self) -> None:
+        output = {
+            "name": "HDMI-A-1",
+            "rect": {"x": -1920, "y": 0, "width": 1920, "height": 1080},
+        }
+        result = selector.geometry_for_drag(output, (100, 50, 400, 200), (960, 540))
+        self.assertEqual(
+            result,
+            {"output": "HDMI-A-1", "x": -1720, "y": 100, "width": 800, "height": 400},
+        )
+
+    def test_drag_endpoint_is_clamped_to_the_current_output(self) -> None:
+        self.assertEqual(selector.clamp_point((-10, 600), (960, 540)), (0.0, 540.0))
+        self.assertEqual(selector.clamp_point((1000, 10), (960, 540)), (960.0, 10))
+
+    def test_selector_accepts_drag_and_keyboard_focus_on_secondary_display(self) -> None:
+        class Area:
+            def get_width(self):
+                return 960
+
+            def get_height(self):
+                return 540
+
+        secondary = {
+            "name": "HDMI-A-1",
+            "rect": {"x": -1920, "y": 0, "width": 1920, "height": 1080},
+        }
+        main = {
+            "name": "DP-1",
+            "rect": {"x": 0, "y": 0, "width": 1920, "height": 1080},
+        }
+        secondary_window, main_window = object(), object()
+        keyboard_modes = []
+        instance = selector.Selector.__new__(selector.Selector)
+        instance.outputs = {"HDMI-A-1": secondary, "DP-1": main}
+        instance.main = main
+        instance.windows = {"HDMI-A-1": secondary_window, "DP-1": main_window}
+        instance.areas = {"HDMI-A-1": Area()}
+        instance.LayerShell = SimpleNamespace(
+            KeyboardMode=SimpleNamespace(EXCLUSIVE="exclusive", NONE="none"),
+            set_keyboard_mode=lambda window, mode: keyboard_modes.append((window, mode)),
+        )
+        instance.dragging = None
+        instance.selected = None
+        instance.redraw = lambda: None
+
+        instance.drag_begin(None, 100, 50, "HDMI-A-1")
+        instance.drag_update(None, 400, 200, "HDMI-A-1")
+        instance.drag_end(None, 400, 200, "HDMI-A-1")
+
+        self.assertEqual(
+            instance.selected,
+            {
+                "output": "HDMI-A-1",
+                "x": -1720,
+                "y": 100,
+                "width": 800,
+                "height": 400,
+                "local": (100, 50, 400, 200),
+            },
+        )
+        self.assertIn((secondary_window, "exclusive"), keyboard_modes)
+        self.assertIn((main_window, "none"), keyboard_modes)
 
     def test_enter_without_selection_returns_main_display(self) -> None:
         output = {
@@ -139,7 +223,7 @@ class MainDisplayRestrictionTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "not connected or is ambiguous"):
                     selector.choose_main_output(duplicate)
 
-    def test_region_capture_rejects_secondary_display(self) -> None:
+    def test_region_capture_allows_secondary_but_requires_one_output(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             self.set_main(root, {
@@ -147,14 +231,25 @@ class MainDisplayRestrictionTests(unittest.TestCase):
                 "identity": {"make": "PanelCo", "model": "Primary", "serial": "MAIN-02"},
             })
             with patch.dict(os.environ, {"XDG_CONFIG_HOME": str(root)}):
+                # Full-display capture still resolves to the configured main monitor.
+                self.assertEqual(recording.choose_main_output(self.outputs)["name"], "DP-2")
+
+                # Region capture may use either monitor, but cannot cross their boundary.
                 self.assertEqual(
-                    recording.validate_main_output((2000, 100, 800, 600), self.outputs),
+                    recording.validate_single_output((100, 100, 800, 600), self.outputs),
+                    "DP-1",
+                )
+                self.assertEqual(
+                    recording.validate_single_output((2000, 100, 800, 600), self.outputs),
                     "DP-2",
                 )
-                with self.assertRaisesRegex(ValueError, "restricted to the configured main display"):
-                    recording.validate_main_output((100, 100, 800, 600), self.outputs)
                 with self.assertRaisesRegex(ValueError, "exactly one connected output"):
-                    recording.validate_main_output((1800, 100, 400, 600), self.outputs)
+                    recording.validate_single_output((1800, 100, 400, 600), self.outputs)
+
+                # Cloned/overlapping outputs are ambiguous and must fail closed.
+                duplicate = self.outputs + [dict(self.outputs[0])]
+                with self.assertRaisesRegex(ValueError, "exactly one connected output"):
+                    recording.validate_single_output((100, 100, 800, 600), duplicate)
 
 
 if __name__ == "__main__":
