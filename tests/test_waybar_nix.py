@@ -8,6 +8,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "home" / "waybar.nix").read_text(encoding="utf-8")
+MANAGER_SOURCE = (ROOT / "scripts" / "waybar" / "popup_manager.py").read_text(encoding="utf-8")
+SWAY_SOURCE = (ROOT / "scripts" / "waybar" / "popup_sway.py").read_text(encoding="utf-8")
+GEOMETRY_SOURCE = (ROOT / "scripts" / "waybar" / "popup_geometry.py").read_text(encoding="utf-8")
 
 
 class WaybarNixInterpolationTests(unittest.TestCase):
@@ -160,6 +163,22 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         self.assertIn('Install.WantedBy = [ "sway-session.target" ];', popup_service)
         # Keep the existing Bluetooth popup command until that view is migrated.
         self.assertIn('"on-click" = "${bluetoothPopup}/bin/workstation-bluetooth-popup";', SOURCE)
+
+    def test_popup_manager_uses_measured_content_and_sway_work_area(self):
+        self.assertIn("content.measure(", MANAGER_SOURCE)
+        self.assertIn('window.connect("map", self._on_window_mapped', MANAGER_SOURCE)
+        self.assertIn("set_max_content_height", MANAGER_SOURCE)
+        self.assertIn("query_workspace_area(", MANAGER_SOURCE)
+        self.assertIn("watch_workspace_geometry(", MANAGER_SOURCE)
+        self.assertIn("rebase_context_to_output(", MANAGER_SOURCE)
+        self.assertIn("parse_workspace_area(", SWAY_SOURCE)
+        self.assertIn("usable_area=usable_area", MANAGER_SOURCE)
+        self.assertIn("def rebase_context_to_output(", GEOMETRY_SOURCE)
+
+        manager_start = SOURCE.index("  popupManager = pkgs.writeShellApplication {")
+        manager_end = SOURCE.index("  bluetoothPopup = pkgs.writeShellApplication {", manager_start)
+        manager = SOURCE[manager_start:manager_end]
+        self.assertIn("pkgs.sway", manager)
 
 
 if __name__ == "__main__":
