@@ -50,6 +50,7 @@ flake.nix
                 ├── desktop-wayland.nix → sway.nix + kitty.nix
                 ├── yazi.nix
                 ├── google-drive.nix
+                ├── bluetooth.nix
                 ├── waybar.nix
                 ├── zsh.nix
                 ├── editor.nix
@@ -153,9 +154,9 @@ See `docs/storage.md` for pairing, folder and acceptance procedures.
 
 ## 6. Immediate known gaps
 
-### Newly approved system utilities and GUI requirements (documentation only)
+### Newly approved system utilities and GUI requirements — mixed implementation status
 
-The following decisions are recorded in the approved requirements and migration plan. They are not active Nix declarations; no package installation or runtime acceptance is implied.
+The following items have different implementation states. Each bullet describes the current state; a declaration in Nix does not imply successful evaluation, build, setup or runtime acceptance.
 
 - **Bluetooth:** BlueZ and Blueman are declared in the active system profile. The Home Manager module disables Blueman's duplicate tray applet and provides a paired-device CLI backend. The Waybar indicator and approved paired-device quick panel remain pending until popup geometry passes full-source/build/runtime validation.
 - **Removable storage:** UDisks2 and udiskie are not active. Planned design: a tray menu and notifications for manual mount/unmount/safe eject, with automount disabled initially. Browse mounted volumes in Yazi; do not add another file manager.
@@ -230,10 +231,10 @@ A source-level inventory of 13 reconstructed system-settings categories is recor
 
 Main findings:
 - Network, audio, microphone, brightness and power-profile selection have partial GUI access through Waybar and specialized tools.
-- Bluetooth is enabled at the system level, but Blueman and the Waybar Bluetooth module are approved future additions and are not yet declared in the active profile.
+- Bluetooth: BlueZ and Blueman are declared in the active system profile; Home Manager suppresses Blueman's duplicate tray applet and provides a paired-device CLI backend. The Waybar indicator and paired-device quick panel are pending popup geometry validation; pairing and hardware behavior are not tested.
 - Display modes, scale and layout have the `workstation-display` CLI utility but no graphical editor. A Windows-like draggable monitor-layout GUI is approved, subject to integration with the existing EDID-based state/backend; monitor identity still depends on physical hardware.
 - Sway window/input behavior, theme and wallpaper are primarily declarative or CLI-managed.
 - Dunst is enabled in the active Home Manager module `home/sway.nix`; its runtime behavior and styling still require physical Wayland-session acceptance.
 - Waybar is a quick-control surface, not a system settings center. No monolithic custom settings application is planned.
 
-The audit reviewed source at HEAD `d876a3826446a408a5b4138ec686e2ba0c996fde`. The branch was 28 commits ahead of `verified_code_revision`; the intervening changes were documentation, workflow and workstation-CLI changes, not desktop implementation changes. This audit does not advance `verified_code_revision` and does not claim Nix evaluation, builds or physical runtime acceptance.
+The system-settings inventory originated at HEAD `177dda5e06a98bfe6efddf242d51f80ac3797ae8`. Bluetooth implementation has since advanced: BlueZ/Blueman declarations and the paired-device backend are active, while the Waybar UI remains pending. This source review does not advance `verified_code_revision` and does not claim Nix evaluation, builds or physical runtime acceptance.
