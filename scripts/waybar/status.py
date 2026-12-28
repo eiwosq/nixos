@@ -15,7 +15,6 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from typing import Any
 
-from tray_state import load_overflow_count
 
 
 def run(*args: str, timeout: float = 2.0) -> subprocess.CompletedProcess[str]:
