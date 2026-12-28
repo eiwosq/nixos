@@ -415,7 +415,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 lambda: self._queue_content_layout(next_generation),
             )
             try:
-                    content = view.widget
+                content = view.widget
                 placement = self._measure_content(
                     content,
                     context,
