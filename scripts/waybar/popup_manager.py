@@ -358,7 +358,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 raise ValueError(
                     "popup content minimum width exceeds the invoking output's usable area"
                 )
-            width = min(maximum_width, max(minimum_width, natural_width))
+            width = max(1, min(maximum_width, max(minimum_width, natural_width)))
 
             _minimum_height, natural_height, _min_baseline, _nat_baseline = content.measure(
                 Gtk.Orientation.VERTICAL,
@@ -675,6 +675,8 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                     f"workstation-waybar-popup-manager: cannot rebase popup anchor: {error}",
                     file=sys.stderr,
                 )
+                if self._window is not None:
+                    self._dismiss_window(self._window)
                 return GLib.SOURCE_REMOVE
 
             self._reposition_pending = True
@@ -731,6 +733,8 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                     f"{error or 'unknown Sway geometry error'}",
                     file=sys.stderr,
                 )
+                if self._window is not None:
+                    self._dismiss_window(self._window)
                 return GLib.SOURCE_REMOVE
             try:
                 self._open_request(request, usable_area, force_rebuild=True)
@@ -739,6 +743,8 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                     f"workstation-waybar-popup-manager: cannot reposition popup: {exception}",
                     file=sys.stderr,
                 )
+                if self._window is not None:
+                    self._dismiss_window(self._window)
             return GLib.SOURCE_REMOVE
 
         def _on_close_request(self, window: Any) -> bool:
