@@ -541,9 +541,9 @@ def power_profile(menu: bool = False) -> None:
 
 
 def tray() -> None:
-    count = load_overflow_count()
-    state = "active" if count else "idle"
-    emit("›", f"Manage tray icons; {count} currently hidden", state)
+    # The arrow is a permanent anchor. The drawer determines live SNI
+    # visibility only when opened; do not display a stale cached count.
+    emit("↑", "Open the tray overflow drawer", "idle")
 
 
 def main() -> int:
