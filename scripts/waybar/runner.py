@@ -12,7 +12,7 @@ import threading
 import time
 from typing import Any
 
-from tray_state import load_hidden
+from tray_state import load_hidden, load_order
 
 
 def sway_outputs() -> list[dict[str, Any]]:
@@ -163,10 +163,17 @@ def main() -> int:
                 temporary_output.write_text(json.dumps(output_payload), encoding="utf-8")
                 os.replace(temporary_output, output_state)
                 hidden_items = sorted(load_hidden())
+                ordered_items = load_order()
+                orders = {
+                    item: -10000 + index
+                    for index, item in enumerate(ordered_items)
+                    if item
+                }
                 for bar in bars:
                     bar["output"] = selected
                     if isinstance(bar.get("tray"), dict):
                         bar["tray"]["ignore-list"] = hidden_items
+                        bar["tray"]["orders"] = orders
                 temporary = runtime_config.with_suffix(".tmp")
                 temporary.write_text(json.dumps(bars, ensure_ascii=False, indent=2), encoding="utf-8")
                 os.replace(temporary, runtime_config)
