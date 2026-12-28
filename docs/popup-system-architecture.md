@@ -1,6 +1,6 @@
 # Waybar Popup System — shared manager architecture
 
-**Status:** architecture decision for the next implementation phase. This document describes the target design; it is not evidence that the manager or IPC service has been implemented.
+**Status:** Stage A manager source is implemented and declared in the active Home Manager Waybar module. Only the diagnostic view is registered. Tests, Nix evaluation/build and Sway/GTK runtime acceptance remain pending.
 
 ## 1. Goal and constraints
 
@@ -161,7 +161,7 @@ Implement in small commits. Keep the current Bluetooth popup and tray overflow w
 
 ### Stage A — transport and lifecycle skeleton
 
-**Implementation checkpoint (2026-12-28):** version-1 request/response validation is implemented in `scripts/waybar/popup_protocol.py`. `scripts/waybar/popup_transport.py` provides the per-session Unix socket server/client exchange primitives, current-UID peer verification, private directory/socket permissions, stale-socket handling, bounded newline-delimited messages, and identity-checked cleanup. `scripts/waybar/popup_client.py` provides the `workstation-popup diagnostic` CLI, packaged by the active Home Manager Waybar module. The transport and protocol tests have been added but have NOT been executed. There is not yet a long-running GTK manager service or a registered diagnostic view; the CLI therefore cannot open a visible popup yet. Existing Bluetooth and tray click actions remain unchanged.
+**Implementation checkpoint (2026-12-28):** version-1 request/response validation is implemented in `scripts/waybar/popup_protocol.py`; `scripts/waybar/popup_transport.py` provides the private per-session Unix socket server/client exchange, current-UID peer verification, stale-socket handling, bounded messages and identity-checked cleanup. `scripts/waybar/popup_client.py` provides the `workstation-popup diagnostic` CLI. The new `scripts/waybar/popup_manager.py` is a long-running GTK4 application with a single registered diagnostic view; `popup_manager_core.py` contains the pure request-identity/idempotency rules. Socket requests are dispatched to GTK through `GLib.idle_add`, and the application holds its GApplication lifetime between visible windows. The manager is packaged by `home/waybar.nix` and started as `workstation-waybar-popup.service` with `sway-session.target`. The common shell applies the centralized One Dark colors, exact GDK connector matching, the existing output-relative geometry helper, a caret, Escape handling and focus-loss dismissal after the window has acquired focus. Tests were added in `tests/test_popup_manager.py` and `tests/test_waybar_nix.py`, but none of the popup tests have been executed. Existing Bluetooth and tray click actions remain unchanged.
 
 
 - Add the IPC protocol/schema validation and pure unit tests.
@@ -175,10 +175,12 @@ Implement in small commits. Keep the current Bluetooth popup and tray overflow w
 
 ### Stage B — shared shell and geometry acceptance
 
-- Move output matching, geometry measurement, caret drawing, available-height handling, theme and dismissal into the manager.
+**Source progress:** the manager now owns exact connector matching, output-relative placement through `popup_geometry.py`, caret drawing, the One Dark adapter, the GTK window and Escape/focus lifecycle. The diagnostic view currently requests a fixed 380×210 logical-pixel surface; placement is calculated from that requested size before GTK layout. It does not yet measure the realized widget/window after layout, apply a separately defined usable work area, or reposition an open popup after monitor geometry changes. The new manager tests check request identity and negative-origin anchor conversion, but the geometry edge/constrained-space cases and runtime behavior still need acceptance.
+
+- Complete post-layout measurement and make the usable-area/minimum-size contract explicit.
 - Add tests for protocol-to-anchor conversion, negative output origins, edge clamping, above/below placement, constrained height and no-space failure.
 - Confirm the GTK4 Layer Shell API behavior against the pinned Nixpkgs revision.
-- Build the package and run the probe under Sway before migrating production views.
+- Build the package and run the probe/manager under Sway before migrating production views.
 
 **Exit gate:** the measured window and caret stay inside the correct output at left/right edges, with negative monitor origins and after output geometry changes.
 
