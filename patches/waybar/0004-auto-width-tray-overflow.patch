@@ -1,0 +1,351 @@
+diff --git a/include/bar.hpp b/include/bar.hpp
+--- a/include/bar.hpp
++++ b/include/bar.hpp
+@@ -75,6 +75,9 @@ class Bar : public sigc::trackable {
+ 
+   void toggleSuspend(bool suspend);
+ 
++  // Remaining horizontal space after all other visible top-level modules.
++  int getAvailableWidthForModule(AModule* excluded) const;
++
+ #ifdef HAVE_BAR_BLUR
+   // Re-applies the blur region; called after a CSS reload since the bar's
+   // border-radius may have changed without a resize event.
+diff --git a/src/bar.cpp b/src/bar.cpp
+--- a/src/bar.cpp
++++ b/src/bar.cpp
+@@ -725,6 +725,32 @@ void waybar::Bar::handleSignal(int signal) {
+ }
+ 
++int waybar::Bar::getAvailableWidthForModule(AModule* excluded) const {
++  const int bar_width = window.get_allocated_width();
++  if (bar_width <= 0) {
++    return 0;
++  }
++
++  const int spacing = config["spacing"].isInt() ? config["spacing"].asInt() : 0;
++  int used = 0;
++  const auto account_modules = [&](const std::vector<std::shared_ptr<AModule>>& modules) {
++    int visible_count = 0;
++    for (const auto& module : modules) {
++      if (module.get() == excluded) {
++        continue;
++      }
++      Gtk::Widget& widget = *module;
++      if (!widget.get_visible()) {
++        continue;
++      }
++      const int width = widget.get_allocated_width();
++      if (width <= 0) {
++        continue;
++      }
++      used += width;
++      ++visible_count;
++    }
++    if (visible_count > 1) {
++      used += spacing * (visible_count - 1);
++    }
++  };
++  account_modules(modules_left_);
++  account_modules(modules_center_);
++  account_modules(modules_right_);
++  return std::max(0, bar_width - used);
++}
++
+ waybar::util::KillSignalAction waybar::Bar::getOnSigusr1Action() { return this->onSigusr1; }
+ waybar::util::KillSignalAction waybar::Bar::getOnSigusr2Action() { return this->onSigusr2; }
+ 
+diff --git a/include/modules/sni/item.hpp b/include/modules/sni/item.hpp
+--- a/include/modules/sni/item.hpp
++++ b/include/modules/sni/item.hpp
+@@ -47,6 +47,11 @@ class Item : public sigc::trackable {
+   bool isReady() const;
+ 
++  // Whether the item is permitted to be shown by its own SNI status and
++  // IconManager policy, independently of the tray's automatic overflow state.
++  bool isAvailableForTray() const {
++    return !is_hidden_ && (show_passive_ || status_ != "passive");
++  }
++
+   std::string bus_name;
+   std::string object_path;
+ 
+diff --git a/include/modules/sni/tray.hpp b/include/modules/sni/tray.hpp
+--- a/include/modules/sni/tray.hpp
++++ b/include/modules/sni/tray.hpp
+@@ -4,8 +4,11 @@
+ #include <sigc++/connection.h>
+ 
++#include <set>
+ #include <unordered_map>
+ #include <utility>
+ 
+@@ -18,6 +21,7 @@ class Tray : public AModule {
+  public:
+   Tray(const std::string&, const Bar&, const Json::Value&);
+-  ~Tray() override = default;
++  ~Tray() override;
+   auto update() -> void override;
+ 
+  private:
+@@ -27,6 +31,7 @@ class Tray : public AModule {
+   void reorderBox();
++  void updateOverflow();
+   void checkIgnoreList(std::unique_ptr<Item>* item);
+   std::vector<std::string> parseIgnoreList(const Json::Value& config);
+   void queueUpdate();
+@@ -40,6 +45,9 @@ class Tray : public AModule {
+   // disconnected on removal instead of leaking and accumulating.
+   std::unordered_map<Item*, std::pair<sigc::connection, sigc::connection>> item_connections_;
++  sigc::connection overflow_timer_;
++  std::set<std::string> auto_hidden_;
++  bool auto_hidden_initialized_ = false;
+ };
+ 
+ }  // namespace waybar::modules::SNI
+diff --git a/src/modules/sni/tray.cpp b/src/modules/sni/tray.cpp
+--- a/src/modules/sni/tray.cpp
++++ b/src/modules/sni/tray.cpp
+@@ -1,9 +1,96 @@
+ #include "modules/sni/tray.hpp"
+ 
+ #include <spdlog/spdlog.h>
+ 
+ #include <algorithm>
++#include <cerrno>
++#include <filesystem>
++#include <fstream>
++#include <map>
++#include <string>
++#include <vector>
++
++#include <glib.h>
++#include <sys/stat.h>
++#include <unistd.h>
+ 
+ #include "modules/sni/icon_manager.hpp"
+ 
+ namespace waybar::modules::SNI {
++namespace {
++
++Json::Value readTrayState() {
++  const auto path = std::filesystem::path(g_get_user_state_dir()) /
++                    "workstation-panel" / "tray.json";
++  std::ifstream input(path);
++  if (!input) {
++    return Json::Value(Json::objectValue);
++  }
++  Json::CharReaderBuilder builder;
++  Json::Value state;
++  std::string errors;
++  if (!Json::parseFromStream(builder, input, &state, &errors) || !state.isObject()) {
++    spdlog::warn("Tray: cannot parse persisted tray state: {}", errors);
++    return Json::Value(Json::objectValue);
++  }
++  return state;
++}
++
++bool writeAutoHidden(const std::string& output, const std::vector<std::string>& identities) {
++  const auto* runtime = g_get_user_runtime_dir();
++  if (runtime == nullptr || output.empty()) {
++    return false;
++  }
++  const auto directory = std::filesystem::path(runtime) / "workstation-waybar";
++  const auto destination = directory / "auto-hidden.json";
++  try {
++    std::filesystem::create_directories(directory);
++    if (chmod(directory.c_str(), 0700) != 0) {
++      throw std::system_error(errno, std::generic_category(), "chmod tray runtime directory");
++    }
++
++    Json::Value state(Json::objectValue);
++    {
++      std::ifstream input(destination);
++      if (input) {
++        Json::CharReaderBuilder reader;
++        Json::Value existing;
++        std::string errors;
++        if (Json::parseFromStream(reader, input, &existing, &errors) &&
++            existing.isObject() && existing["outputs"].isObject()) {
++          state = existing;
++        }
++      }
++    }
++    Json::Value outputs = state["outputs"].isObject()
++                             ? state["outputs"]
++                             : Json::Value(Json::objectValue);
++    Json::Value values(Json::arrayValue);
++    for (const auto& identity : identities) {
++      values.append(identity);
++    }
++    outputs[output] = values;
++    state["version"] = 1;
++    state["outputs"] = outputs;
++
++    Json::StreamWriterBuilder writer;
++    writer["indentation"] = "";
++    const std::string payload = Json::writeString(writer, state) + "\n";
++    std::string pattern = (directory / ".auto-hidden-XXXXXX").string();
++    std::vector<char> temporary(pattern.begin(), pattern.end());
++    temporary.push_back('\0');
++    const int descriptor = mkstemp(temporary.data());
++    if (descriptor < 0) {
++      throw std::system_error(errno, std::generic_category(), "create tray state temporary file");
++    }
++    const std::filesystem::path temporary_path(temporary.data());
++    bool success = false;
++    try {
++      if (fchmod(descriptor, 0600) != 0) {
++        throw std::system_error(errno, std::generic_category(), "chmod tray state file");
++      }
++      std::size_t offset = 0;
++      while (offset < payload.size()) {
++        const auto written = write(descriptor, payload.data() + offset, payload.size() - offset);
++        if (written < 0 && errno == EINTR) {
++          continue;
++        }
++        if (written <= 0) {
++          throw std::system_error(errno, std::generic_category(), "write tray state file");
++        }
++        offset += static_cast<std::size_t>(written);
++      }
++      if (fsync(descriptor) != 0) {
++        throw std::system_error(errno, std::generic_category(), "sync tray state file");
++      }
++      if (close(descriptor) != 0) {
++        throw std::system_error(errno, std::generic_category(), "close tray state file");
++      }
++      if (rename(temporary_path.c_str(), destination.c_str()) != 0) {
++        throw std::system_error(errno, std::generic_category(), "publish tray state file");
++      }
++      success = true;
++    } catch (...) {
++      close(descriptor);
++      std::error_code ignored;
++      std::filesystem::remove(temporary_path, ignored);
++      throw;
++    }
++    return success;
++  } catch (const std::exception& error) {
++    spdlog::warn("Tray: cannot persist automatic overflow state: {}", error.what());
++    return false;
++  }
++}
++
++}  // namespace
+ 
+ static void initIconsConfig(const Json::Value& config) {
+@@ -55,6 +142,11 @@ Tray::Tray(const std::string& id, const Bar& bar, const Json::Value& config)
+     box_.set_spacing(config_["spacing"].asUInt());
+   }
+   nb_hosts_ += 1;
++  // Bar widths can change when neighbouring modules update their labels or
++  // when the output is resized. Recompute capacity without blocking GTK.
++  overflow_timer_ = Glib::signal_timeout().connect_seconds([this] {
++    dp.emit();
++    return true;
++  }, 1);
+ }
+ 
++Tray::~Tray() { overflow_timer_.disconnect(); }
++
+ void Tray::checkIgnoreList(std::unique_ptr<Item>* item_ptr) {
+@@ -112,15 +204,87 @@ void Tray::reorderBox() {
+   const bool reverse =
+       config_["reverse-direction"].isBool() && config_["reverse-direction"].asBool();
+-  // Stable sort keeps insertion order among items sharing the same order value.
+-  std::stable_sort(items_.begin(), items_.end(),
+-                   [](const Item* a, const Item* b) { return a->order_ < b->order_; });
++  const Json::Value state = readTrayState();
++  std::map<std::string, int> ranks;
++  const Json::Value order = state["order"];
++  if (order.isArray()) {
++    for (Json::ArrayIndex index = 0; index < order.size(); ++index) {
++      if (order[index].isString()) {
++        ranks.emplace(order[index].asString(), static_cast<int>(index));
++      }
++    }
++  }
++  std::stable_sort(items_.begin(), items_.end(), [&ranks](const Item* left, const Item* right) {
++    const auto left_rank = ranks.find(left->id);
++    const auto right_rank = ranks.find(right->id);
++    if (left_rank != ranks.end() || right_rank != ranks.end()) {
++      if (left_rank == ranks.end()) return false;
++      if (right_rank == ranks.end()) return true;
++      if (left_rank->second != right_rank->second) {
++        return left_rank->second < right_rank->second;
++      }
++    }
++    return left->order_ < right->order_;
++  });
+   for (std::size_t i = 0; i < items_.size(); ++i) {
+     const int pos = reverse ? static_cast<int>(items_.size() - 1 - i) : static_cast<int>(i);
+     box_.reorder_child(items_[i]->event_box, pos);
+   }
+ }
+ 
++void Tray::updateOverflow() {
++  auto* toplevel = gtk_widget_get_toplevel(GTK_WIDGET(event_box_.gobj()));
++  auto* bar = toplevel == nullptr
++                  ? nullptr
++                  : static_cast<Bar*>(g_object_get_data(G_OBJECT(toplevel), "workstation-waybar-bar"));
++  if (bar == nullptr || bar->orientation != Gtk::ORIENTATION_HORIZONTAL || bar->output == nullptr) {
++    return;
++  }
++
++  const int available_width = bar->getAvailableWidthForModule(this);
++  const Json::Value state = readTrayState();
++  std::set<std::string> manually_hidden;
++  const Json::Value hidden = state["hidden"];
++  if (hidden.isArray()) {
++    for (const auto& value : hidden) {
++      if (value.isString()) {
++        manually_hidden.insert(value.asString());
++      }
++    }
++  }
++
++  std::set<std::string> next_auto_hidden;
++  std::vector<std::string> persisted;
++  int used_width = 0;
++  int visible_items = 0;
++  const int icon_spacing = box_.get_spacing();
++  for (auto* item : items_) {
++    const std::string identity = item->id;
++    bool show = item->isAvailableForTray() && manually_hidden.count(identity) == 0;
++    if (show) {
++      int minimum = 0;
++      int natural = 0;
++      item->event_box.get_preferred_width(minimum, natural);
++      const int width = std::max({1, minimum, natural, item->event_box.get_allocated_width()});
++      const int required = width + (visible_items > 0 ? icon_spacing : 0);
++      if (used_width + required > available_width) {
++        show = false;
++        next_auto_hidden.insert(identity);
++        persisted.push_back(identity);
++      } else {
++        used_width += required;
++        ++visible_items;
++      }
++    }
++    item->event_box.set_visible(show);
++  }
++
++  if (!auto_hidden_initialized_ || next_auto_hidden != auto_hidden_) {
++    if (writeAutoHidden(bar->output->name, persisted)) {
++      auto_hidden_ = std::move(next_auto_hidden);
++      auto_hidden_initialized_ = true;
++    }
++  }
++}
++
+ auto Tray::update() -> void {
+@@ -132,6 +296,7 @@ auto Tray::update() -> void {
+     host_.checkIgnoreList(ignore_list_, std::bind(&Tray::onRemove, this, std::placeholders::_1));
+   }
+ 
++  updateOverflow();
++
+   // Show tray only when items are visible. Iterate the managed items_ list
+   // instead of box_.get_children() to avoid a use-after-free on raw widget
+   // pointers that may dangle after items are destroyed asynchronously.
