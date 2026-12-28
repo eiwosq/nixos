@@ -8,7 +8,7 @@ let
       patches = (old.patches or []) ++ [
         ../patches/waybar/0001-export-module-geometry-to-event-commands.patch
         ../patches/waybar/0002-match-tray-ignore-identities-exactly.patch
-        ../patches/waybar/0003-export-sni-id-for-drag-and-drop.patch
+        ../patches/waybar/0003-tray-drag-and-drop.patch
       ];
     });
 
@@ -84,6 +84,15 @@ let
     runtimeInputs = with pkgs; [ python3 systemd ];
     text = ''
       exec python3 ${../scripts/wayland/recording_status.py}
+    '';
+  };
+
+  trayStateCommand = pkgs.writeShellApplication {
+    name = "workstation-tray-state";
+    runtimeInputs = with pkgs; [ python3 systemd ];
+    text = ''
+      export PYTHONPATH="${../scripts/waybar}''${PYTHONPATH:+:$PYTHONPATH}"
+      exec ${pkgs.python3}/bin/python3 ${../scripts/waybar/tray_state_cli.py} "$@"
     '';
   };
 
@@ -469,6 +478,7 @@ in
     popupProbe
     popupClient
     popupManager
+    trayStateCommand
     pkgs.playerctl
     pkgs.lazydocker
     pkgs.kdePackages.kdeconnect-kde
