@@ -201,6 +201,8 @@ let
       pkgs.brightnessctl
       pkgs.ddcutil
       pkgs.power-profiles-daemon
+      pkgs.mpc
+      pkgs.kitty
       pkgs.systemd
       pkgs.wf-recorder
       pkgs.ffmpeg
@@ -213,6 +215,8 @@ let
       export LD_LIBRARY_PATH="${popupLibraryPath}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
       export PYTHONPATH="${../scripts/waybar}:${../scripts/wayland}''${PYTHONPATH:+:$PYTHONPATH}"
       export GDK_BACKEND=wayland
+      export MPD_HOST=127.0.0.1
+      export MPD_PORT=6600
       export WORKSTATION_THEME_BACKGROUND="${theme.background}"
       export WORKSTATION_THEME_PANEL="${theme.panel}"
       export WORKSTATION_THEME_FOREGROUND="${theme.foreground}"
@@ -309,7 +313,7 @@ let
       escape = true;
       "max-length" = 20;
       "on-click" = "playerctl play-pause";
-      "on-click-right" = "kitty --title Music -- rmpc";
+      "on-click-right" = "workstation-popup music";
       "on-click-middle" = "playerctl stop";
       "on-scroll-up" = "playerctl volume 0.05+";
       "on-scroll-down" = "playerctl volume 0.05-";
