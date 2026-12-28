@@ -14,7 +14,7 @@ from popup_transport import (
 )
 
 # This allowlist mirrors the manager's explicit view registry.
-SUPPORTED_VIEWS = ("diagnostic", "bluetooth")
+SUPPORTED_VIEWS = ("diagnostic", "bluetooth", "audio-output", "microphone", "brightness", "power-profile", "timer", "calendar")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
