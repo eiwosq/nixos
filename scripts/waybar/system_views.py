@@ -610,6 +610,7 @@ class MusicView(_View):
         self.right_pane.append(self.open_rmpc)
 
         transport = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+        self._transport = transport
         self.shuffle_button = Gtk.ToggleButton(label="Shuffle")
         self.shuffle_button.connect("toggled", self.on_shuffle)
         transport.append(self.shuffle_button)
@@ -629,6 +630,7 @@ class MusicView(_View):
         self.right_pane.append(transport)
 
         progress = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self._progress = progress
         self.seek_scale = Gtk.Scale.new_with_range(
             Gtk.Orientation.HORIZONTAL, 0, 100, 1
         )
@@ -647,6 +649,7 @@ class MusicView(_View):
         self.right_pane.append(progress)
 
         volume_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=7)
+        self._volume_row = volume_row
         volume_icon = Gtk.Label(label="󰕾")
         volume_row.append(volume_icon)
         self.volume_scale = Gtk.Scale.new_with_range(
@@ -741,7 +744,9 @@ class MusicView(_View):
 
     def select_current_row(self, position) -> None:
         if position in self.queue_rows:
+            self.updating = True
             self.playlist.select_row(self.queue_rows[position])
+            self.updating = False
 
     def on_track_selected(self, _list_box, row) -> None:
         if self.updating or row is None:
@@ -796,6 +801,11 @@ class MusicView(_View):
             self.right_pane.append(self._transport)
             self.right_pane.append(self._progress)
             self.right_pane.append(self._volume_row)
+        for position, row in self.queue_rows.items():
+            if position == state.get("position"):
+                row.add_css_class("workstation-music-current")
+            else:
+                row.remove_css_class("workstation-music-current")
         self.title_label.set_text(state["title"] or "Untitled")
         self.artist_label.set_text(state["artist"])
         self.play_button.set_label("Ⅱ" if state["playing"] else "▶")
@@ -834,11 +844,6 @@ class MusicView(_View):
 
     def on_repeat(self, _button) -> None:
         state = (self.last_state or {}).get("repeat", "off")
-        command = {
-            "off": ("repeat", "single", "off"),
-            "all": ("repeat", "single", "on"),
-            "one": ("repeat", "single", "off"),
-        }
         if state == "off":
             self.run_worker(
                 lambda: (_music_run("repeat", "on"), _music_run("single", "off")),
