@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import ctypes
 from dataclasses import dataclass, field
+import fcntl
 import os
+from pathlib import Path
 import signal
 import sys
 import threading
@@ -113,7 +115,9 @@ def _request_with_context(
     return updated
 
 
-def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell: Any) -> Any:
+def _create_application(
+    Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell: Any, Pango: Any
+) -> Any:
     class PopupManager(Gtk.Application):
         def __init__(self) -> None:
             super().__init__(
@@ -144,8 +148,10 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             self._state_generation = 0
             self._view_generation = 0
             self._reposition_gate = RepositionGate()
+            self._popup_lock_fd: int | None = None
             self._view_factories = {
                 "diagnostic": self._build_diagnostic_view,
+                "bluetooth": self._build_bluetooth_view,
             }
 
         def do_activate(self) -> None:
@@ -317,7 +323,11 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 "panel": os.environ.get("WORKSTATION_THEME_PANEL", "#21252B"),
                 "foreground": os.environ.get("WORKSTATION_THEME_FOREGROUND", "#ABB2BF"),
                 "muted": os.environ.get("WORKSTATION_THEME_MUTED", "#5C6370"),
+                "blue": os.environ.get("WORKSTATION_THEME_BLUE", "#61AFEF"),
+                "green": os.environ.get("WORKSTATION_THEME_GREEN", "#98C379"),
+                "red": os.environ.get("WORKSTATION_THEME_RED", "#E06C75"),
                 "yellow": os.environ.get("WORKSTATION_THEME_YELLOW", "#E5C07B"),
+                "inactive_border": os.environ.get("WORKSTATION_THEME_INACTIVE_BORDER", "#353535"),
                 "border": os.environ.get("WORKSTATION_THEME_MUTED", "#5C6370"),
             }
             css = f"""
@@ -346,6 +356,26 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                     background-color: transparent;
                     border: none;
                 }}
+                .workstation-bluetooth-view { padding: 8px 12px 10px 12px; }
+                .workstation-bluetooth-header {
+                    padding: 3px 0 10px 0;
+                    border-bottom: 1px solid {palette["inactive_border"]};
+                }
+                .workstation-bluetooth-title { color: {palette["yellow"]}; font-weight: 700; font-size: 14px; }
+                .workstation-bluetooth-subtitle,
+                .workstation-bluetooth-section,
+                .workstation-bluetooth-empty { color: {palette["muted"]}; font-size: 10px; }
+                .workstation-bluetooth-section { font-weight: 700; padding: 8px 0 4px 0; }
+                .workstation-bluetooth-row { padding: 5px 0; border-bottom: 1px solid {palette["inactive_border"]}; min-height: 64px; }
+                .workstation-bluetooth-icon { color: {palette["blue"]}; font-size: 19px; min-width: 30px; }
+                .workstation-bluetooth-name { font-weight: 600; }
+                .workstation-bluetooth-state.connected { color: {palette["green"]}; }
+                .workstation-bluetooth-state.error,
+                .workstation-bluetooth-error { color: {palette["red"]}; }
+                .workstation-bluetooth-error { padding: 4px 0; font-size: 10px; }
+                .workstation-bluetooth-empty { padding: 18px 0; }
+                .workstation-bluetooth-footer { padding: 8px 0 0 0; }
+                .workstation-bluetooth-button { background: {palette["background"]}; color: {palette["foreground"]}; border: 1px solid {palette["border"]}; border-radius: 0; padding: 3px 8px; min-height: 26px; }
             """
             self._css_provider = Gtk.CssProvider()
             self._css_provider.load_from_data(css.encode("utf-8"))
@@ -354,6 +384,30 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 self._css_provider,
                 Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
             )
+
+        def _acquire_popup_lock(self) -> bool:
+            if self._popup_lock_fd is not None:
+                return True
+            runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+            path = runtime / "workstation-waybar-popup.lock"
+            fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                os.close(fd)
+                return False
+            self._popup_lock_fd = fd
+            return True
+
+        def _release_popup_lock(self) -> None:
+            fd = self._popup_lock_fd
+            self._popup_lock_fd = None
+            if fd is None:
+                return
+            try:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+            finally:
+                os.close(fd)
 
         def _find_monitor(self, output_name: str) -> tuple[Any, Rect]:
             monitors = self._display.get_monitors()
@@ -418,28 +472,28 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             if not context.output.contains(usable_area):
                 raise ValueError("Sway workspace area escaped the invoking output")
 
+            lock_was_owned = self._popup_lock_fd is not None
+            if not lock_was_owned and not self._acquire_popup_lock():
+                raise ValueError("another Waybar popup currently owns the shared popup lock")
+
             next_view_generation = self._view_generation + 1
-            view = view_factory(
-                request,
-                context,
-                lambda: self._queue_content_layout(next_view_generation),
-            )
+            view: PopupView | None = None
             try:
-                content = view.widget
-                placement = self._measure_content(
-                    content,
+                view = view_factory(
+                    request,
                     context,
-                    usable_area,
+                    lambda: self._queue_content_layout(next_view_generation),
                 )
+                content = view.widget
+                placement = self._measure_content(content, context, usable_area)
                 new_surface = self._build_window(
-                    view,
-                    placement,
-                    monitor,
-                    context,
-                    usable_area,
+                    view, placement, monitor, context, usable_area
                 )
             except Exception:
-                self._close_view(view)
+                if view is not None:
+                    self._close_view(view)
+                if not lock_was_owned:
+                    self._release_popup_lock()
                 raise
 
             old_surface = self._surface
@@ -872,6 +926,19 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             cr.set_source_rgba(0.36, 0.39, 0.45, 1.0)
             cr.fill()
 
+        def _build_bluetooth_view(
+            self,
+            _request: dict[str, Any],
+            _context: AnchorContext,
+            notify_content_changed: Any,
+        ) -> PopupView:
+            from bluetooth_view import build_bluetooth_view
+
+            widget, close_callback = build_bluetooth_view(
+                Gtk, GLib, Pango, notify_content_changed
+            )
+            return PopupView(widget=widget, close_callback=close_callback)
+
         def _build_diagnostic_view(
             self,
             request: dict[str, Any],
@@ -1050,6 +1117,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 self._reposition_gate.reset()
                 if surface is not None:
                     self._close_view(surface.view)
+                self._release_popup_lock()
             return False
 
         def _dismiss_window(self, window: Any) -> None:
@@ -1069,6 +1137,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 self._reposition_gate.reset()
                 if surface is not None:
                     self._close_view(surface.view)
+                self._release_popup_lock()
             window.close()
 
         def _on_focus_changed(self, window: Any, _property: Any) -> None:
@@ -1112,6 +1181,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 self._sway_thread.join(timeout=0.75)
             if self._window is not None:
                 self._dismiss_window(self._window)
+            self._release_popup_lock()
             if self._held:
                 self._held = False
                 self.release()
@@ -1136,7 +1206,8 @@ def main() -> int:
         gi.require_version("Gdk", "4.0")
         gi.require_version("Gio", "2.0")
         gi.require_version("Gtk4LayerShell", "1.0")
-        from gi.repository import Gdk, Gio, GLib, Gtk, Gtk4LayerShell  # noqa: PLC0415
+        gi.require_version("Pango", "1.0")
+        from gi.repository import Gdk, Gio, GLib, Gtk, Gtk4LayerShell, Pango  # noqa: PLC0415
     except (OSError, ImportError, ValueError) as error:
         print(
             "workstation-waybar-popup-manager: GTK4 Layer Shell bindings unavailable: "
@@ -1145,7 +1216,7 @@ def main() -> int:
         )
         return 2
 
-    manager_type = _create_application(Gtk, Gdk, Gio, GLib, Gtk4LayerShell)
+    manager_type = _create_application(Gtk, Gdk, Gio, GLib, Gtk4LayerShell, Pango)
     app = manager_type()
 
     def request_shutdown(_signum: int, _frame: Any) -> None:
