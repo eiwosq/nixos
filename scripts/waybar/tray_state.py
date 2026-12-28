@@ -112,10 +112,15 @@ def move_in_order(key: str, before: str | None = None) -> None:
         raise ValueError("tray item identity cannot be empty")
     state = load_state()
     order = [item for item in state["order"] if item != normalized]
-    if before is None or before not in order:
+    if before is None:
         order.append(normalized)
     else:
-        order.insert(order.index(before), normalized)
+        anchor = str(before).strip()[:256]
+        if not anchor or anchor == normalized:
+            return
+        if anchor not in order:
+            order.append(anchor)
+        order.insert(order.index(anchor), normalized)
     save_state(set(state["hidden"]), order)
 
 
