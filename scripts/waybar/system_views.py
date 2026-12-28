@@ -254,6 +254,9 @@ class BrightnessView(_View):
         self.add_title("Display brightness", "Each slider controls one detected display.")
         self.rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.root.append(self.rows)
+        self.pending_values = {}
+        self.pending_timeouts = {}
+        self.inflight = set()
         self.append_error()
         self.run_worker(brightness.devices, self.finish_devices)
 
@@ -294,18 +297,53 @@ class BrightnessView(_View):
     def on_value_changed(self, scale, device, value_label) -> None:
         value = max(1, min(100, int(round(scale.get_value()))))
         value_label.set_text(f"{value}%")
-        self.run_worker(
-            lambda: brightness.apply(device, value),
-            lambda result, error: self.finish_brightness(result, error, device, value),
+        identity = (device["kind"], device["key"])
+        self.pending_values[identity] = (dict(device), value, value_label)
+        if identity in self.inflight:
+            return
+        previous = self.pending_timeouts.pop(identity, 0)
+        if previous:
+            self.GLib.source_remove(previous)
+        self.pending_timeouts[identity] = self.GLib.timeout_add(
+            120, self.apply_pending_brightness, identity
         )
 
-    def finish_brightness(self, result, error, device, value) -> None:
+    def apply_pending_brightness(self, identity) -> bool:
+        self.pending_timeouts.pop(identity, None)
+        if self.closed or identity in self.inflight:
+            return self.GLib.SOURCE_REMOVE
+        pending = self.pending_values.pop(identity, None)
+        if pending is None:
+            return self.GLib.SOURCE_REMOVE
+        device, value, value_label = pending
+        self.inflight.add(identity)
+        self.run_worker(
+            lambda: brightness.apply(device, value),
+            lambda result, error: self.finish_brightness(
+                identity, result, error, device, value, value_label
+            ),
+        )
+        return self.GLib.SOURCE_REMOVE
+
+    def finish_brightness(self, identity, result, error, device, value, value_label) -> None:
+        self.inflight.discard(identity)
         if error:
             self.show_error(f'Could not set {device["label"]}: {error}')
         elif not result:
             self.show_error(f'Could not set {device["label"]} to {value}%.')
         else:
             self.show_error("")
+        if identity in self.pending_values and identity not in self.pending_timeouts:
+            self.pending_timeouts[identity] = self.GLib.timeout_add(
+                120, self.apply_pending_brightness, identity
+            )
+
+    def close(self) -> None:
+        for source_id in self.pending_timeouts.values():
+            self.GLib.source_remove(source_id)
+        self.pending_timeouts.clear()
+        self.pending_values.clear()
+        super().close()
 
 
 class PowerProfileView(_View):
@@ -452,7 +490,13 @@ class CalendarView(_View):
     def render(self) -> None:
         while child := self.grid.get_first_child():
             self.grid.remove(child)
-        self.month_label.set_text(self.current_month.strftime("%B %Y"))
+        month_names = (
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December",
+        )
+        self.month_label.set_text(
+            f"{month_names[self.current_month.month - 1]} {self.current_month.year}"
+        )
         for column, day_name in enumerate(("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")):
             label = self.Gtk.Label(label=day_name)
             label.add_css_class("workstation-popup-muted")
