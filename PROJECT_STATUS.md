@@ -83,7 +83,7 @@ Only nixosConfigurations.audit exists. It is a deliberately non-deployable, eval
 | Google Drive | Active home/google-drive.nix declares the rclone/FUSE user service at `~/Data/Local/Google Drive`; mountpoint is created safely by preflight | Create OAuth client and local gdrive remote; ensure parent Syncthing `data` share ignores `Local/Google Drive`; test mount/read/write on target |
 | Documents | Obsidian, Okular/document-viewer, LibreOffice and Qalculate are declared in active documents.nix. Document Viewer uses a content-addressed 256 MiB cache, 30-day expiry, `fuser`-based protection for PDFs open in Okular and a five-minute launch grace marker. Yazi offers Document Viewer and LibreOffice as Office openers. Thirteen focused tests cover conversion, cache reuse/expiry/limits, real `fuser` detection of an open file, active-file protection and fallback. Okular has an application-local `Shift+I` inversion toggle. Obsidian's Linux vault destination is `~/Data/Notes`. LibreOffice and Qalculate need no settings migration or extra configuration | Runtime-test PDF preferences and `Shift+I`, representative Office fidelity and both Yazi openers; recover the actual Obsidian vault and test it on a copy |
 | Storage | Active home/storage.nix installs VeraCrypt and qBittorrent, enables Syncthing with loopback-only GUI, no tray, watcher enabled and one-hour rescan defaults; device and complete folder definitions remain GUI-managed. VeraCrypt and qBittorrent are package-only with default application settings | Pair the single Android peer locally; create `data` (workstation Send Only / phone Receive Only) and `notes` (Send & Receive on both) at the confirmed paths; write user-owned ignore rules and test on disposable copies first |
-| Multimedia packages | Active package-only module home/multimedia.nix declares MPD, rmpc, OBS Studio, GIMP, Parabolic and yt-dlp. mpv/nsxiv remain Yazi optional dependencies; FFmpeg/wf-recorder remain recorder/Yazi dependencies | MPD service/music path and MPRIS bridge remain separate; OBS/GIMP settings and Parabolic state are not migrated; Shotcut remains conditional. Nix evaluation/build pending |
+| Multimedia packages | Active home/multimedia.nix declares MPD/rmpc, OBS Studio, GIMP, Parabolic and yt-dlp. MPD user service uses ~/Music and PipeWire PulseAudio output; mpd-mpris is enabled. The two-pane GTK4 Music Manager is registered in Popup Manager. mpv/nsxiv and FFmpeg/wf-recorder remain Yazi/recorder dependencies | MPD service, MPRIS bridge and Music Manager are source-integrated; initial library indexing, playback, MPRIS discovery, audio routing and Nix evaluation/build still need runtime acceptance. OBS/GIMP settings and Parabolic state are not migrated; Shotcut remains conditional |
 | Theme / icons / cursor | Stylix and the single Atom One Dark palette are active; cursor recoloring and Papirus theme are declared; `/etc/workstation/theme` exposes the selected profile ID | Build and visually verify generated cursor and GTK/Qt integrations. The approved `theme list/current/<theme-id>` activation command and per-theme Flake outputs are not implemented; they depend on the future physical workstation output and must not target `audit` |
 
 
@@ -121,8 +121,8 @@ Browser and communication packages are already declared. Do not create a duplica
 
 The legacy `home/media.nix` remains **inactive** and must not be imported wholesale. It contains old service/application settings, first-launch configuration seeds, X11 capture code and explicitly excluded software.
 
-The active package-only module is `home/multimedia.nix`, imported by `home/workstation.nix`. It declares:
-- `mpd` and `rmpc` — packages only. The MPD user service, final music directory, library/state setup and MPRIS bridge (`mpd-mpris`) are deferred until the music-path/service integration step.
+The active multimedia module is `home/multimedia.nix`, imported by `home/workstation.nix`. It declares:
+- `mpd` and `rmpc` — packages plus a per-user MPD service with `~/Music` as its library path, automatic library updates and a PipeWire PulseAudio output. The `mpd-mpris` bridge is enabled. Home Manager creates the music directory; the contents and initial library scan remain user/runtime work.
 - `obs-studio` — application package only. Legacy OBS profiles/scenes and Windows device identifiers are not activated.
 - `gimp` — application package only. The legacy first-launch configuration seed is not activated.
 - `parabolic` and `yt-dlp` — application and CLI packages. The opaque Windows Parabolic database is not imported.
@@ -134,7 +134,7 @@ Already covered elsewhere:
 Deferred / excluded:
 - Shotcut remains conditional and is not installed unless it is confirmed to be still required.
 - HandBrake, Flameshot and maim are excluded. Do not reintroduce the legacy X11 screenshot/capture script.
-- No legacy MPD/OBS/GIMP/Parabolic settings, services or mutable application state are activated by the package-only module.
+- No legacy MPD/OBS/GIMP/Parabolic settings or mutable application state are activated. The MPD service and MPRIS bridge above are intentional new declarations; legacy OBS/GIMP/Parabolic services and profiles remain inactive.
 
 Package attribute names were checked against the repository's pinned Nixpkgs revision. Nix evaluation/build and GUI/runtime acceptance remain pending.
 
