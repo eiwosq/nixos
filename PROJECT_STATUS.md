@@ -89,6 +89,8 @@ Only nixosConfigurations.audit exists. It is a deliberately non-deployable, eval
 
 ### Popup System — Stage 1: geometry and technology proof
 
+**Next architecture phase:** [docs/popup-system-architecture.md](docs/popup-system-architecture.md) now records the proposed single GTK4 Popup Manager, versioned Unix-socket IPC contract, shared view/window ownership, geometry and lifecycle boundaries, and staged migration. This is a design document only: no manager service, IPC client or popup-view registry has been implemented yet. The current Bluetooth popup still owns its GTK window and its own lock; the tray overflow remains a separate GTK3 host.
+
 **Status:** source implementation and active declarative integration are present; the 11 patch hunks were checked against the complete contents of all four upstream Waybar 0.16.0 files they modify. C++ compilation, Nix build and runtime acceptance remain pending.
 
 - The pinned Waybar 0.16.0 package is overridden with `patches/waybar/0001-export-module-geometry-to-event-commands.patch`. Click and scroll child commands receive module, bar and output rectangles in compositor-global logical coordinates. The Waybar parent process environment is not modified.
