@@ -143,7 +143,7 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         client = (ROOT / "scripts" / "waybar" / "popup_client.py").read_text(encoding="utf-8")
         for view in (
             "diagnostic", "bluetooth", "audio-output", "microphone",
-            "brightness", "power-profile", "timer", "calendar", "recording", "music", "tray",
+            "brightness", "power-profile", "timer", "calendar", "recording", "music", "network", "tray",
         ):
             with self.subTest(view=view):
                 self.assertIn(f'"{view}"', client)
@@ -155,6 +155,13 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         self.assertIn('"on-click-right" = "workstation-popup music";', SOURCE)
         system_views = (ROOT / "scripts" / "waybar" / "system_views.py").read_text(encoding="utf-8")
         self.assertIn("class MusicView(", system_views)
+
+    def test_network_manager_uses_the_shared_popup(self):
+        self.assertIn('"network": lambda request, context, notify:', MANAGER_SOURCE)
+        self.assertIn("build_network_view", MANAGER_SOURCE)
+        self.assertIn('"on-click" = "workstation-popup network";', SOURCE)
+        self.assertIn("pkgs.networkmanager", SOURCE)
+        self.assertIn("class NetworkView(", (ROOT / "scripts" / "waybar" / "system_views.py").read_text(encoding="utf-8"))
 
     def test_tray_is_owned_by_the_shared_gtk4_popup_manager(self):
         self.assertIn('"tray": lambda request, context, notify:', MANAGER_SOURCE)
