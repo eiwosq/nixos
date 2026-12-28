@@ -806,6 +806,7 @@ class NetworkView(_View):
         self.connect_process: subprocess.Popen | None = None
         self.cancel_requested = threading.Event()
         self.connecting = False
+        self.connection_cancellable = False
         self.operation_error = ""
         self.add_title("Network", "Select a connection to inspect it. Selection never connects automatically.")
 
@@ -824,6 +825,9 @@ class NetworkView(_View):
         self.wifi_switch = Gtk.Switch()
         self.wifi_switch.connect("notify::active", self.on_wifi_toggle)
         header.append(self.wifi_switch)
+        scan_button = Gtk.Button(label="Scan")
+        scan_button.connect("clicked", self.scan_networks)
+        header.append(scan_button)
         self.left.append(header)
 
         self.network_list = Gtk.ListBox()
@@ -892,7 +896,7 @@ class NetworkView(_View):
         self.network_state = result
         self.updating = True
         self.wifi_switch.set_active(result["wifi_enabled"])
-        self.wifi_switch.set_sensitive(not self.connecting)
+        self.wifi_switch.set_sensitive(not self.connecting or self.connection_cancellable)
         self.network_list.set_sensitive(result["wifi_enabled"] and not self.connecting)
         ethernet = result["ethernet"]
         if ethernet is None:
@@ -968,14 +972,18 @@ class NetworkView(_View):
         if self.updating or row is None:
             return
         self.selected = row.item
+        self.operation_error = ""
         self.render_details()
+        self.show_error("")
 
     def select_ethernet(self, _button) -> None:
         ethernet = self.network_state.get("ethernet")
         if ethernet is None:
             return
         self.selected = ethernet
+        self.operation_error = ""
         self.render_details()
+        self.show_error("")
 
     def add_detail_label(self, text: str, title: bool = False) -> None:
         label = self.Gtk.Label(label=text)
@@ -1060,19 +1068,21 @@ class NetworkView(_View):
 
     def begin_operation(self, message: str, cancellable: bool = False) -> None:
         self.connecting = True
+        self.connection_cancellable = cancellable
         self.operation_error = ""
         self.progress_label.set_text(message)
         self.progress_box.set_visible(True)
         self.spinner.set_visible(True)
         self.cancel_button.set_visible(cancellable)
         self.spinner.start()
-        self.wifi_switch.set_sensitive(False)
+        self.wifi_switch.set_sensitive(cancellable)
         self.network_list.set_sensitive(False)
         self.ethernet_button.set_sensitive(False)
         self.render_details()
 
     def finish_operation(self, result, error) -> None:
         self.connecting = False
+        self.connection_cancellable = False
         self.connect_process = None
         self.cancel_requested.clear()
         self.spinner.stop()
@@ -1135,19 +1145,46 @@ class NetworkView(_View):
         self.run_worker(operation, self.finish_operation)
 
     def on_wifi_toggle(self, switch, _pspec) -> None:
-        if self.updating or self.connecting:
+        if self.updating:
             return
         enabled = switch.get_active()
-        if not enabled:
+        if self.connecting:
+            if enabled:
+                return
+            # Switching Wi-Fi off is an explicit cancellation of an in-flight
+            # connection. Terminate nmcli first, then disable the radio.
             self.cancel_requested.set()
             process = self.connect_process
             if process is not None and process.poll() is None:
                 process.terminate()
+            self.run_worker(
+                lambda: _nmcli("radio", "wifi", "off"),
+                self.finish_operation,
+            )
+            return
         self.begin_operation("Turning Wi-Fi on…" if enabled else "Turning Wi-Fi off…")
         self.run_worker(
             lambda: _nmcli("radio", "wifi", "on" if enabled else "off"),
             self.finish_operation,
         )
+
+    def scan_networks(self, _button) -> None:
+        if self.connecting or not self.network_state.get("wifi_enabled", False):
+            return
+        self.begin_operation("Scanning nearby Wi-Fi networks…")
+        def scan():
+            _nmcli("device", "wifi", "rescan", timeout=8)
+            return _read_network_state()
+        def finish(result, error):
+            self.connecting = False
+            self.connection_cancellable = False
+            self.spinner.stop()
+            self.spinner.set_visible(False)
+            self.progress_label.set_text("")
+            self.show_error(str(error) if error else "")
+            if error is None:
+                self.finish_refresh(result, None)
+        self.run_worker(scan, finish)
 
     def cancel_connection(self, _button) -> None:
         self.cancel_requested.set()
