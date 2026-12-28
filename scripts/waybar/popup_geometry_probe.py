@@ -109,15 +109,19 @@ def main() -> int:
 
             def draw_caret(_area, cr, _width, _height) -> None:
                 center = placement.caret_x
-                cr.move_to(center, 0)
-                cr.line_to(center - 8, 10)
-                cr.line_to(center + 8, 10)
+                if placement.side == "above":
+                    cr.move_to(center, 10)
+                    cr.line_to(center - 8, 0)
+                    cr.line_to(center + 8, 0)
+                else:
+                    cr.move_to(center, 0)
+                    cr.line_to(center - 8, 10)
+                    cr.line_to(center + 8, 10)
                 cr.close_path()
                 cr.set_source_rgba(0.38, 0.43, 0.52, 1.0)
                 cr.fill()
 
             caret.set_draw_func(draw_caret)
-            root.append(caret)
 
             content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             content.set_margin_start(14)
@@ -147,7 +151,11 @@ def main() -> int:
             content.append(detail)
             content.append(hint)
             content.append(close)
+            if placement.side == "below":
+                root.append(caret)
             root.append(content)
+            if placement.side == "above":
+                root.append(caret)
             self.window.set_child(root)
             self.window.set_default_size(placement.width, placement.height)
 
