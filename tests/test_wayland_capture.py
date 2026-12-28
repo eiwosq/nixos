@@ -146,6 +146,12 @@ class SelectionGeometryTests(unittest.TestCase):
         self.assertIn((secondary_window, "exclusive"), keyboard_modes)
         self.assertIn((main_window, "none"), keyboard_modes)
 
+        instance.Gdk = SimpleNamespace(KEY_Return=13, KEY_KP_Enter=14, KEY_Escape=15)
+        instance.result = None
+        instance.app = SimpleNamespace(quit=lambda: None)
+        self.assertTrue(selector.Selector.key_pressed(instance, None, 13, 0, None, "HDMI-A-1"))
+        self.assertEqual(instance.result["mode"], "region")
+
     def test_enter_without_selection_still_chooses_main_display(self) -> None:
         main = {
             "name": "DP-1",
@@ -265,6 +271,30 @@ class MainDisplayRestrictionTests(unittest.TestCase):
                 recording.select_region(),
                 ((-1700, 100, 800, 600), "HDMI-A-1", "region"),
             )
+
+    def test_start_passes_full_screen_mode_when_selector_uses_main_fallback(self) -> None:
+        settings = recording.default_settings()
+        with (
+            patch.dict(os.environ, {
+                "WAYLAND_DISPLAY": "wayland-1",
+                "SWAYSOCK": "/run/user/1000/sway-ipc.sock",
+                "XDG_RUNTIME_DIR": "/run/user/1000",
+            }),
+            patch.object(recording, "is_active", return_value=False),
+            patch.object(recording, "load_settings", return_value=settings),
+            patch.object(recording, "ensure_output_directory"),
+            patch.object(recording, "audio_capture_sources", return_value=[]),
+            patch.object(
+                recording, "select_region",
+                return_value=((1920, 0, 2560, 1440), "DP-2", "screen"),
+            ),
+            patch.object(recording, "run") as run,
+        ):
+            recording.start("region")
+
+        command = run.call_args.args
+        worker_index = command.index("worker")
+        self.assertEqual(command[worker_index + 1:worker_index + 4], ("screen", "", "DP-2"))
 
     def test_select_region_preserves_main_screen_fallback_mode(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
