@@ -253,7 +253,6 @@ class AudioView(_View):
             self.meter_label.set_tooltip_text(
                 f"Live microphone RMS amplitude: {value:.1f}%"
             )
-        self.notify_content_changed()
         return self.GLib.SOURCE_REMOVE
 
     def stop_meter(self, label: str = "—") -> None:
