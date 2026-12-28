@@ -1,8 +1,10 @@
 diff --git a/src/modules/sni/host.cpp b/src/modules/sni/host.cpp
-index 5cf...0000..5cf...0000 100644
 --- a/src/modules/sni/host.cpp
 +++ b/src/modules/sni/host.cpp
-@@
+@@ -78,11 +78,9 @@ void Host::checkIgnoreList(const std::vector<std::string>& ignore_list,
+     bool should_remove = false;
+ 
+     for (const auto& ignored : ignore_list) {
 -      if (item->bus_name.find(ignored) != std::string::npos ||
 -          item->category.find(ignored) != std::string::npos ||
 -          item->icon_name.find(ignored) != std::string::npos ||
@@ -11,7 +13,13 @@ index 5cf...0000..5cf...0000 100644
 +      if (item->bus_name == ignored || item->category == ignored ||
 +          item->icon_name == ignored || item->id == ignored ||
 +          item->title == ignored) {
-@@
+         spdlog::info(
+             "Host: Ignoring item bus_name='{}', category='{}', icon_name='{}', title='{}' - "
+             "matched pattern '{}'",
+@@ -293,13 +291,6 @@ void Host::addRegisteredItem(const std::string& service) {
+     spdlog::warn("Host: Ignoring service of {} bytes", service.size());
+     return;
+   }
 -  // Check service string directly before parsing
 -  for (const auto& ignored : ignore_list_) {
 -    if (service.find(ignored) != std::string::npos) {
