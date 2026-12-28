@@ -28,7 +28,8 @@ class MusicParsingTests(unittest.TestCase):
     def test_state_parser_preserves_current_song_queue_and_repeat_modes(self):
         outputs = [
             "volume: 47% repeat: on random: off single: on consume: off\n"
-            "[playing] #2/3  0:35/3:20 (17%)\n",
+            "[playing] #2/3  0:35/3:20 (17%)\n"
+            "volume: 47% repeat: on random: off single: on consume: off\n",
             "Second song\tArtist B\t3:20\n",
             "First song\tArtist A\t2:50\n"
             "Second song\tArtist B\t3:20\n"
