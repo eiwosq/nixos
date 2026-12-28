@@ -128,6 +128,39 @@ def context_from_env(env: Mapping[str, str] | None = None) -> AnchorContext:
     return AnchorContext(output_name, output, module, module_name)
 
 
+def rebase_context_to_output(context: AnchorContext, new_output: Rect) -> AnchorContext:
+    """Rebase a live popup anchor when its physical output moves or resizes.
+
+    The horizontal module center is kept at the same relative output position;
+    its vertical offset from the bottom edge is preserved for the bottom Waybar
+    panel. Module dimensions remain in logical pixels.
+    """
+
+    old_output = context.output
+    horizontal_fraction = (
+        (context.module.center_x - old_output.x) / old_output.width
+    )
+    new_center_x = new_output.x + horizontal_fraction * new_output.width
+    new_x = round(new_center_x - context.module.width / 2)
+    bottom_inset = old_output.bottom - context.module.bottom
+    new_y = new_output.bottom - bottom_inset - context.module.height
+
+    new_module = Rect(
+        new_x,
+        new_y,
+        context.module.width,
+        context.module.height,
+    )
+    if not new_module.intersects(new_output):
+        raise ValueError("rebased Waybar module no longer intersects the output")
+    return AnchorContext(
+        output_name=context.output_name,
+        output=new_output,
+        module=new_module,
+        module_name=context.module_name,
+    )
+
+
 def calculate_placement(
     context: AnchorContext,
     requested_width: int,
