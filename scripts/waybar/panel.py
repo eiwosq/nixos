@@ -157,8 +157,6 @@ def update(kind: str, action: str, value: int | None = None) -> None:
             delta = step if action == "up" else -step
             new_value = max(0, current + delta)
             data.update(value=new_value, started_at=now if running else None)
-            if kind == "timer" and not running and new_value > 0:
-                data["preset"] = new_value
             append_history(kind, "duration-change" if kind == "timer" else "adjust", new_value)
         elif action == "set" and kind == "timer" and value is not None:
             new_value = float(value * 60)
@@ -269,12 +267,27 @@ def microphone() -> None:
         print(json.dumps({"text": "󰍬 ?", "tooltip": "Microphone status unavailable"}))
 
 
+def open_timer_settings() -> None:
+    """Open settings only when the timer is not actively counting down."""
+    data = load_state("timer")
+    if data.get("started_at") is not None and effective_value("timer", data, time.time()) > 0:
+        return
+    subprocess.run(
+        ["workstation-popup", "timer"],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+        timeout=5,
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="target", required=True)
     for kind in ("timer", "stopwatch"):
         command = sub.add_parser(kind)
-        command.add_argument("action", choices=["show", "waybar", "toggle", "reset", "up", "down", "set", "copy"])
+        command.add_argument("action", choices=["show", "waybar", "toggle", "reset", "up", "down", "set", "copy", "popup"])
         command.add_argument("minutes", nargs="?", type=int)
     sub.add_parser("history")
     sub.add_parser("microphone")
@@ -293,6 +306,10 @@ def main() -> int:
             set_timer_dialog()
         else:
             update(args.target, "set", args.minutes)
+    elif args.action == "popup":
+        if args.target != "timer":
+            parser.error("popup is only available for the timer")
+        open_timer_settings()
     elif args.action == "copy":
         if args.target != "stopwatch":
             parser.error("copy is only available for the stopwatch")
