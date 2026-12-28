@@ -99,26 +99,6 @@ let
     '';
   };
 
-  trayCommand = pkgs.writeShellApplication {
-    name = "workstation-tray";
-    runtimeInputs = [ pkgs.systemd ];
-    text = ''
-      case "''${1:-}" in
-        toggle) signal=SIGUSR1 ;;
-        manage) signal=SIGUSR2 ;;
-        *) echo "Usage: workstation-tray {toggle|manage}" >&2; exit 2 ;;
-      esac
-      exec systemctl --user kill --signal="$signal" workstation-waybar-tray.service
-    '';
-  };
-
-  # Reuse the locked nwg-panel SNI host and item/menu implementation. Only the
-  # presentation is custom: a GTK Layer Shell popup owns the hidden-item view.
-  trayPython = pkgs.python3.withPackages (pythonPackages: with pythonPackages; [
-    dasbus
-    pygobject3
-  ]);
-
   # GTK4 is used for new popup windows. The GTK3 tray host remains unchanged
   # until its SNI implementation is migrated in the later popup-system stage.
   popupPython = pkgs.python3.withPackages (pythonPackages: [
@@ -181,6 +161,7 @@ let
       pkgs.brightnessctl
       pkgs.ddcutil
       pkgs.power-profiles-daemon
+      pkgs.systemd
     ];
     text = ''
       export GI_TYPELIB_PATH="${popupGiPath}''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
@@ -197,73 +178,6 @@ let
       export WORKSTATION_THEME_YELLOW="${theme.yellow}"
       export WORKSTATION_THEME_INACTIVE_BORDER="${theme.inactiveBorder}"
       exec ${popupPython}/bin/python3 ${../scripts/waybar/popup_manager.py}
-    '';
-  };
-
-  # Ask the GTK3 tray host to close. Retry only while it still owns the
-  # shared lock; a lock held by this manager must not block idempotent opens
-  # or replacement of another manager-owned view.
-  bluetoothPopup = pkgs.writeShellApplication {
-    name = "workstation-bluetooth-popup";
-    runtimeInputs = [ pkgs.systemd ];
-    text = ''
-      systemctl --user kill --signal=SIGWINCH workstation-waybar-tray.service >/dev/null 2>&1 || true
-      attempt=0
-      while [ "$attempt" -lt 20 ]; do
-        if output="$(${popupClient}/bin/workstation-popup bluetooth 2>&1)"; then
-          exit 0
-        fi
-        case "$output" in
-          *"another Waybar popup currently owns the shared popup lock"*)
-            attempt=$((attempt + 1))
-            sleep 0.05
-            ;;
-          *)
-            printf '%s\\n' "$output" >&2
-            exit 1
-            ;;
-        esac
-      done
-      echo "workstation-bluetooth-popup: the GTK3 tray did not release the popup lock" >&2
-      exit 1
-    '';
-  };
-  trayGiPath = lib.makeSearchPath "lib/girepository-1.0" [
-    pkgs.gtk3
-    pkgs.gdk-pixbuf
-    pkgs.glib
-    pkgs.pango
-    pkgs.atk
-    pkgs.gtk-layer-shell
-    pkgs.libdbusmenu-gtk3
-  ];
-
-  trayLibraryPath = lib.makeLibraryPath [
-    pkgs.gtk3
-    pkgs.gdk-pixbuf
-    pkgs.glib
-    pkgs.pango
-    pkgs.atk
-    pkgs.gtk-layer-shell
-    pkgs.libdbusmenu-gtk3
-  ];
-
-  trayHost = pkgs.writeShellApplication {
-    name = "workstation-waybar-tray";
-    runtimeInputs = [
-      trayPython
-      pkgs.nwg-panel
-      pkgs.gtk3
-      pkgs.gtk-layer-shell
-      pkgs.libdbusmenu-gtk3
-      pkgs.systemd
-    ];
-    text = ''
-      export PYTHONPATH="${pkgs.nwg-panel}/${pkgs.python3.sitePackages}''${PYTHONPATH:+:$PYTHONPATH}"
-      export GI_TYPELIB_PATH="${trayGiPath}''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
-      export LD_LIBRARY_PATH="${trayLibraryPath}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-      export GDK_BACKEND=wayland
-      exec ${trayPython}/bin/python3 ${../scripts/waybar/tray_overflow.py}
     '';
   };
 
@@ -286,8 +200,8 @@ let
       "custom/timer"
       "custom/stopwatch"
       "custom/music"
-      "tray"
       "custom/tray-overflow"
+      "tray"
     ];
 
     "modules-center" = [ ];
@@ -431,7 +345,7 @@ let
       interval = 5;
       format = "{text}";
       tooltip = true;
-      "on-click" = "${bluetoothPopup}/bin/workstation-bluetooth-popup";
+      "on-click" = "workstation-popup bluetooth";
       "max-length" = 1;
     };
 
@@ -539,8 +453,7 @@ let
       interval = 3;
       format = "{text}";
       tooltip = true;
-      "on-click" = "workstation-tray toggle";
-      "on-click-right" = "workstation-tray manage";
+      "on-click" = "workstation-popup tray";
     };
 
     clock = {
@@ -557,7 +470,6 @@ in
     popupProbe
     popupClient
     popupManager
-    bluetoothPopup
     pkgs.playerctl
     pkgs.lazydocker
     pkgs.kdePackages.kdeconnect-kde
@@ -571,8 +483,6 @@ in
     brightness
     recordingStatus
     runner
-    trayCommand
-    trayHost
   ];
 
   xdg.configFile."waybar/config".text = builtins.toJSON config;
@@ -808,12 +718,6 @@ in
       Install.WantedBy = [ "sway-session.target" ];
     };
 
-    workstation-waybar-tray = {
-      Unit = {
-        Description = "Wayland StatusNotifier tray overflow host";
-        PartOf = [ "sway-session.target" ];
-        After = [ "sway-session.target" "workstation-waybar.service" ];
-      };
       Service = {
         ExecStart = "${trayHost}/bin/workstation-waybar-tray";
         Restart = "on-failure";
