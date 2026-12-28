@@ -1024,6 +1024,7 @@ class NetworkView(_View):
 
         self.autoconnect = self.Gtk.CheckButton(label="Connect automatically")
         self.autoconnect.set_active(self.connection_autoconnect(item["ssid"]))
+        self.autoconnect.connect("toggled", self.on_autoconnect_toggled, item)
         self.autoconnect.set_sensitive(not self.connecting)
         self.details.append(self.autoconnect)
 
@@ -1069,6 +1070,40 @@ class NetworkView(_View):
         button.connect("clicked", self.on_ethernet_action, item)
         self.details.append(button)
 
+    def on_autoconnect_toggled(self, checkbox, item) -> None:
+        if self.updating or not item.get("connected"):
+            return
+        active = next(
+            (
+                connection for connection in self.network_state.get("active", [])
+                if connection["type"] in {"802-11-wireless", "wifi"}
+                and connection["name"] == item["ssid"]
+            ),
+            None,
+        )
+        if active is None:
+            self.show_error("Could not find the active Wi-Fi profile to update autoconnect.")
+            return
+        enabled = checkbox.get_active()
+        self.run_worker(
+            lambda: _nmcli(
+                "connection", "modify", active["uuid"],
+                "connection.autoconnect", "yes" if enabled else "no",
+            ),
+            lambda _result, error: self.finish_autoconnect(error, item, enabled),
+        )
+
+    def finish_autoconnect(self, error, item, enabled: bool) -> None:
+        if error:
+            self.operation_error = str(error)
+            self.show_error(self.operation_error)
+            return
+        self.operation_error = ""
+        for profile in self.network_state.get("saved_connections", []):
+            if profile["name"] == item["ssid"] and profile["type"] in {"802-11-wireless", "wifi"}:
+                profile["autoconnect"] = enabled
+        self.show_error("")
+
     def connection_autoconnect(self, ssid: str) -> bool:
         return any(
             profile["name"] == ssid
@@ -1107,10 +1142,18 @@ class NetworkView(_View):
     def on_wifi_action(self, _button, item) -> None:
         if item["connected"]:
             self.begin_operation("Disconnecting…")
-            self.run_worker(
-                lambda: _nmcli("connection", "down", "id", item["ssid"]),
-                self.finish_operation,
-            )
+            def disconnect():
+                devices = self._device_snapshot()
+                target = next(
+                    (device["device"] for device in devices
+                     if device["type"] in {"wifi", "802-11-wireless"}
+                     and device["state"].casefold() == "connected"),
+                    None,
+                )
+                if target is None:
+                    raise RuntimeError("The connected Wi-Fi interface could not be found")
+                return _nmcli("device", "disconnect", target)
+            self.run_worker(disconnect, self.finish_operation)
             return
         password = self.password_entry.get_text() if self.password_entry else ""
         secure = item["security"] not in {"", "Open"}
