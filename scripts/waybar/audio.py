@@ -168,7 +168,15 @@ def advanced(target: str) -> None:
     )
 
 
-def apply(target: str, shown: Device, selected: Device, operation: str, value: int | None) -> str | None:
+def apply(
+    target: str,
+    shown: Device,
+    selected: Device,
+    operation: str,
+    value: int | None,
+    *,
+    maximum: int = 100,
+) -> str | None:
     available = devices(target)
     current = current_device(target, available)
     selected_now = next((d for d in available if d.identity == selected.identity), None)
@@ -185,9 +193,12 @@ def apply(target: str, shown: Device, selected: Device, operation: str, value: i
     if operation == "mute":
         return None if execute("wpctl", "set-mute", str(current.ident), "toggle") else "Could not change mute state."
     if operation == "gain":
-        if value is None or not 0 <= value <= 100:
+        if value is None or isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= maximum:
             return "Invalid volume or gain."
-        return None if execute("wpctl", "set-volume", "-l", "1.0", str(current.ident), f"{value}%") else "Could not set the level."
+        if maximum not in (100, 150):
+            return "Unsupported volume or gain limit."
+        limit = f"{maximum / 100:.2f}"
+        return None if execute("wpctl", "set-volume", "-l", limit, str(current.ident), f"{value}%") else "Could not set the level."
     return "Unknown audio operation."
 
 
