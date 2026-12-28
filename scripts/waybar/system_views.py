@@ -660,6 +660,27 @@ def _read_network_state() -> dict[str, Any]:
     except (OSError, RuntimeError, subprocess.TimeoutExpired):
         pass
 
+    saved_raw = _nmcli(
+        "-t", "-e", "yes", "-f", "UUID,NAME,TYPE,AUTOCONNECT", "connection", "show"
+    )
+    saved_connections = []
+    for line in saved_raw.splitlines():
+        fields = _nmcli_fields(line)
+        if len(fields) >= 4:
+            saved_connections.append({
+                "uuid": fields[0],
+                "name": fields[1],
+                "type": fields[2],
+                "autoconnect": fields[3].casefold() == "yes",
+            })
+    if ethernet is not None:
+        try:
+            ethernet["ipv4"] = _nmcli(
+                "-g", "IP4.ADDRESS", "device", "show", ethernet["device"]
+            ).replace("\n", ", ")
+        except (OSError, RuntimeError, subprocess.TimeoutExpired):
+            ethernet["ipv4"] = ""
+
     active_raw = _nmcli(
         "-t", "-e", "yes", "-f", "UUID,NAME,TYPE,DEVICE", "connection", "show", "--active"
     )
@@ -678,6 +699,7 @@ def _read_network_state() -> dict[str, Any]:
         "wifi": wifi,
         "ethernet": ethernet,
         "connectivity": connectivity,
+        "saved_connections": saved_connections,
         "active": active,
     }
 
@@ -697,6 +719,9 @@ def _nmcli_connect_wifi(
     if password:
         command.insert(1, "--ask")
     master, slave = pty.openpty()
+    terminal = termios.tcgetattr(slave)
+    terminal[3] &= ~termios.ECHO
+    termios.tcsetattr(slave, termios.TCSANOW, terminal)
     process = subprocess.Popen(
         command,
         stdin=slave,
@@ -781,6 +806,7 @@ class NetworkView(_View):
         self.connect_process: subprocess.Popen | None = None
         self.cancel_requested = threading.Event()
         self.connecting = False
+        self.operation_error = ""
         self.add_title("Network", "Select a connection to inspect it. Selection never connects automatically.")
 
         panes = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
@@ -831,7 +857,10 @@ class NetworkView(_View):
         self.cancel_button = Gtk.Button(label="Cancel")
         self.cancel_button.connect("clicked", self.cancel_connection)
         self.progress_box.append(self.cancel_button)
-        self.progress_box.set_visible(False)
+        self.progress_box.set_visible(True)
+        self.spinner.set_visible(False)
+        self.cancel_button.set_visible(False)
+        self.progress_label.set_text("")
         self.right.append(self.progress_box)
 
         footer = Gtk.Button(label="Open Network settings")
@@ -899,8 +928,19 @@ class NetworkView(_View):
             self.selected = ethernet
         if self.selected is None and ethernet is not None:
             self.selected = ethernet if not result["wifi"] else None
+        self.updating = True
+        selected_row = next(
+            (row for row, item in getattr(self, "wifi_rows", [])
+             if self.selected and self.selected.get("kind") == "wifi"
+             and item["ssid"] == self.selected.get("ssid")
+             and item["security"] == self.selected.get("security")),
+            None,
+        )
+        if selected_row is not None:
+            self.network_list.select_row(selected_row)
+        self.updating = False
         self.render_details()
-        self.show_error("")
+        self.show_error(self.operation_error)
 
     def make_wifi_row(self, item: dict[str, Any]):
         row = self.Gtk.ListBoxRow()
@@ -996,30 +1036,35 @@ class NetworkView(_View):
         self.add_detail_label("Ethernet", True)
         self.add_detail_label(f"Interface: {item['device']}")
         self.add_detail_label(f"Connection: {item['connection'] or 'Not connected'}")
-        self.add_detail_label("Connected" if connected else "Disconnected")
+        self.add_detail_label(f"IPv4: {item.get('ipv4') or 'No IP address'}")
+        connectivity = self.network_state.get("connectivity", "unknown")
+        if connected and connectivity == "full":
+            state = "Connected · Internet available"
+        elif connected:
+            state = "Connected · No internet access" if connectivity in {"none", "limited", "portal"} else "Connected · Internet status unknown"
+        else:
+            state = "Disconnected"
+        self.add_detail_label(state)
         button = self.Gtk.Button(label="Disconnect" if connected else "Connect")
         button.set_sensitive(not self.connecting)
         button.connect("clicked", self.on_ethernet_action, item)
         self.details.append(button)
 
     def connection_autoconnect(self, ssid: str) -> bool:
-        try:
-            rows = _nmcli("-t", "-e", "yes", "-f", "UUID,NAME,TYPE", "connection", "show")
-        except (OSError, RuntimeError, subprocess.TimeoutExpired):
-            return False
-        for line in rows.splitlines():
-            fields = _nmcli_fields(line)
-            if len(fields) >= 3 and fields[1] == ssid and fields[2] in {"802-11-wireless", "wifi"}:
-                try:
-                    return _nmcli("-g", "connection.autoconnect", "connection", "show", fields[0]).lower() == "yes"
-                except (OSError, RuntimeError, subprocess.TimeoutExpired):
-                    return False
-        return False
+        return any(
+            profile["name"] == ssid
+            and profile["type"] in {"802-11-wireless", "wifi"}
+            and profile["autoconnect"]
+            for profile in self.network_state.get("saved_connections", [])
+        )
 
-    def begin_operation(self, message: str) -> None:
+    def begin_operation(self, message: str, cancellable: bool = False) -> None:
         self.connecting = True
+        self.operation_error = ""
         self.progress_label.set_text(message)
         self.progress_box.set_visible(True)
+        self.spinner.set_visible(True)
+        self.cancel_button.set_visible(cancellable)
         self.spinner.start()
         self.wifi_switch.set_sensitive(False)
         self.network_list.set_sensitive(False)
@@ -1031,8 +1076,11 @@ class NetworkView(_View):
         self.connect_process = None
         self.cancel_requested.clear()
         self.spinner.stop()
-        self.progress_box.set_visible(False)
-        self.show_error(str(error) if error else "")
+        self.progress_label.set_text("")
+        self.spinner.set_visible(False)
+        self.cancel_button.set_visible(False)
+        self.operation_error = str(error) if error else ""
+        self.show_error(self.operation_error)
         self.refresh()
 
     def on_wifi_action(self, _button, item) -> None:
@@ -1049,7 +1097,7 @@ class NetworkView(_View):
             self.show_error("Enter the Wi-Fi password.")
             return
         autoconnect = self.autoconnect.get_active()
-        self.begin_operation("Connecting…")
+        self.begin_operation("Connecting…", cancellable=True)
 
         def operation():
             wifi_devices = [
@@ -1108,7 +1156,9 @@ class NetworkView(_View):
             process.terminate()
         self.connecting = False
         self.spinner.stop()
-        self.progress_box.set_visible(False)
+        self.progress_label.set_text("")
+        self.spinner.set_visible(False)
+        self.cancel_button.set_visible(False)
         self.show_error("Connection attempt cancelled.")
         self.refresh()
 
