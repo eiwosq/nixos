@@ -145,5 +145,22 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         self.assertIn("popupProbe", packages)
 
 
+    def test_popup_manager_is_packaged_and_started_with_sway(self):
+        self.assertIn('name = "workstation-waybar-popup-manager";', SOURCE)
+        self.assertIn("../scripts/waybar/popup_manager.py", SOURCE)
+        self.assertIn('export WORKSTATION_THEME_BACKGROUND="${theme.background}"', SOURCE)
+
+        packages = SOURCE.split("  home.packages = [", 1)[1].split("  ];", 1)[0]
+        self.assertIn("popupManager", packages)
+
+        services = SOURCE.split("  systemd.user.services = {", 1)[1]
+        popup_service = services.split("    workstation-waybar = {", 1)[0]
+        self.assertIn('ExecStart = "${popupManager}/bin/workstation-waybar-popup-manager";', popup_service)
+        self.assertIn('PartOf = [ "sway-session.target" ];', popup_service)
+        self.assertIn('Install.WantedBy = [ "sway-session.target" ];', popup_service)
+        # Keep the existing Bluetooth popup command until that view is migrated.
+        self.assertIn('"on-click" = "${bluetoothPopup}/bin/workstation-bluetooth-popup";', SOURCE)
+
+
 if __name__ == "__main__":
     unittest.main()
