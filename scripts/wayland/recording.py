@@ -21,7 +21,129 @@ RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
 STAMP = RUNTIME / f"{UNIT}.json"
 STOP = False
 PAUSE_TOGGLE = False
-GEOMETRY = re.compile(r"^\s*(-?\d+),(-?\d+)\s+(\d+)x(\d+)\s*$")
+GEOMETRY = re.compile(r"^\\s*(-?\\d+),(-?\\d+)\\s+(\\d+)x(\\d+)\\s*$")
+
+QUALITY_PRESETS = {
+    "720p30": {"label": "720p at 30 FPS", "fps": 30, "height": 720},
+    "1080p30": {"label": "1080p at 30 FPS", "fps": 30, "height": 1080},
+    "1080p60": {"label": "1080p at 60 FPS", "fps": 60, "height": 1080},
+    "1440p30": {"label": "1440p at 30 FPS", "fps": 30, "height": 1440},
+}
+
+
+def settings_path() -> Path:
+    config = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+    return config / "workstation" / "recording.json"
+
+
+def default_settings() -> dict[str, Any]:
+    return {
+        "record_microphone": False,
+        "record_system_audio": False,
+        "quality": "1080p30",
+        "countdown": False,
+        "output_dir": str(Path.home() / "Videos" / "Screen Recordings"),
+    }
+
+
+def validate_settings(value: Any) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise ValueError("recording settings must be a JSON object")
+    defaults = default_settings()
+    for key in ("record_microphone", "record_system_audio", "countdown"):
+        if key in value and not isinstance(value[key], bool):
+            raise ValueError(f"{key} must be true or false")
+    quality = value.get("quality", defaults["quality"])
+    if quality not in QUALITY_PRESETS:
+        raise ValueError("unknown recording quality preset")
+    output_dir = value.get("output_dir", defaults["output_dir"])
+    if not isinstance(output_dir, str) or not output_dir.strip() or "\\0" in output_dir:
+        raise ValueError("recording output directory must be a non-empty path")
+    directory = Path(output_dir).expanduser()
+    if not directory.is_absolute():
+        raise ValueError("recording output directory must be an absolute path")
+    return {
+        "record_microphone": value.get("record_microphone", defaults["record_microphone"]),
+        "record_system_audio": value.get("record_system_audio", defaults["record_system_audio"]),
+        "quality": quality,
+        "countdown": value.get("countdown", defaults["countdown"]),
+        "output_dir": str(directory),
+    }
+
+
+def load_settings() -> dict[str, Any]:
+    path = settings_path()
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return default_settings()
+    except (OSError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"Cannot read recording settings from {path}: {error}") from error
+    return validate_settings(value)
+
+
+def save_settings(value: Any) -> dict[str, Any]:
+    data = validate_settings(value)
+    path = settings_path()
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    os.chmod(path.parent, 0o700)
+    temporary_fd, temporary_name = tempfile.mkstemp(
+        prefix=".recording-settings-", suffix=".tmp", dir=path.parent
+    )
+    temporary = Path(temporary_name)
+    try:
+        os.fchmod(temporary_fd, 0o600)
+        with os.fdopen(temporary_fd, "w", encoding="utf-8") as stream:
+            json.dump(data, stream, ensure_ascii=False, indent=2)
+            stream.write("\\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+        os.chmod(path, 0o600)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return data
+
+
+def ensure_output_directory(value: str) -> Path:
+    directory = Path(value).expanduser()
+    directory.mkdir(parents=True, exist_ok=True)
+    if not directory.is_dir():
+        raise RuntimeError(f"Recording output path is not a directory: {directory}")
+    try:
+        with tempfile.NamedTemporaryFile(
+            prefix=".workstation-recording-test-", dir=directory, delete=True
+        ):
+            pass
+    except OSError as error:
+        raise RuntimeError(f"Recording output directory is not writable: {directory}: {error}") from error
+    return directory
+
+
+def audio_capture_sources(settings: dict[str, Any]) -> list[str]:
+    enabled = settings["record_microphone"] or settings["record_system_audio"]
+    if not enabled:
+        return []
+
+    available_result = run("pactl", "list", "short", "sources", timeout=5)
+    available = {
+        fields[1]
+        for line in available_result.stdout.splitlines()
+        if len(fields := line.split()) >= 2
+    }
+    sources: list[str] = []
+    if settings["record_microphone"]:
+        microphone = run("pactl", "get-default-source", timeout=5).stdout.strip()
+        if not microphone or microphone.endswith(".monitor") or microphone not in available:
+            raise RuntimeError("The default microphone source is unavailable in PipeWire/PulseAudio")
+        sources.append(microphone)
+    if settings["record_system_audio"]:
+        sink = run("pactl", "get-default-sink", timeout=5).stdout.strip()
+        monitor = f"{sink}.monitor" if sink else ""
+        if not sink or monitor not in available:
+            raise RuntimeError("The default output monitor source is unavailable for system-audio capture")
+        sources.append(monitor)
+    return sources
 
 
 def run(*args: str, check: bool = True, timeout: int = 8) -> subprocess.CompletedProcess:
