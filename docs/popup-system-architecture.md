@@ -1,6 +1,6 @@
 # Waybar Popup System — shared manager architecture
 
-**Status:** Stage A manager and Stage B measured-geometry/work-area source are implemented and declared in the active Home Manager Waybar module. Only the diagnostic view is registered; production backend views are not yet migrated. Tests, Nix evaluation/build and Sway/GTK runtime acceptance remain pending.
+**Status:** Stage A manager, Stage B measured-geometry/work-area source and the Stage C Bluetooth content-view migration are implemented and declared in the active Home Manager Waybar module. The diagnostic and Bluetooth views are registered. Automated tests, Nix evaluation/build and Sway/GTK runtime acceptance remain pending; Stage C is source-integrated but not yet runtime-accepted.
 
 ## 1. Goal and constraints
 
