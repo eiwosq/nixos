@@ -1,0 +1,215 @@
+# Waybar Popup System — shared manager architecture
+
+**Status:** architecture decision for the next implementation phase. This document describes the target design; it is not evidence that the manager or IPC service has been implemented.
+
+## 1. Goal and constraints
+
+Provide one shared popup infrastructure for the Waybar modules that own compact controls. A popup must be anchored to the module that invoked it, remain on that module's output, fit inside the available output area, use the Atom One Dark visual language, and close on Escape, outside click, or focus loss.
+
+The approved user-facing behavior remains defined by [requirements.md](requirements.md), especially its shared popup behavior and individual module sections. This document defines the internal architecture only.
+
+Non-negotiable constraints:
+
+- At most one Waybar popup may be visible at a time.
+- New module popups must not each implement their own window, geometry, focus handling, theme setup, or inter-popup lock.
+- Do not replace or silently change the existing approved module behavior while introducing the infrastructure.
+- Keep blocking device and process operations away from the GTK main loop.
+- Keep mutable settings and runtime data outside the Nix store.
+- Keep GTK4 + gtk4-layer-shell for the common popup surface. The existing GTK3 tray host is a special migration case and must not be embedded into GTK4 or discarded without a separate implementation decision.
+- Use the patched Waybar 0.16.0 event-command geometry contract. Do not infer a popup anchor from module order, text width, output name alone, or hard-coded screen coordinates.
+
+## 2. Component model
+
+The target runtime consists of three layers.
+
+### Waybar event launcher
+
+A small command, exposed as `workstation-popup`, is assigned to a module's click action. Waybar's patched event command provides the `WAYBAR_*` geometry environment.
+
+The launcher:
+
+1. Validates the requested view against a fixed allowlist.
+2. Parses the geometry with the existing `popup_geometry.context_from_env()` helper.
+3. Serializes a versioned request.
+4. Connects to the per-session Unix-domain socket.
+5. Returns a clear non-zero result if the manager cannot be reached or rejects the request.
+
+The launcher does not import GTK, create windows, execute arbitrary commands received from IPC, or retain popup state.
+
+### Popup Manager service
+
+A single user service runs inside the Sway session. It owns:
+
+- the Unix-domain control socket;
+- the one active popup window;
+- GTK4 Layer Shell initialization and monitor assignment;
+- shared window lifecycle and dismissal behavior;
+- shared geometry, caret, and theme adapters;
+- popup view registration and replacement;
+- orderly shutdown and socket cleanup.
+
+The service is the only component allowed to create the common GTK4 popup surface. A GTK main-loop callback performs all GTK changes. Socket I/O and blocking backend calls must not block that loop.
+
+The initial implementation should use one manager process and one window, not one process per view. Start it with the Sway session through a dedicated `systemd --user` service. Do not add a second independent popup daemon or retain per-view flock files as the long-term ownership mechanism.
+
+### Popup views
+
+Each view owns only its content and domain behavior. It must not create its own top-level window or implement a competing geometry/focus/lock mechanism.
+
+A view has a stable identifier and a small lifecycle interface:
+
+- construct its GTK content;
+- report its preferred width and height constraints;
+- update its content from asynchronous backend results;
+- respond when the available content height changes, usually by constraining an internal scroller;
+- release timers, signal subscriptions and worker tasks when closed.
+
+The manager owns the window shell, caret, monitor, placement, keyboard handling, dismissal and shared styling. Domain backends remain separate modules and are called by views through bounded, asynchronous operations.
+
+## 3. IPC contract
+
+Use a local Unix-domain stream socket at:
+
+```text
+$XDG_RUNTIME_DIR/workstation-waybar-popup/control.sock
+```
+
+The socket directory must be owned by the current user with mode `0700`; the socket must use mode `0600`. Do not follow symlinks or delete an existing path unless it is confirmed to be a stale socket owned by the current UID. Apply a strict request-size limit and a short read/write timeout.
+
+Protocol version 1 is newline-delimited UTF-8 JSON. The first operation is `open`:
+
+```json
+{
+  "version": 1,
+  "action": "open",
+  "view": "bluetooth",
+  "anchor": {
+    "output_name": "DP-1",
+    "output": {"x": -1920, "y": 0, "width": 1920, "height": 1080},
+    "module_name": "custom/bluetooth",
+    "module": {"x": -1840, "y": 1048, "width": 64, "height": 25}
+  }
+}
+```
+
+The exact schema is validated on both sides. Reject unknown protocol versions, unknown actions, unregistered view identifiers, missing or non-integer geometry values, non-positive rectangles, and module rectangles that do not intersect their reported output. The client must not be able to request a shell command, Python import path, arbitrary executable, or arbitrary file path.
+
+A successful response is a small JSON object containing `version`, `ok`, and a stable result such as `opened`, `already-open`, or `replaced`. Errors return `ok: false` and a concise diagnostic. Responses must not include credentials, device identifiers beyond what the selected view already needs, or internal tracebacks.
+
+### Open semantics
+
+Preserve current behavior while centralizing ownership:
+
+- If the same view is already open for the same module/output, a repeated `open` request is idempotent; it does not create another window or unexpectedly close the current popup.
+- If a different view or a different anchor is requested, close the current view cleanly and replace it with the requested view.
+- Explicit dismissal remains Escape, outside click, or loss of focus. Compact popups do not have a close X.
+- The manager never allows two view windows to coexist.
+
+These semantics avoid inventing a click-to-toggle interaction that is not required by the approved specification and differs from the current Bluetooth popup behavior.
+
+## 4. Geometry and monitor handling
+
+Reuse `scripts/waybar/popup_geometry.py`; do not fork a second placement algorithm.
+
+The manager must:
+
+1. Parse the exact Waybar module/output geometry supplied by the event launcher.
+2. Find exactly one GDK monitor whose connector matches `output_name`. If no unique match exists, reject the request; never fall back to the primary or first monitor.
+3. Measure the view after its GTK content and width constraints are established.
+4. Calculate output-local GTK Layer Shell margins and caret coordinates from the real measured dimensions.
+5. Keep the complete surface within the usable output bounds. If it cannot fit, constrain the view and require its long content to scroll internally. If even the shell's minimum size cannot fit, show a bounded error or refuse to open rather than allowing the window to escape the output.
+6. Recalculate after view content changes and after relevant monitor/output geometry changes.
+7. Preserve support for negative compositor-global output origins and logical-pixel coordinates.
+
+The existing geometry helper currently uses the output rectangle as its placement bounds and the Bluetooth view supplies estimated dimensions. The manager implementation must make the usable-area and post-layout measurement contract explicit. Do not silently claim that the existing helper already handles all work-area and dynamic-layout cases.
+
+## 5. Window lifecycle and threading
+
+The manager is the single owner of popup visibility.
+
+- GTK construction, updates, resizing, positioning and destruction run only on the GTK main thread.
+- The socket listener validates and decodes requests off the GTK thread, then dispatches accepted operations through GLib's main context.
+- Backend calls that can block use bounded subprocess timeouts and worker threads or an asynchronous API. Worker results return through the GLib main context.
+- On close, the manager calls the view's cleanup hook, cancels GLib sources, removes signal handlers where needed, destroys the window, and clears the active-view reference.
+- On service termination, stop accepting clients, close the active view/window, close the socket, and remove only the socket path created by this process.
+- A crashed manager must not leave a permanent lock. The socket is the single ownership endpoint; the operating system releases it with the process.
+
+## 6. GTK4 view contract
+
+The initial Python interface should remain deliberately small. Use a registry mapping stable identifiers to view factories; never use an IPC value as a Python module name or class name.
+
+Conceptually:
+
+```python
+class PopupView:
+    view_id: str
+
+    def build(self, context) -> Gtk.Widget: ...
+    def preferred_width(self) -> int: ...
+    def measure_height(self, width: int) -> int: ...
+    def set_available_height(self, height: int) -> None: ...
+    def close(self) -> None: ...
+```
+
+The final signatures may be adjusted to PyGObject conventions, but preserve the ownership boundary: views return content widgets and never own the top-level window.
+
+The common shell supplies the consistent background, border, typography, caret and spacing. It consumes the existing centralized One Dark theme values; it must not introduce a second palette.
+
+## 7. Rollout and acceptance gates
+
+Implement in small commits. Keep the current Bluetooth popup and tray overflow working until each replacement has passed its own tests.
+
+### Stage A — transport and lifecycle skeleton
+
+- Add the IPC protocol/schema validation and pure unit tests.
+- Add the Unix-socket client and manager service.
+- Add stale-socket, permissions, request-size, malformed JSON, timeout and shutdown tests.
+- Add a minimal diagnostic/test view to verify open, idempotent open, replacement, Escape and focus dismissal.
+- Package the client/service in Home Manager and start the service with the Sway session.
+- Keep current Bluetooth and tray click actions untouched.
+
+**Exit gate:** the diagnostic view opens only on the invoking output and position; repeated requests do not create duplicate windows; a second view replaces the first; dismissal and service restart clean up correctly.
+
+### Stage B — shared shell and geometry acceptance
+
+- Move output matching, geometry measurement, caret drawing, available-height handling, theme and dismissal into the manager.
+- Add tests for protocol-to-anchor conversion, negative output origins, edge clamping, above/below placement, constrained height and no-space failure.
+- Confirm the GTK4 Layer Shell API behavior against the pinned Nixpkgs revision.
+- Build the package and run the probe under Sway before migrating production views.
+
+**Exit gate:** the measured window and caret stay inside the correct output at left/right edges, with negative monitor origins and after output geometry changes.
+
+### Stage C — Bluetooth migration
+
+- Turn `bluetooth_popup.py` into a registered content view; retain `bluetooth_control.py` as the domain backend.
+- Remove the Bluetooth-specific window, file lock and duplicate geometry/focus implementation.
+- Keep the exact approved paired-device scope, power control, connection states, internal scrolling and Blueman Manager action.
+
+**Exit gate:** Bluetooth behavior is unchanged, but all window ownership and dismissal are provided by Popup Manager.
+
+### Stage D — tray architecture decision and integration
+
+The current overflow implementation is a GTK3 widget built around the SNI host from `nwg-panel`. GTK3 widgets cannot be embedded directly into a GTK4 popup. Before implementation, inspect the pinned `nwg-panel` SNI host/model/menu code and decide whether to reuse only its D-Bus/SNI model layer with a new GTK4 view, or retain a carefully bounded external host while the full drag-and-drop behavior is developed. Do not preserve the current Manage-button UI as the final design; the approved interaction is drag-and-drop and persistent user-owned ordering/visibility.
+
+**Exit gate:** actual registered SNI items are presented in one manager-owned popup, drag/drop and ordering work in both directions, the arrow remains fixed, and no application is restarted when an item moves.
+
+### Stage E — remaining popup views
+
+Migrate and implement views in this order:
+
+1. Output audio and microphone.
+2. Brightness and power profile.
+3. Timer settings and calendar.
+4. Recording settings.
+5. Music Manager (independent playlist and current-track panes).
+6. Network Manager (independent Wi-Fi list and detail panes).
+
+Keep each domain backend separate. Reuse existing scripts where their behavior matches the requirements; do not preserve obsolete YAD menus or introduce a parallel settings application.
+
+### Final validation
+
+- Run the repository Python compilation and full unit suite at the integration checkpoint.
+- Parse/evaluate the audit Flake and inspect the build plan; run the opt-in full build only at the agreed full-validation point.
+- Keep the manual-dispatch-only workflow policy in `AGENTS.md`.
+- Perform Sway/GTK4 runtime acceptance on the physical workstation when available. Do not use the evaluation-only `nixosConfigurations.audit` as a boot or activation target.
+- Update `PROJECT_STATUS.md`, this document and the relevant module audit after each implementation stage. Distinguish source review, tests, evaluation, build and physical runtime acceptance.
