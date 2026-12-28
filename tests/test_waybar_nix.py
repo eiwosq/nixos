@@ -138,7 +138,17 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         self.assertIn("popupClient", packages)
         client = (ROOT / "scripts" / "waybar" / "popup_client.py").read_text(encoding="utf-8")
         self.assertIn('"audio-output", "microphone", "brightness", "power-profile", "timer", "calendar"', client)
-        self.assertIn('\"on-click\" = "${bluetoothPopup}/bin/workstation-bluetooth-popup";', SOURCE)
+        self.assertIn('"on-click" = "workstation-popup bluetooth";', SOURCE)
+
+    def test_popup_client_and_manager_allowlists_match(self):
+        client = (ROOT / "scripts" / "waybar" / "popup_client.py").read_text(encoding="utf-8")
+        for view in (
+            "diagnostic", "bluetooth", "audio-output", "microphone",
+            "brightness", "power-profile", "timer", "calendar", "tray",
+        ):
+            with self.subTest(view=view):
+                self.assertIn(f'"{view}"', client)
+                self.assertIn(f'"{view}"', MANAGER_SOURCE)
 
     def test_tray_is_owned_by_the_shared_gtk4_popup_manager(self):
         self.assertIn('"tray": lambda request, context, notify:', MANAGER_SOURCE)
