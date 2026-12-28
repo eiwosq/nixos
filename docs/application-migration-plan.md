@@ -42,7 +42,7 @@ Multimedia does not require a separate settings-migration phase. Add the needed 
 
 | Package / group | Current state | Action |
 |---|---|---|
-| MPD / rmpc | Packages mpd and rmpc are declared in active home/multimedia.nix | MPD user service, final music path/library setup and mpd-mpris bridge remain deferred to the music integration step. |
+| MPD / rmpc | Packages are declared in active home/multimedia.nix; the per-user MPD service uses ~/Music, enables automatic library updates and outputs through PipeWire's PulseAudio interface; mpd-mpris is enabled; Home Manager creates the music directory | Runtime acceptance: verify service startup, initial library scan, playback, PipeWire routing, MPRIS discovery and GTK4 Music Manager interactions. Contents of ~/Music remain user data and are not migrated by Nix. |
 | mpv / nsxiv | Already provided through Yazi's runtime dependencies and MIME openers | No further migration work required for package availability. |
 | OBS Studio | obs-studio package is declared in active home/multimedia.nix | Package-only; do not activate migrated profiles/scenes or Windows device IDs in this phase. |
 | GIMP | gimp package is declared in active home/multimedia.nix | Package-only; legacy first-launch seed activation remains separate. |
@@ -52,7 +52,7 @@ Multimedia does not require a separate settings-migration phase. Add the needed 
 | KDE Kamoso | Approved camera application; not yet declared in the active profile | Add `kdePackages.kamoso` as a package-only application for camera preview, photos and video. Do not import Windows state or treat it as a privacy-control module. | Test device enumeration, live preview, photo capture and video recording with the physical camera. |
 | Audacity | Approved microphone/audio recording application; not yet declared in the active profile | Add `audacity` as a package-only application. Use PipeWire/PulseAudio input selection; do not change default system devices or migrate old profiles. | Test recording from the intended microphone, source selection, playback and export. |
 
-**Completed source integration:** the package-only module `home/multimedia.nix` is active and declares MPD, rmpc, OBS Studio, GIMP, Parabolic and yt-dlp. mpv/nsxiv and FFmpeg/recorder dependencies were already covered by Yazi and Wayland capture modules. MPD service/MPRIS setup and mutable application settings remain outside this phase.
+**Completed source integration:** `home/multimedia.nix` is active. It declares MPD, rmpc, OBS Studio, GIMP, Parabolic and yt-dlp; configures the per-user MPD service with `~/Music`, automatic library updates and PipeWire PulseAudio output; enables `mpd-mpris`; and creates the music directory through Home Manager activation. The GTK4 Music Manager is registered in the shared Waybar Popup Manager and is opened from the music module's right-click action. mpv/nsxiv and FFmpeg/recorder dependencies are covered by Yazi and Wayland capture modules. No legacy MPD database or other application profiles are imported. Service startup, initial indexing, playback, MPRIS discovery, Nix evaluation/build and physical audio behavior remain unverified.
 
 **Additional optional utility:** Qpwgraph is a candidate for advanced PipeWire graph/routing inspection only; do not add it by default while Waybar and `pavucontrol` cover normal audio operations.
 
