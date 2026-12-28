@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "waybar"))
 
 from popup_manager_core import RepositionGate, classify_open_request, request_signature  # noqa: E402
-from popup_manager import _context_from_request  # noqa: E402
+from popup_manager import PopupView, _context_from_request  # noqa: E402
 
 
 def request(
@@ -123,6 +123,28 @@ class RepositionGateTests(unittest.TestCase):
         self.assertIsNone(gate.pending_generation)
         self.assertFalse(gate.dirty)
         self.assertTrue(gate.begin(21))
+
+
+
+class PopupViewLifecycleTests(unittest.TestCase):
+    def test_close_callback_runs_exactly_once(self):
+        closed = []
+        view = PopupView(
+            widget=object(),
+            close_callback=lambda: closed.append("closed"),
+        )
+
+        view.close()
+        view.close()
+
+        self.assertEqual(closed, ["closed"])
+
+    def test_view_without_backend_cleanup_can_close(self):
+        view = PopupView(widget=object())
+
+        view.close()
+
+        self.assertTrue(view._closed)
 
 
 
