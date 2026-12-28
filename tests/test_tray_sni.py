@@ -9,7 +9,11 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "waybar"))
 
-from tray_sni import TrayItem, split_service  # noqa: E402
+from tray_sni import (  # noqa: E402
+    TrayItem,
+    is_sni_update_signal,
+    split_service,
+)
 
 
 class TraySniIdentityTests(unittest.TestCase):
@@ -47,6 +51,21 @@ class TraySniIdentityTests(unittest.TestCase):
         item = TrayItem("service", ":1.2", "/StatusNotifierItem")
         item.properties["ToolTip"] = ("", b"image", "Chat", "Unread messages")
         self.assertEqual(item.tooltip, "Chat\nUnread messages")
+
+    def test_standard_sni_property_signals_are_recognized(self):
+        for signal in (
+            "NewIcon",
+            "NewAttentionIcon",
+            "NewOverlayIcon",
+            "NewToolTip",
+            "NewTitle",
+            "NewStatus",
+            "NewIconThemePath",
+        ):
+            with self.subTest(signal=signal):
+                self.assertTrue(is_sni_update_signal(signal))
+        self.assertFalse(is_sni_update_signal("UnknownSignal"))
+        self.assertFalse(is_sni_update_signal(None))
 
 
 if __name__ == "__main__":
