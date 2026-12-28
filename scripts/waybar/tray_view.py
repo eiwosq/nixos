@@ -1,0 +1,262 @@
+"""GTK4 view for hidden StatusNotifierItems."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import subprocess
+import threading
+from typing import Any
+
+import tray_state
+from tray_sni import StatusNotifierHost, TrayItem
+
+
+class TrayView:
+    def __init__(self, Gtk, Gdk, Gio, GLib, GdkPixbuf, GObject, notify_content_changed):
+        self.Gtk = Gtk
+        self.Gdk = Gdk
+        self.Gio = Gio
+        self.GLib = GLib
+        self.GdkPixbuf = GdkPixbuf
+        self.GObject = GObject
+        self.notify_content_changed = notify_content_changed
+        self.closed = False
+        self.root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.root.set_margin_start(12)
+        self.root.set_margin_end(12)
+        self.root.set_margin_top(10)
+        self.root.set_margin_bottom(10)
+        self.items_grid = Gtk.Grid()
+        self.items_grid.set_row_spacing(7)
+        self.items_grid.set_column_spacing(7)
+        self.root.append(self.items_grid)
+        self.message = Gtk.Label(label="")
+        self.message.add_css_class("workstation-popup-muted")
+        self.message.set_wrap(True)
+        self.root.append(self.message)
+        self.show_drop = Gtk.Button()
+        image = Gtk.Image.new_from_icon_name("view-restore-symbolic")
+        image.set_pixel_size(18)
+        self.show_drop.set_child(image)
+        self.show_drop.set_tooltip_text("Drop an icon here to return it to the visible tray")
+        self.show_drop.set_halign(Gtk.Align.CENTER)
+        self.show_drop.set_visible(False)
+        show_target = Gtk.DropTarget.new(GObject.TYPE_STRING, Gdk.DragAction.MOVE)
+        show_target.connect("drop", self.on_show_drop)
+        self.show_drop.add_controller(show_target)
+        self.root.append(self.show_drop)
+        self.host = StatusNotifierHost(Gio, GLib, self.schedule_render)
+        self.render()
+
+    def schedule_render(self) -> None:
+        if not self.closed:
+            self.GLib.idle_add(self.render)
+
+    def hidden_items(self) -> list[TrayItem]:
+        hidden = tray_state.load_hidden()
+        order = tray_state.load_order()
+        rank = {key: index for index, key in enumerate(order)}
+        items = [
+            item for item in self.host.items.values()
+            if item.key in hidden
+        ]
+        items.sort(key=lambda item: (rank.get(item.key, len(rank)), item.title.casefold()))
+        return items
+
+    def render(self) -> bool:
+        if self.closed:
+            return self.GLib.SOURCE_REMOVE
+        while child := self.items_grid.get_first_child():
+            self.items_grid.remove(child)
+        all_items = list(self.host.items.values())
+        hidden = self.hidden_items()
+        self.show_drop.set_visible(bool(hidden))
+        self.message.set_visible(not hidden)
+        self.message.set_text(
+            "No tray icons are currently registered."
+            if not all_items
+            else ("All tray icons are already visible." if not hidden else "")
+        )
+        for index, item in enumerate(hidden):
+            button = self.make_item_button(item)
+            self.items_grid.attach(button, index % 5, index // 5, 1, 1)
+        self.notify_content_changed()
+        return self.GLib.SOURCE_REMOVE
+
+    def make_item_button(self, item: TrayItem):
+        button = self.Gtk.Button()
+        button.add_css_class("workstation-tray-item")
+        button.set_size_request(36, 36)
+        button.set_tooltip_text(item.tooltip or item.title)
+        button.set_child(self.make_icon(item))
+        button.connect("clicked", self.on_activate, item)
+
+        click = self.Gtk.GestureClick.new()
+        click.set_button(0)
+        click.connect("pressed", self.on_aux_click, item)
+        button.add_controller(click)
+
+        scroll = self.Gtk.EventControllerScroll.new(
+            self.Gtk.EventControllerScrollFlags.BOTH_AXES
+        )
+        scroll.connect("scroll", self.on_scroll, item)
+        button.add_controller(scroll)
+
+        source = self.Gtk.DragSource.new()
+        source.set_actions(self.Gdk.DragAction.MOVE)
+        source.connect("prepare", self.on_drag_prepare, item)
+        button.add_controller(source)
+
+        target = self.Gtk.DropTarget.new(self.GObject.TYPE_STRING, self.Gdk.DragAction.MOVE)
+        target.connect("drop", self.on_item_drop, item)
+        button.add_controller(target)
+        return button
+
+    def make_icon(self, item: TrayItem):
+        pixmaps = item.properties.get("IconPixmap")
+        if isinstance(pixmaps, (tuple, list)):
+            candidates = []
+            for entry in pixmaps[:32]:
+                if not isinstance(entry, (tuple, list)) or len(entry) != 3:
+                    continue
+                width, height, raw = entry
+                if (
+                    isinstance(width, bool) or isinstance(height, bool)
+                    or not isinstance(width, int) or not isinstance(height, int)
+                    or not 1 <= width <= 512 or not 1 <= height <= 512
+                ):
+                    continue
+                if not isinstance(raw, (bytes, bytearray)) or len(raw) != width * height * 4:
+                    continue
+                if len(raw) > 4 * 1024 * 1024:
+                    continue
+                candidates.append((width, height, bytes(raw)))
+            if candidates:
+                width, height, argb = min(
+                    candidates, key=lambda value: abs(max(value[0], value[1]) - 24)
+                )
+                rgba = bytearray(len(argb))
+                for offset in range(0, len(argb), 4):
+                    alpha, red, green, blue = argb[offset:offset + 4]
+                    rgba[offset:offset + 4] = bytes((red, green, blue, alpha))
+                try:
+                    pixels = self.GLib.Bytes.new(bytes(rgba))
+                    pixbuf = self.GdkPixbuf.Pixbuf.new_from_bytes(
+                        pixels,
+                        self.GdkPixbuf.Colorspace.RGB,
+                        True,
+                        8,
+                        width,
+                        height,
+                        width * 4,
+                    )
+                    image = self.Gtk.Image.new_from_pixbuf(pixbuf)
+                    image.set_pixel_size(24)
+                    return image
+                except Exception:
+                    pass
+
+        icon_name = item.properties.get("IconName")
+        if isinstance(icon_name, str) and icon_name:
+            if icon_name.startswith("/") and os.path.isfile(icon_name):
+                try:
+                    size = Path(icon_name).stat().st_size
+                    if 0 < size <= 64 * 1024 * 1024:
+                        image = self.Gtk.Image.new_from_file(icon_name)
+                        image.set_pixel_size(24)
+                        return image
+                except OSError:
+                    pass
+            image = self.Gtk.Image.new_from_icon_name(icon_name)
+            image.set_pixel_size(24)
+            return image
+
+        image = self.Gtk.Image.new_from_icon_name("application-x-executable")
+        image.set_pixel_size(24)
+        return image
+
+    def on_activate(self, _button, item: TrayItem) -> None:
+        method = "ContextMenu" if item.item_is_menu else "Activate"
+        self.host.call_item(
+            item,
+            method,
+            self.GLib.Variant("(ii)", (0, 0)),
+        )
+
+    def on_aux_click(self, gesture, _presses, _x, _y, item: TrayItem) -> None:
+        button = gesture.get_current_button()
+        if button == 3:
+            self.host.call_item(item, "ContextMenu", self.GLib.Variant("(ii)", (0, 0)))
+        elif button == 2:
+            self.host.call_item(item, "SecondaryActivate", self.GLib.Variant("(ii)", (0, 0)))
+
+    def on_scroll(self, _controller, dx: float, dy: float, item: TrayItem) -> bool:
+        if abs(dy) >= abs(dx) and dy != 0:
+            value, orientation = (-1 if dy < 0 else 1), "vertical"
+        elif dx != 0:
+            value, orientation = (-1 if dx < 0 else 1), "horizontal"
+        else:
+            return False
+        self.host.call_item(
+            item,
+            "Scroll",
+            self.GLib.Variant("(is)", (value, orientation)),
+        )
+        return True
+
+    def on_drag_prepare(self, _source, _x, _y, item: TrayItem):
+        return self.Gdk.ContentProvider.new_for_value(item.key)
+
+    def on_item_drop(self, _target, value, _x, _y, target_item: TrayItem) -> bool:
+        if not isinstance(value, str) or not value or value == target_item.key:
+            return False
+        try:
+            tray_state.move_in_order(value, target_item.key)
+        except (OSError, ValueError):
+            return False
+        self.render()
+        return True
+
+    def on_show_drop(self, _target, value, _x, _y) -> bool:
+        if not isinstance(value, str) or not value:
+            return False
+        try:
+            tray_state.set_visibility(value, True)
+        except (OSError, ValueError):
+            return False
+        self.message.set_text("Returning the icon to the visible tray…")
+        self.message.set_visible(True)
+        threading.Thread(
+            target=self.reload_waybar,
+            name="waybar-tray-reload",
+            daemon=True,
+        ).start()
+        return True
+
+    @staticmethod
+    def reload_waybar() -> None:
+        try:
+            subprocess.run(
+                ["systemctl", "--user", "restart", "workstation-waybar.service"],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+                timeout=10,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+    def close(self) -> None:
+        if self.closed:
+            return
+        self.closed = True
+        self.host.close()
+
+
+def build_tray_view(Gtk, Gdk, Gio, GLib, GdkPixbuf, GObject, notify_content_changed):
+    view = TrayView(
+        Gtk, Gdk, Gio, GLib, GdkPixbuf, GObject, notify_content_changed
+    )
+    return view.root, view.close
