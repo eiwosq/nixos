@@ -123,7 +123,7 @@ class PopupSocketTransportTests(unittest.TestCase):
         target.mkdir(mode=0o700)
         link = self.runtime_dir / "linked-runtime"
         link.symlink_to(target, target_is_directory=True)
-        with self.assertRaisesRegex(PopupTransportError, "real directory"):
+        with self.assertRaisesRegex(PopupTransportError, "symlink"):
             socket_path(link, create=True)
 
     def test_malformed_request_gets_protocol_error_response(self):
@@ -155,6 +155,36 @@ class PopupSocketTransportTests(unittest.TestCase):
             client.close()
             server.close()
 
+
+    def test_handler_error_is_returned_without_control_characters(self):
+        server = PopupSocketServer(self.runtime_dir)
+        path = server.open()
+        worker = threading.Thread(
+            target=server.serve_once,
+            args=(lambda _request: (_ for _ in ()).throw(ValueError("bad\\ninput\\tvalue")),),
+            daemon=True,
+        )
+        worker.start()
+        client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            client.connect(os.fspath(path))
+            client.sendall(self.request())
+            client.shutdown(socket.SHUT_WR)
+            data = bytearray()
+            client.settimeout(2)
+            while b"\\n" not in data:
+                chunk = client.recv(1024)
+                if not chunk:
+                    break
+                data.extend(chunk)
+            response = decode_response(bytes(data))
+            worker.join(timeout=2)
+            self.assertFalse(response["ok"])
+            self.assertEqual(response["error"], "bad input value")
+        finally:
+            client.close()
+            server.close()
+
     def test_client_reports_missing_manager(self):
         with self.assertRaises(PopupManagerUnavailable):
             request_manager(self.request(), runtime_dir=self.runtime_dir)
@@ -162,8 +192,6 @@ class PopupSocketTransportTests(unittest.TestCase):
     def test_close_removes_only_the_socket_owned_by_this_instance(self):
         server = PopupSocketServer(self.runtime_dir)
         path = server.open()
-        identity = (path.lstat().st_dev, path.lstat().st_ino)
-
         # Replace the owned socket path with an unrelated regular file. close()
         # must not remove a path it no longer owns.
         path.unlink()
@@ -171,7 +199,7 @@ class PopupSocketTransportTests(unittest.TestCase):
         server.close()
 
         self.assertTrue(path.is_file())
-        self.assertNotEqual(identity, (path.lstat().st_dev, path.lstat().st_ino))
+        self.assertEqual(path.read_text(encoding="utf-8"), "not the manager socket")
 
 
 if __name__ == "__main__":
