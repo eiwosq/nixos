@@ -43,10 +43,6 @@ class PopupPeerRejected(PopupTransportError):
     """Raised when a local client is not owned by the current user."""
 
 
-class PopupRemoteError(PopupTransportError):
-    """Raised when the manager returns a protocol-level error."""
-
-
 def _current_uid() -> int:
     if not hasattr(os, "getuid"):
         raise PopupTransportError("popup manager transport requires a Unix platform")
@@ -306,7 +302,7 @@ class PopupSocketServer:
             result = handler(request)
             response = encode_response(ok=True, result=result)
         except (PopupProtocolError, PopupTransportError, ValueError) as error:
-            diagnostic = str(error).replace("\n", " ").replace("\r", " ")[:512] or "Invalid popup request"
+            diagnostic = "".join(" " if ord(char) < 32 else char for char in str(error)).strip()[:512] or "Invalid popup request"
             response = encode_response(ok=False, error=diagnostic)
         except Exception:
             response = encode_response(ok=False, error="Popup Manager could not process the request")
