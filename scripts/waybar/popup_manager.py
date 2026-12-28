@@ -518,13 +518,21 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 context,
                 usable_area,
             )
-            # GTK Layer Shell remaps an already-visible surface when the
-            # requested monitor changes, keeping the same view/widget alive.
-            Gtk4LayerShell.set_monitor(self._surface.window, monitor)
             self._active_context = context
             self._active_usable_area = usable_area
             self._active_signature = request_signature(request)
             self._active_request = _request_with_context(request, context)
+
+            # set_monitor remaps a mapped layer surface when the selected GDK
+            # monitor changes. Keep the content widget and its cleanup scope.
+            current_monitor = Gtk4LayerShell.get_monitor(self._surface.window)
+            if (
+                current_monitor is None
+                or not current_monitor.is_valid()
+                or current_monitor.get_connector() != context.output_name
+            ):
+                Gtk4LayerShell.set_monitor(self._surface.window, monitor)
+
             self._apply_surface_placement(self._surface, placement, resize=True)
 
         def _build_window(
@@ -706,34 +714,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             area = self._active_usable_area
             context = self._active_context
             try:
-                minimum_width, natural_width, _min_baseline, _nat_baseline = content.measure(
-                    Gtk.Orientation.HORIZONTAL,
-                    -1,
-                )
-                maximum_width = min(PREFERRED_WIDTH, area.width - 16)
-                if maximum_width <= 0 or minimum_width > maximum_width:
-                    raise ValueError(
-                        "popup content minimum width exceeds the invoking output's usable area"
-                    )
-                width = max(1, min(maximum_width, max(minimum_width, natural_width)))
-                _minimum_height, natural_height, _min_baseline, _nat_baseline = content.measure(
-                    Gtk.Orientation.VERTICAL,
-                    width,
-                )
-                requested_height = max(
-                    MIN_WINDOW_HEIGHT - CARET_HEIGHT,
-                    natural_height,
-                )
-                placement = calculate_placement(
-                    context,
-                    width,
-                    requested_height + CARET_HEIGHT,
-                    usable_area=area,
-                )
-                if placement.height < MIN_WINDOW_HEIGHT:
-                    raise ValueError(
-                        "not enough vertical space in the invoking output's usable area"
-                    )
+                placement = self._measure_content(content, context, area)
             except (ValueError, RuntimeError) as error:
                 print(
                     f"workstation-waybar-popup-manager: cannot relayout popup content: {error}",
