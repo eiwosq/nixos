@@ -69,7 +69,7 @@ class WaybarNixInterpolationTests(unittest.TestCase):
         start = config.index('"custom/battery" = {')
         end = config.index("\n    };", start)
 
-        self.assertIn('power-profile menu', config[start:end])
+        self.assertIn('workstation-popup power-profile', config[start:end])
 
     def test_waybar_uses_the_approved_module_order(self):
         self.assertIn('"custom/syncthing"\n      "custom/phone"\n      "cpu"', SOURCE)
@@ -78,8 +78,8 @@ class WaybarNixInterpolationTests(unittest.TestCase):
 
     def test_waybar_click_interactions_follow_the_approved_owners(self):
         self.assertIn('"on-click" = "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";', SOURCE)
-        self.assertIn('"on-click-right" = "${audio}/bin/workstation-audio mic menu";', SOURCE)
-        self.assertIn('"on-click" = "gnome-calendar";', SOURCE)
+        self.assertIn('"on-click-right" = "workstation-popup microphone";', SOURCE)
+        self.assertIn('"on-click" = "workstation-popup calendar";', SOURCE)
         self.assertIn('"on-click" = "kdeconnect-app";', SOURCE)
 
     def test_workspace_module_is_a_single_noninteractive_current_indicator(self):
@@ -137,8 +137,24 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         packages = SOURCE.split("  home.packages = [", 1)[1].split("  ];", 1)[0]
         self.assertIn("popupClient", packages)
         client = (ROOT / "scripts" / "waybar" / "popup_client.py").read_text(encoding="utf-8")
-        self.assertIn('SUPPORTED_VIEWS = ("diagnostic", "bluetooth")', client)
+        self.assertIn('"audio-output", "microphone", "brightness", "power-profile", "timer", "calendar"', client)
         self.assertIn('\"on-click\" = "${bluetoothPopup}/bin/workstation-bluetooth-popup";', SOURCE)
+
+    def test_system_controls_use_shared_gtk4_popup_views(self):
+        for view in (
+            "audio-output", "microphone", "brightness",
+            "power-profile", "timer", "calendar",
+        ):
+            with self.subTest(view=view):
+                self.assertIn(f'"{view}": lambda request, context, notify:', MANAGER_SOURCE)
+        self.assertIn("system_views", MANAGER_SOURCE)
+        self.assertIn("pkgs.wireplumber", SOURCE)
+        self.assertIn("pkgs.brightnessctl", SOURCE)
+        self.assertIn("pkgs.ddcutil", SOURCE)
+        self.assertIn("pkgs.power-profiles-daemon", SOURCE)
+        self.assertIn('"on-click-right" = "workstation-popup timer";', SOURCE)
+        self.assertIn('"on-click" = "workstation-popup audio-output";', SOURCE)
+        self.assertIn('"on-click" = "workstation-popup brightness";', SOURCE)
 
     def test_gtk4_layer_shell_probe_is_packaged(self):
         self.assertIn("pkgs.gtk4-layer-shell", SOURCE)
