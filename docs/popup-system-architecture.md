@@ -1,6 +1,6 @@
 # Waybar Popup System — shared manager architecture
 
-**Status (2026-12-28):** Stages A–D and Stage E views 1–4 are source-integrated in the active Home Manager Waybar module. One GTK4 Popup Manager owns the diagnostic, Bluetooth, system-control, recording and tray views. The GTK3 tray host has been retired. Automated tests have been added but not run against the current branch tip; Nix evaluation/build and physical Sway/GTK runtime acceptance remain pending. Source integration is not runtime acceptance.
+**Status (2026-12-28):** Stages A–D and Stage E views 1–5 are source-integrated in the active Home Manager Waybar module. One GTK4 Popup Manager owns the diagnostic, Bluetooth, system-control, recording, Music Manager and tray views. The GTK3 tray host has been retired. Automated tests have been added but not run against the current branch tip; Nix evaluation/build and physical Sway/GTK runtime acceptance remain pending. Source integration is not runtime acceptance.
 
 ## 1. Goal and constraints
 
@@ -136,7 +136,7 @@ The manager is the single owner of popup visibility.
 
 ## 6. GTK4 view contract
 
-The Python interface remains deliberately small. Use a registry mapping stable identifiers to view factories; never use an IPC value as a Python module name or class name. The active registry contains `diagnostic`, `bluetooth`, `audio-output`, `microphone`, `brightness`, `power-profile`, `timer`, `calendar`, `recording` and `tray`.
+The Python interface remains deliberately small. Use a registry mapping stable identifiers to view factories; never use an IPC value as a Python module name or class name. The active registry contains `diagnostic`, `bluetooth`, `audio-output`, `microphone`, `brightness`, `power-profile`, `timer`, `calendar`, `recording`, `music` and `tray`.
 
 Conceptually:
 
@@ -217,18 +217,18 @@ The corresponding tray model, menu, state and Waybar integration tests have been
 
 ### Stage E — remaining popup views
 
-**Source implementation checkpoint (2026-12-28):** the first four views in the approved order are registered in the shared GTK4 manager:
+**Source implementation checkpoint (2026-12-28):** the first five views in the approved order are registered in the shared GTK4 manager:
 
 1. **Output audio and microphone** — `AudioView` in `scripts/waybar/system_views.py`, using the existing audio backend.
 2. **Brightness and power profile** — dedicated GTK4 views using the existing system controls.
 3. **Timer settings and calendar** — timer controls/persistent presets and month navigation.
 4. **Recording settings** — settings and session controls backed by `scripts/wayland/recording.py`; the capture selector and recorder remain a separate domain backend.
+5. **Music Manager** — `MusicView` provides separate playlist and current-track panes, queue selection, playback controls, shuffle/repeat, seeking and volume. It uses the existing MPD backend and is opened from the Waybar music module.
 
-The popup client allowlist and manager registry include these views. Focused settings and Waybar integration tests are present but have NOT been executed against the current branch tip. Nix evaluation/build and real GTK4/Sway operation remain pending.
+The popup client allowlist and manager registry include these views. Focused system-control, music and Waybar integration tests are present but have NOT been executed against the current branch tip. Nix evaluation/build and real GTK4/Sway operation remain pending.
 
-Remaining work, in order:
+Remaining work:
 
-5. **Music Manager** — independent playlist and current-track panes.
 6. **Network Manager** — independent Wi-Fi list and connection-detail panes.
 
 Keep each domain backend separate. Reuse existing scripts where their behavior matches the requirements; do not preserve obsolete YAD menus or introduce a parallel settings application.
