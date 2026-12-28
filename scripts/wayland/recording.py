@@ -729,11 +729,12 @@ def menu() -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "action", choices=["menu", "toggle", "start", "pause", "resume", "stop", "status", "worker"]
+        "action", choices=["menu", "toggle", "start", "pause", "resume", "stop", "status", "right-click", "worker"]
     )
     parser.add_argument("mode", nargs="?", choices=["region", "screen"])
     parser.add_argument("geometry", nargs="?")
     parser.add_argument("output", nargs="?")
+    parser.add_argument("settings_json", nargs="?")
     args = parser.parse_args()
 
     if args.action == "menu":
@@ -755,10 +756,17 @@ def main() -> int:
         stop()
     elif args.action == "status":
         status()
+    elif args.action == "right-click":
+        if is_active():
+            stop()
+        else:
+            run("workstation-popup", "recording")
     else:
         if not args.mode:
             parser.error("worker requires region or screen")
-        return record_worker(args.mode, args.geometry or "", args.output or "")
+        return record_worker(
+            args.mode, args.geometry or "", args.output or "", args.settings_json or ""
+        )
     return 0
 
 
