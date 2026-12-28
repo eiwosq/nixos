@@ -161,6 +161,9 @@ Implement in small commits. Keep the current Bluetooth popup and tray overflow w
 
 ### Stage A — transport and lifecycle skeleton
 
+**Implementation checkpoint (2026-12-28):** version-1 request/response validation is implemented in `scripts/waybar/popup_protocol.py`. `scripts/waybar/popup_transport.py` provides the per-session Unix socket server/client exchange primitives, current-UID peer verification, private directory/socket permissions, stale-socket handling, bounded newline-delimited messages, and identity-checked cleanup. `scripts/waybar/popup_client.py` provides the `workstation-popup diagnostic` CLI, packaged by the active Home Manager Waybar module. The transport and protocol tests have been added but have NOT been executed. There is not yet a long-running GTK manager service or a registered diagnostic view; the CLI therefore cannot open a visible popup yet. Existing Bluetooth and tray click actions remain unchanged.
+
+
 - Add the IPC protocol/schema validation and pure unit tests.
 - Add the Unix-socket client and manager service.
 - Add stale-socket, permissions, request-size, malformed JSON, timeout and shutdown tests.
