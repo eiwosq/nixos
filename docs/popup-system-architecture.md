@@ -1,6 +1,6 @@
 # Waybar Popup System — shared manager architecture
 
-**Status (2026-12-28):** Stages A–D and Stage E views 1–5 are source-integrated in the active Home Manager Waybar module. One GTK4 Popup Manager owns the diagnostic, Bluetooth, system-control, recording, Music Manager and tray views. The GTK3 tray host has been retired. Automated tests have been added but not run against the current branch tip; Nix evaluation/build and physical Sway/GTK runtime acceptance remain pending. Source integration is not runtime acceptance.
+**Status (2026-12-28, source checkpoint at `381a625c3a0250a200c09e6b2f5a4a16075cf1a6`):** Stages A–D and all six Stage E view groups are source-integrated in the active Home Manager Waybar module. One GTK4 Popup Manager owns the diagnostic, Bluetooth, system-control, recording, Music Manager, Network Manager and tray views. The former GTK3 tray host has been removed. Focused tests have been added but have NOT been run against this revision. The pinned Waybar C++ patches have not been applied/compiled in a full checkout; Nix evaluation/build and physical Sway/GTK acceptance remain pending. Source integration is not runtime acceptance.
 
 ## 1. Goal and constraints
 
@@ -211,25 +211,29 @@ Automated tests have been added but NOT executed; Nix evaluation/build and physi
 - `scripts/waybar/tray_state.py` persists versioned item visibility and ordering; the Waybar integration uses stable item identities rather than substring matching.
 - `patches/waybar/0002-match-tray-ignore-identities-exactly.patch` and `0003-tray-drag-and-drop.patch` provide the pinned Waybar integration. The popup manager owns drawer visibility and the normal popup lifecycle.
 
-The corresponding tray model, menu, state and Waybar integration tests have been added but NOT executed. Full-checkout patch application, C++ compilation, Nix evaluation/build, SNI registration and live drag/drop remain unverified.
+The corresponding tray model, menu, state and Waybar integration tests have been added but NOT executed. Full-checkout patch application, C++ compilation, Nix evaluation/build, SNI registration and live drag/drop remain unverified. The current implementation supports explicit hide/restore and ordering; it does not yet calculate available tray capacity from the live bar width or automatically overflow icons when the bar becomes crowded. D-BusMenu rendering covers a bounded static layout and basic item actions; dynamic layout-change signals and full SNI feature parity still require review.
 
 **Exit gate:** actual registered SNI items appear in the manager-owned drawer; dragging works in both directions; visibility and order survive restart; the overflow indicator remains fixed; moving an item does not restart its application; D-BusMenu actions invoke the correct application actions.
 
 ### Stage E — remaining popup views
 
-**Source implementation checkpoint (2026-12-28):** the first five views in the approved order are registered in the shared GTK4 manager:
+**Source implementation checkpoint (2026-12-28):** all six view groups are registered in the shared GTK4 manager:
 
-1. **Output audio and microphone** — `AudioView` in `scripts/waybar/system_views.py`, using the existing audio backend.
-2. **Brightness and power profile** — dedicated GTK4 views using the existing system controls.
-3. **Timer settings and calendar** — timer controls/persistent presets and month navigation.
-4. **Recording settings** — settings and session controls backed by `scripts/wayland/recording.py`; the capture selector and recorder remain a separate domain backend.
-5. **Music Manager** — `MusicView` provides separate playlist and current-track panes, queue selection, playback controls, shuffle/repeat, seeking and volume. It uses the existing MPD backend and is opened from the Waybar music module.
+1. **Output audio and microphone** — `AudioView` uses the existing audio backend, supports device selection, mute and immediate level changes. A live microphone amplitude meter is deliberately not shown because the current backend does not provide a real input-level stream.
+2. **Brightness and power profile** — dedicated GTK4 views use the existing brightness and `powerprofilesctl` backends.
+3. **Timer settings and calendar** — persistent timer presets, guarded settings access while counting down, and month navigation.
+4. **Recording settings** — quality presets, output folder, countdown, independent microphone/system-audio capture options and recording session controls backed by `scripts/wayland/recording.py`.
+5. **Music Manager** — `MusicView` provides separate playlist and current-track panes, queue selection, playback controls, shuffle/repeat, seeking and volume. It uses the MPD service and MPRIS bridge.
+6. **Network Manager** — separate Wi-Fi list and connection details, explicit scanning, saved/new-network credentials, autoconnect preference, Ethernet state and IPv4 details. Selecting an entry does not initiate a connection; password entry uses `nmcli --ask` through a PTY and does not put the password in process arguments.
 
-The popup client allowlist and manager registry include these views. Focused system-control, music and Waybar integration tests are present but have NOT been executed against the current branch tip. Nix evaluation/build and real GTK4/Sway operation remain pending.
+The popup client allowlist and manager registry include these views. Focused timer, audio, recording, music, network and Waybar integration tests are present but have NOT been executed against the current branch tip. Nix evaluation/build and real GTK4/Sway operation remain pending.
 
-Remaining work:
+Remaining source/acceptance gaps:
 
-6. **Network Manager** — independent Wi-Fi list and connection-detail panes.
+- Add a real microphone input-level meter using a supported PipeWire monitoring API; do not substitute a simulated meter.
+- Implement width-aware tray capacity/automatic overflow and review dynamic D-BusMenu updates and less common SNI capabilities.
+- Verify all controls with real PipeWire devices, brightness devices, power profiles, NetworkManager connections and displays.
+- Verify the recording pipeline with actual PipeWire/PulseAudio sources and a real Wayland capture session.
 
 Keep each domain backend separate. Reuse existing scripts where their behavior matches the requirements; do not preserve obsolete YAD menus or introduce a parallel settings application.
 
