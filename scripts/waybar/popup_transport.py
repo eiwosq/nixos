@@ -97,6 +97,12 @@ def socket_path(runtime_dir: str | os.PathLike[str] | None = None, *, create: bo
     runtime = Path(raw)
     if not runtime.is_absolute():
         raise PopupTransportError("XDG_RUNTIME_DIR must be an absolute path")
+    try:
+        canonical_runtime = runtime.resolve(strict=True)
+    except OSError as error:
+        raise PopupTransportError(f"cannot resolve XDG_RUNTIME_DIR: {error}") from error
+    if canonical_runtime != runtime:
+        raise PopupTransportError("XDG_RUNTIME_DIR must not contain symlink components")
 
     _secure_directory(runtime, create=False)
     directory = runtime / SOCKET_DIRECTORY
@@ -256,24 +262,34 @@ class PopupSocketServer:
         _remove_stale_socket(path)
 
         listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        bound_identity: tuple[int, int] | None = None
         try:
             old_umask = os.umask(0o177)
             try:
                 listener.bind(os.fspath(path))
             finally:
                 os.umask(old_umask)
+            bound = path.lstat()
+            if not stat.S_ISSOCK(bound.st_mode) or bound.st_uid != _current_uid():
+                raise PopupTransportError("bound popup socket path changed unexpectedly")
+            bound_identity = (bound.st_dev, bound.st_ino)
             path.chmod(0o600)
             listener.listen(8)
             listener.settimeout(ACCEPT_TIMEOUT)
             info = _verify_socket_file(path)
         except Exception:
             listener.close()
-            try:
-                current = path.lstat()
-                if stat.S_ISSOCK(current.st_mode) and current.st_uid == _current_uid():
-                    path.unlink()
-            except OSError:
-                pass
+            if bound_identity is not None:
+                try:
+                    current = path.lstat()
+                    if (
+                        stat.S_ISSOCK(current.st_mode)
+                        and current.st_uid == _current_uid()
+                        and (current.st_dev, current.st_ino) == bound_identity
+                    ):
+                        path.unlink()
+                except OSError:
+                    pass
             raise
 
         self.path = path
