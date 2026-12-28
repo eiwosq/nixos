@@ -10,9 +10,10 @@ diff --git a/include/util/command.hpp b/include/util/command.hpp
  
  #include "util/scope_guard.hpp"
  #include "util/sleeper_thread.hpp"
-@@ -216,6 +218,7 @@ inline struct res execNoRead(const std::string& cmd) {
+@@ -216,7 +218,8 @@ inline struct res execNoRead(const std::string& cmd) {
    return {WEXITSTATUS(stat), ""};
  }
+ 
 -inline int32_t forkExec(const std::string& cmd, const std::string& output_name) {
 +inline int32_t forkExec(const std::string& cmd, const std::string& output_name,
 +                        const std::vector<std::pair<std::string, std::string>>& extra_env) {
