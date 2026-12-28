@@ -205,13 +205,15 @@ Automated tests have been added but NOT executed; Nix evaluation/build and physi
 
 **Source implementation checkpoint (2026-12-28):** the tray is now part of the shared GTK4 Popup Manager; the legacy GTK3 tray host has been removed.
 
-- `scripts/waybar/tray_sni.py` provides the StatusNotifierItem/D-Bus model and item identity.
-- `scripts/waybar/tray_menu.py` parses bounded D-BusMenu layouts and dispatches menu events.
-- `scripts/waybar/tray_view.py` renders the GTK4 drawer and supports drag/drop between the visible Waybar tray and the overflow drawer.
-- `scripts/waybar/tray_state.py` persists versioned item visibility and ordering; the Waybar integration uses stable item identities rather than substring matching.
-- `patches/waybar/0002-match-tray-ignore-identities-exactly.patch` and `0003-tray-drag-and-drop.patch` provide the pinned Waybar integration. The popup manager owns drawer visibility and the normal popup lifecycle.
+- `scripts/waybar/tray_sni.py` provides the StatusNotifierItem/D-Bus model and identity handling.
+- `scripts/waybar/tray_menu.py` parses bounded D-BusMenu layouts, dispatches menu events and identifies `LayoutUpdated` / `ItemsPropertiesUpdated` invalidation signals.
+- `scripts/waybar/tray_view.py` renders the GTK4 drawer, supports drag/drop and re-fetches an open menu when its D-BusMenu layout or item properties change.
+- `scripts/waybar/tray_state.py` persists manual visibility and ordering in user state, and reads automatic overflow identities per output from the session runtime directory.
+- `patches/waybar/0002-match-tray-ignore-identities-exactly.patch`, `0003-tray-drag-and-drop.patch` and `0004-auto-width-tray-overflow.patch` provide the pinned Waybar integration. The new overflow patch measures the bar's allocated width, subtracts visible sibling modules, then keeps the ordered SNI icons that fit and moves the rest into the GTK4 drawer. The permanent overflow module remains outside the SNI tray, so it is not hidden by the capacity calculation. Persisted item order is re-applied while Waybar is running.
 
-The corresponding tray model, menu, state and Waybar integration tests have been added but NOT executed. Full-checkout patch application, C++ compilation, Nix evaluation/build, SNI registration and live drag/drop remain unverified. The current implementation supports explicit hide/restore and ordering; it does not yet calculate available tray capacity from the live bar width or automatically overflow icons when the bar becomes crowded. D-BusMenu rendering covers a bounded static layout and basic item actions; dynamic layout-change signals and full SNI feature parity still require review.
+Automatic overflow state is stored in `$XDG_RUNTIME_DIR/workstation-waybar/auto-hidden.json` under the relevant output name. The drawer combines that set with the user's explicitly hidden items; resizing one output therefore does not alter another output's overflow list. Manual visibility/order remain in `$XDG_STATE_HOME/workstation-panel/tray.json`.
+
+The tray model, menu, state and Waybar integration tests have been added but NOT executed. The new Waybar C++ patch has been checked for hunk counts and exact source-context alignment against upstream Waybar 0.16.0, but full-checkout patch application and C++ compilation remain unverified. Nix evaluation/build, SNI registration and live drag/drop/overflow behavior also remain unverified. D-BusMenu update signals are now subscribed to in source; live application compatibility still needs runtime acceptance.
 
 **Exit gate:** actual registered SNI items appear in the manager-owned drawer; dragging works in both directions; visibility and order survive restart; the overflow indicator remains fixed; moving an item does not restart its application; D-BusMenu actions invoke the correct application actions.
 
@@ -219,7 +221,7 @@ The corresponding tray model, menu, state and Waybar integration tests have been
 
 **Source implementation checkpoint (2026-12-28):** all six view groups are registered in the shared GTK4 manager:
 
-1. **Output audio and microphone** — `AudioView` uses the existing audio backend, supports device selection, mute and immediate level changes. A live microphone amplitude meter is deliberately not shown because the current backend does not provide a real input-level stream.
+1. **Output audio and microphone** — `AudioView` uses the existing audio backend, supports device selection, mute and immediate level changes. The microphone view now runs a real PipeWire PulseAudio capture stream through `parec`, calculates 16-bit PCM RMS amplitude off the GTK main thread and displays the live level. The stream stops when the popup closes or the source is muted/unavailable; no simulated activity is used.
 2. **Brightness and power profile** — dedicated GTK4 views use the existing brightness and `powerprofilesctl` backends.
 3. **Timer settings and calendar** — persistent timer presets, guarded settings access while counting down, and month navigation.
 4. **Recording settings** — quality presets, output folder, countdown, independent microphone/system-audio capture options and recording session controls backed by `scripts/wayland/recording.py`.
@@ -228,11 +230,12 @@ The corresponding tray model, menu, state and Waybar integration tests have been
 
 The popup client allowlist and manager registry include these views. Focused timer, audio, recording, music, network and Waybar integration tests are present but have NOT been executed against the current branch tip. Nix evaluation/build and real GTK4/Sway operation remain pending.
 
-Remaining source/acceptance gaps:
+Remaining acceptance work:
 
-- Add a real microphone input-level meter using a supported PipeWire monitoring API; do not substitute a simulated meter.
-- Implement width-aware tray capacity/automatic overflow and review dynamic D-BusMenu updates and less common SNI capabilities.
-- Verify all controls with real PipeWire devices, brightness devices, power profiles, NetworkManager connections and displays.
+- Verify the new width-aware overflow patch with bars containing unusually wide modules, multiple outputs, narrow resolutions and live module updates. The current algorithm is horizontal-bar specific.
+- Verify SNI registration, attention/passive states, D-BusMenu layout/property updates, application-specific menu actions and drag/drop against real tray applications.
+- Verify the microphone RMS meter with actual PipeWire/PulseAudio sources, source switching, mute/unmute, device removal and popup dismissal.
+- Verify all other controls with real PipeWire devices, brightness devices, power profiles, NetworkManager connections and displays.
 - Verify the recording pipeline with actual PipeWire/PulseAudio sources and a real Wayland capture session.
 
 Keep each domain backend separate. Reuse existing scripts where their behavior matches the requirements; do not preserve obsolete YAD menus or introduce a parallel settings application.
