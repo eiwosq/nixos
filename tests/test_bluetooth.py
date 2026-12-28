@@ -96,7 +96,7 @@ class BluetoothNixIntegrationTests(unittest.TestCase):
         module = (ROOT / "home" / "bluetooth.nix").read_text(encoding="utf-8")
         self.assertIn('xdg.configFile."autostart/blueman.desktop".text', module)
         self.assertIn("Hidden=true", module)
-        self.assertIn("blueman-manager", module)
+        self.assertIn("pkgs.bluez", module)
 
     def test_home_module_is_imported(self):
         workstation = (ROOT / "home" / "workstation.nix").read_text(encoding="utf-8")
