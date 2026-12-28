@@ -370,6 +370,16 @@ def _create_application(
                     color: {palette["muted"]};
                     font-size: 10px;
                 }}
+                .workstation-popup-error {{
+                    color: {palette["red"]};
+                    font-size: 10px;
+                }}
+                .workstation-calendar-today {{
+                    background-color: {palette["blue"]};
+                    color: {palette["background"]};
+                    font-weight: 700;
+                    border-radius: 2px;
+                }}
                 .workstation-popup-panel scrolledwindow {{
                     background-color: transparent;
                     border: none;
