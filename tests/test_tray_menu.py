@@ -9,7 +9,11 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "waybar"))
 
-from tray_menu import parse_menu_layout, parse_menu_node  # noqa: E402
+from tray_menu import (  # noqa: E402
+    is_menu_update_signal,
+    parse_menu_layout,
+    parse_menu_node,
+)
 
 
 class TrayMenuParsingTests(unittest.TestCase):
@@ -71,6 +75,13 @@ class TrayMenuParsingTests(unittest.TestCase):
             node = (index, {}, [node])
         with self.assertRaises(ValueError):
             parse_menu_node(node)
+
+    def test_dynamic_layout_and_property_signals_are_recognized(self):
+        self.assertTrue(is_menu_update_signal("LayoutUpdated"))
+        self.assertTrue(is_menu_update_signal("ItemsPropertiesUpdated"))
+        self.assertFalse(is_menu_update_signal("AboutToShow"))
+        self.assertFalse(is_menu_update_signal(""))
+        self.assertFalse(is_menu_update_signal(None))
 
 
 if __name__ == "__main__":
