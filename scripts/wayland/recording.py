@@ -21,7 +21,7 @@ RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
 STAMP = RUNTIME / f"{UNIT}.json"
 STOP = False
 PAUSE_TOGGLE = False
-GEOMETRY = re.compile(r"^\\s*(-?\\d+),(-?\\d+)\\s+(\\d+)x(\\d+)\\s*$")
+GEOMETRY = re.compile(r"^\s*(-?\d+),(-?\d+)\s+(\d+)x(\d+)\s*$")
 
 QUALITY_PRESETS = {
     "720p30": {"label": "720p at 30 FPS", "fps": 30, "height": 720},
@@ -57,7 +57,7 @@ def validate_settings(value: Any) -> dict[str, Any]:
     if quality not in QUALITY_PRESETS:
         raise ValueError("unknown recording quality preset")
     output_dir = value.get("output_dir", defaults["output_dir"])
-    if not isinstance(output_dir, str) or not output_dir.strip() or "\\0" in output_dir:
+    if not isinstance(output_dir, str) or not output_dir.strip() or "\x00" in output_dir:
         raise ValueError("recording output directory must be a non-empty path")
     directory = Path(output_dir).expanduser()
     if not directory.is_absolute():
@@ -95,7 +95,7 @@ def save_settings(value: Any) -> dict[str, Any]:
         os.fchmod(temporary_fd, 0o600)
         with os.fdopen(temporary_fd, "w", encoding="utf-8") as stream:
             json.dump(data, stream, ensure_ascii=False, indent=2)
-            stream.write("\\n")
+            stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary, path)
@@ -568,8 +568,8 @@ def record_worker(
                     process = start_segment(
                         mode, work, index, geometry, output_name, settings
                     )
-                    audio_process = start_audio_segment(capture_sources, work, index)
                     segments.append(work / f"{index:06d}.mkv")
+                    audio_process = start_audio_segment(capture_sources, work, index)
                     if audio_process is not None:
                         audio_segments.append(work / f"{index:06d}-audio.mka")
                     started = time.monotonic()
@@ -597,7 +597,7 @@ def record_worker(
 
         video_manifest = work / "segments.txt"
         video_manifest.write_text(
-            "".join("file '" + part.name.replace("'", "'\\''") + "'\\n" for part in valid),
+            "".join("file '" + part.name.replace("'", "'\\''") + "'\n" for part in valid),
             encoding="utf-8",
         )
         merged_video = output if not capture_sources else work / "merged-video.mkv"
@@ -622,7 +622,7 @@ def record_worker(
                 return 1
             audio_manifest = work / "audio-segments.txt"
             audio_manifest.write_text(
-                "".join("file '" + part.name.replace("'", "'\\''") + "'\\n" for part in valid_audio),
+                "".join("file '" + part.name.replace("'", "'\\''") + "'\n" for part in valid_audio),
                 encoding="utf-8",
             )
             merged_audio = work / "merged-audio.mka"
