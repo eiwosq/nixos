@@ -15,7 +15,7 @@ from datetime import datetime
 from typing import Any
 
 TIMER_DEFAULT = 35 * 60
-TIMER_STEP = 60
+TIMER_STEP = 10
 STOPWATCH_STEP = 1
 
 
@@ -149,7 +149,11 @@ def update(kind: str, action: str, value: int | None = None) -> None:
             data.update(value=new_value, started_at=None)
             append_history(kind, "reset", new_value)
         elif action in {"up", "down"}:
-            step = TIMER_STEP if kind == "timer" else STOPWATCH_STEP
+            # The timer is deliberately not adjustable while counting down;
+            # the stopwatch never has wheel-based adjustment.
+            if kind == "stopwatch" or (kind == "timer" and running):
+                return
+            step = TIMER_STEP
             delta = step if action == "up" else -step
             new_value = max(0, current + delta)
             data.update(value=new_value, started_at=now if running else None)
