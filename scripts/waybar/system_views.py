@@ -107,7 +107,8 @@ class AudioView(_View):
         self.root.append(control)
 
         actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        self.mute_button = Gtk.Button(label="Mute")
+        self.mute_button = Gtk.Button(label="󰖂" if target == "volume" else "󰍬")
+        self.mute_button.set_tooltip_text("Mute")
         self.mute_button.connect("clicked", self.on_mute)
         actions.append(self.mute_button)
         advanced = Gtk.Button(label="Advanced controls")
@@ -167,7 +168,11 @@ class AudioView(_View):
         self.level_scale.set_value(percent or 0)
         self.level_label.set_text(f"{percent}%" if percent is not None else "—")
         self.mute_button.set_sensitive(current is not None)
-        self.mute_button.set_label("Unmute" if muted else "Mute")
+        if self.target == "volume":
+            self.mute_button.set_label("󰖁" if muted else "󰖂")
+        else:
+            self.mute_button.set_label("󰍭" if muted else "󰍬")
+        self.mute_button.set_tooltip_text("Unmute" if muted else "Mute")
         if current is None:
             self.show_error("No default audio device is available.")
         else:
