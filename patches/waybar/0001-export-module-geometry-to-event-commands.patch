@@ -41,13 +41,12 @@ diff --git a/include/util/command.hpp b/include/util/command.hpp
 diff --git a/include/AModule.hpp b/include/AModule.hpp
 --- a/include/AModule.hpp
 +++ b/include/AModule.hpp
-@@ -8,6 +8,7 @@
+@@ -8,5 +8,6 @@
  #include <json/json.h>
  
  #include <string>
  #include <utility>
 +#include <vector>
- 
  #include "IModule.hpp"
 @@ -99,5 +101,7 @@
   private:
