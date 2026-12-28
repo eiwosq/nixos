@@ -292,7 +292,9 @@ class Selector:
 
     def key_pressed(self, controller: Any, keyval: int, keycode: int, state: Any, output_name: str) -> bool:
         if keyval in (self.Gdk.KEY_Return, self.Gdk.KEY_KP_Enter):
+            full_screen = self.selected is None
             self.result = dict(self.selected) if self.selected else entire_output(self.main)
+            self.result["mode"] = "screen" if full_screen else "region"
             self.result.pop("local", None)
             self.app.quit()
             return True
