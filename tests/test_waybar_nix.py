@@ -114,6 +114,20 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         self.assertIn("waybarWithPopupContext", runner)
         self.assertNotIn("      waybar\n", runner)
 
+    def test_bluetooth_popup_is_declared_after_network_rate(self):
+        config_start = SOURCE.index("  config = {")
+        config_end = SOURCE.index("\nin\n{", config_start)
+        config = SOURCE[config_start:config_end]
+        self.assertIn(
+            '"custom/network-rate"\n      "custom/bluetooth"\n      "pulseaudio"',
+            config,
+        )
+        self.assertIn('"custom/bluetooth" = {', config)
+        self.assertIn('exec = "workstation-bluetooth status --waybar";', config)
+        self.assertIn('"on-click" = "${bluetoothPopup}/bin/workstation-bluetooth-popup";', config)
+        packages = SOURCE.split("  home.packages = [", 1)[1].split("  ];", 1)[0]
+        self.assertIn("bluetoothPopup", packages)
+
     def test_gtk4_layer_shell_probe_is_packaged(self):
         self.assertIn("pkgs.gtk4-layer-shell", SOURCE)
         self.assertIn("pkgs.gtk4", SOURCE)

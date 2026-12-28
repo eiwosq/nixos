@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -90,6 +91,7 @@ class OverflowTray(Tray):
 class TrayPopup:
     def __init__(self) -> None:
         self.hidden = load_hidden()
+        self.popup_lock_fd: int | None = None
         self.tray = OverflowTray(self.hidden)
         self.host = StatusNotifierHostInterface(os.getpid() % 100000, [self.tray])
         self.window = Gtk.Window(type=Gtk.WindowType.TOPLEVEL)
@@ -97,6 +99,7 @@ class TrayPopup:
         self.window.set_decorated(False)
         self.window.set_resizable(False)
         self.window.set_keep_above(True)
+        self.window.connect("focus-out-event", self.on_focus_out)
         GtkLayerShell.init_for_window(self.window)
         GtkLayerShell.set_layer(self.window, GtkLayerShell.Layer.TOP)
         GtkLayerShell.set_anchor(self.window, GtkLayerShell.Edge.BOTTOM, True)
@@ -117,7 +120,7 @@ class TrayPopup:
         manage.connect("clicked", self.show_manager)
         header.pack_start(manage, False, False, 0)
         close = Gtk.Button.new_with_label("×")
-        close.connect("clicked", lambda *_: self.window.hide())
+        close.connect("clicked", lambda *_: self.hide_popup())
         header.pack_start(close, False, False, 0)
         outer.pack_start(header, False, False, 2)
         outer.pack_start(self.tray, False, False, 2)
@@ -150,10 +153,31 @@ class TrayPopup:
         self.update_visibility()
 
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, self.toggle_popup)
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGWINCH, self.hide_popup)
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR2, self.show_manager)
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, self.stop)
 
+    def acquire_popup_lock(self) -> bool:
+        runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+        path = runtime / "workstation-waybar-popup.lock"
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            os.close(fd)
+            return False
+        self.popup_lock_fd = fd
+        return True
+
+    def release_popup_lock(self) -> None:
+        fd = self.popup_lock_fd
+        self.popup_lock_fd = None
+        if fd is not None:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            os.close(fd)
+
     def stop(self) -> bool:
+        self.hide_popup()
         Gtk.main_quit()
         return False
 
@@ -184,15 +208,23 @@ class TrayPopup:
 
     def toggle_popup(self) -> bool:
         if self.window.get_visible():
-            self.window.hide()
+            self.hide_popup()
         else:
+            if not self.acquire_popup_lock():
+                return True
             self.window.show_all()
             self.window.present()
             self.update_visibility()
         return True
 
+    def hide_popup(self) -> bool:
+        if self.window.get_visible():
+            self.window.hide()
+        self.release_popup_lock()
+        return True
+
     def on_focus_out(self, *_args) -> bool:
-        GLib.idle_add(self.window.hide)
+        GLib.idle_add(self.hide_popup)
         return False
 
     def show_manager(self, *_args) -> bool:
@@ -260,6 +292,8 @@ def main() -> int:
             save_overflow_count(0)
         except OSError as error:
             print(f"workstation tray: could not clear overflow count: {error}", file=sys.stderr)
+        finally:
+            popup.release_popup_lock()
         popup.window.destroy()
     return 0
 

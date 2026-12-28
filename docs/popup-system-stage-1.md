@@ -103,14 +103,22 @@ The helper does not talk to GTK or the compositor and can therefore be tested wi
 
 The command `workstation-popup-probe` is exposed through the active Home Manager Waybar module. The patched Waybar package is used by the existing Waybar runner. Existing user-facing module click actions have not been changed to launch the probe.
 
-## Validation performed
+## Source-level patch applicability check
 
-- 10 unit tests for environment parsing and placement passed in an isolated work directory.
-- 6 static tests for the patch contract and GTK4 monitor enumeration passed in the same isolated work directory.
-- `py_compile` passed for the geometry helper, GTK probe and tests.
-- `git apply --numstat` parsed the patch and reported the four intended upstream files.
+The first check found a malformed hunk context in the forkExec overload section: the patch omitted the blank line between execNoRead() and forkExec(). The repository patch was corrected.
 
-These checks do **not** prove that the patch applies cleanly to the full Waybar source or compiles. They also do not prove GTK runtime behavior.
+The corrected diff was then checked against the complete contents of all four upstream files it modifies, fetched from the exact Waybar 0.16.0 tag:
+
+- include/util/command.hpp;
+- include/AModule.hpp;
+- src/bar.cpp;
+- src/AModule.cpp.
+
+All 11 hunks matched exactly once. For every hunk, the old/new line counts matched the unified-diff header, and the old-to-new replacement could be applied sequentially to the fetched file content. This establishes source-context compatibility for every file touched by the patch.
+
+This was a full-content check of the four affected files, not a local clone of the entire Waybar Git repository. A literal git apply --check on a full checkout, C++ compilation and the Nix package build remain pending. Do not describe the patch as compiled or the build as successful.
+
+The earlier 10 geometry tests, 6 static patch/probe tests and Python compilation were run in an isolated harness on the earlier Stage 1 snapshot. The new Bluetooth panel tests have not yet been executed.
 
 ## Pending validation
 

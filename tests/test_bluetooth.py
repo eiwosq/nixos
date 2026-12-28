@@ -48,6 +48,22 @@ class BluetoothParsingTests(unittest.TestCase):
         info = bluetooth.parse_device_info("Name: Generic\nAlias: My Keyboard\nConnected: yes")
         self.assertEqual(info["name"], "My Keyboard")
 
+    def test_icon_and_battery_properties_are_read_when_available(self):
+        info = bluetooth.parse_device_info(
+            "Device AA:BB:CC:DD:EE:01\n"
+            "Name: Generic\n"
+            "Alias: My Keyboard\n"
+            "Icon: input-keyboard\n"
+            "Connected: yes\n"
+            "Battery Percentage: 0x4b (75)"
+        )
+        self.assertEqual(info["icon"], "input-keyboard")
+        self.assertEqual(info["battery_percent"], 75)
+
+    def test_missing_battery_is_not_fabricated(self):
+        info = bluetooth.parse_device_info("Device AA:BB:CC:DD:EE:01\nConnected: no")
+        self.assertIsNone(info["battery_percent"])
+
     def test_mac_validation_normalizes_case(self):
         self.assertEqual(bluetooth.validate_address("aa:bb:cc:dd:ee:ff"), "AA:BB:CC:DD:EE:FF")
         with self.assertRaises(bluetooth.BluetoothError):
@@ -68,20 +84,20 @@ class BluetoothStatusTests(unittest.TestCase):
         self.assertEqual(result["text"], bluetooth.ICON_ON)
         self.assertEqual(result["tooltip"], "0 connected\nNo connected devices")
 
-    def test_connected_device_names_appear_only_in_tooltip(self):
+    def test_connected_device_names_and_known_battery_appear_only_in_tooltip(self):
         result = bluetooth.status_payload(
             {
                 "available": True,
                 "powered": True,
                 "devices": [
-                    {"address": "AA:BB:CC:DD:EE:01", "name": "Keyboard", "connected": True},
-                    {"address": "AA:BB:CC:DD:EE:02", "name": "Mouse", "connected": True},
-                    {"address": "AA:BB:CC:DD:EE:03", "name": "Headphones", "connected": False},
+                    {"address": "AA:BB:CC:DD:EE:01", "name": "Keyboard", "connected": True, "battery_percent": 75},
+                    {"address": "AA:BB:CC:DD:EE:02", "name": "Mouse", "connected": True, "battery_percent": None},
+                    {"address": "AA:BB:CC:DD:EE:03", "name": "Headphones", "connected": False, "battery_percent": 100},
                 ],
             }
         )
         self.assertEqual(result["text"], bluetooth.ICON_CONNECTED)
-        self.assertEqual(result["tooltip"], "2 connected\nKeyboard\nMouse")
+        self.assertEqual(result["tooltip"], "2 connected\nKeyboard (75%)\nMouse")
         self.assertNotIn("Keyboard", result["text"])
         self.assertNotIn("2", result["text"])
 
@@ -97,6 +113,31 @@ class BluetoothNixIntegrationTests(unittest.TestCase):
         self.assertIn('xdg.configFile."autostart/blueman.desktop".text', module)
         self.assertIn("Hidden=true", module)
         self.assertIn("pkgs.bluez", module)
+
+    def test_waybar_indicator_and_popup_are_in_the_network_group(self):
+        waybar = (ROOT / "home" / "waybar.nix").read_text(encoding="utf-8")
+        self.assertIn('"custom/network-rate"\n      "custom/bluetooth"\n      "pulseaudio"', waybar)
+        self.assertIn('exec = "workstation-bluetooth status --waybar";', waybar)
+        self.assertIn('"on-click" = "${bluetoothPopup}/bin/workstation-bluetooth-popup";', waybar)
+
+    def test_bluetooth_and_tray_popups_share_one_runtime_lock(self):
+        tray = (ROOT / "scripts" / "waybar" / "tray_overflow.py").read_text(encoding="utf-8")
+        popup = (ROOT / "scripts" / "waybar" / "bluetooth_popup.py").read_text(encoding="utf-8")
+        waybar = (ROOT / "home" / "waybar.nix").read_text(encoding="utf-8")
+        self.assertIn("workstation-waybar-popup.lock", tray)
+        self.assertIn("workstation-waybar-popup.lock", popup)
+        self.assertIn("signal.SIGWINCH", tray)
+        self.assertIn("SIGWINCH workstation-waybar-tray.service", waybar)
+
+    def test_popup_uses_approved_geometry_and_paired_device_scope(self):
+        popup = (ROOT / "scripts" / "waybar" / "bluetooth_popup.py").read_text(encoding="utf-8")
+        self.assertIn("context_from_env", popup)
+        self.assertIn("calculate_placement", popup)
+        self.assertIn("Open Bluetooth Manager", popup)
+        self.assertIn("bluetooth.set_connection(action, address)", popup)
+        self.assertNotIn("bluetoothctl pair", popup.lower())
+        self.assertNotIn("add device", popup.lower())
+        self.assertNotIn("discover", popup.lower())
 
     def test_home_module_is_imported(self):
         workstation = (ROOT / "home" / "workstation.nix").read_text(encoding="utf-8")

@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
-"""BlueZ status and paired-device control for the workstation Waybar popup."""
-
+"""BlueZ status and paired-device control for the workstation Waybar panel."""
 from __future__ import annotations
-
 import argparse
 import json
 import os
@@ -15,7 +13,6 @@ from typing import Any
 ICON_ON = "󰂯"
 ICON_CONNECTED = "󰂱"
 ICON_OFF = "󰂲"
-
 _MAC_RE = re.compile(r"^[0-9A-F]{2}(?::[0-9A-F]{2}){5}$", re.IGNORECASE)
 _DEVICE_RE = re.compile(r"^Device\s+([0-9A-F]{2}(?::[0-9A-F]{2}){5})\s+(.+?)\s*$", re.IGNORECASE)
 _ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
@@ -38,14 +35,8 @@ def run_ctl(*arguments: str, timeout: float = 8.0) -> str:
     env.update({"LC_ALL": "C", "LANG": "C", "NO_COLOR": "1"})
     try:
         result = subprocess.run(
-            ["bluetoothctl", *arguments],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            check=False,
-            timeout=timeout,
-            env=env,
+            ["bluetoothctl", *arguments], capture_output=True, text=True,
+            encoding="utf-8", errors="replace", check=False, timeout=timeout, env=env,
         )
     except FileNotFoundError:
         raise BluetoothError("bluetoothctl is not installed") from None
@@ -64,12 +55,9 @@ def run_ctl(*arguments: str, timeout: float = 8.0) -> str:
 def parse_boolean_property(output: str, property_name: str) -> bool | None:
     match = re.search(
         rf"^\s*{re.escape(property_name)}:\s*(yes|no)\s*$",
-        output,
-        flags=re.IGNORECASE | re.MULTILINE,
+        output, flags=re.IGNORECASE | re.MULTILINE,
     )
-    if match is None:
-        return None
-    return match.group(1).lower() == "yes"
+    return None if match is None else match.group(1).lower() == "yes"
 
 
 def parse_powered(output: str) -> bool:
@@ -90,19 +78,28 @@ def parse_paired_devices(output: str) -> list[dict[str, str]]:
             continue
         address, name = match.groups()
         normalized = address.upper()
-        if normalized in seen:
-            continue
-        seen.add(normalized)
-        devices.append({"address": normalized, "name": name.strip()})
+        if normalized not in seen:
+            seen.add(normalized)
+            devices.append({"address": normalized, "name": name.strip()})
     return devices
 
 
 def parse_device_info(output: str) -> dict[str, Any]:
     alias_match = re.search(r"^\s*Alias:\s*(.*?)\s*$", output, re.IGNORECASE | re.MULTILINE)
     name_match = re.search(r"^\s*Name:\s*(.*?)\s*$", output, re.IGNORECASE | re.MULTILINE)
+    icon_match = re.search(r"^\s*Icon:\s*(.*?)\s*$", output, re.IGNORECASE | re.MULTILINE)
+    battery_match = re.search(
+        r"^\s*Battery Percentage:\s*(?:0x[0-9a-f]+\s*)?\((\d{1,3})\)\s*$",
+        output, re.IGNORECASE | re.MULTILINE,
+    )
+    battery_percent = int(battery_match.group(1)) if battery_match else None
+    if battery_percent is not None and not 0 <= battery_percent <= 100:
+        battery_percent = None
     return {
         "name": (alias_match.group(1) if alias_match else "") or (name_match.group(1) if name_match else ""),
+        "icon": icon_match.group(1).strip().lower() if icon_match else "",
         "connected": parse_boolean_property(output, "Connected") is True,
+        "battery_percent": battery_percent,
     }
 
 
@@ -114,38 +111,27 @@ def validate_address(value: str) -> str:
 
 
 def unavailable_snapshot(reason: str) -> dict[str, Any]:
-    return {
-        "available": False,
-        "powered": False,
-        "devices": [],
-        "error": reason,
-    }
+    return {"available": False, "powered": False, "devices": [], "error": reason}
 
 
 def snapshot() -> dict[str, Any]:
     powered = parse_powered(run_ctl("show"))
     devices = parse_paired_devices(run_ctl("devices", "Paired"))
-
     enriched: list[dict[str, Any]] = []
     for device in devices:
         try:
-            info = parse_device_info(run_ctl("info", device["address"]))
+            info = parse_device_info(run_ctl("info", device["address"], timeout=3.0))
         except BluetoothError:
             # A paired device can disappear while the snapshot is being collected.
-            info = {"name": "", "connected": False}
-        enriched.append(
-            {
-                "address": device["address"],
-                "name": info["name"] or device["name"] or device["address"],
-                "connected": info["connected"] if powered else False,
-            }
-        )
-
-    return {
-        "available": True,
-        "powered": powered,
-        "devices": enriched,
-    }
+            info = {"name": "", "icon": "", "connected": False, "battery_percent": None}
+        enriched.append({
+            "address": device["address"],
+            "name": info["name"] or device["name"] or device["address"],
+            "icon": info["icon"],
+            "connected": info["connected"] if powered else False,
+            "battery_percent": info["battery_percent"],
+        })
+    return {"available": True, "powered": powered, "devices": enriched}
 
 
 def safe_snapshot() -> dict[str, Any]:
@@ -163,22 +149,22 @@ def status_payload(state: dict[str, Any]) -> dict[str, str]:
             "class": "unavailable",
             "alt": "unavailable",
         }
-
     if not state.get("powered"):
-        return {
-            "text": ICON_OFF,
-            "tooltip": "Bluetooth is off",
-            "class": "off",
-            "alt": "off",
-        }
+        return {"text": ICON_OFF, "tooltip": "Bluetooth is off", "class": "off", "alt": "off"}
 
     connected = [device for device in state.get("devices", []) if device.get("connected")]
     tooltip = f"{len(connected)} connected"
     if connected:
-        tooltip += "\n" + "\n".join(device.get("name") or device["address"] for device in connected)
+        names = []
+        for device in connected:
+            name = device.get("name") or device["address"]
+            battery = device.get("battery_percent")
+            if isinstance(battery, int) and 0 <= battery <= 100:
+                name += f" ({battery}%)"
+            names.append(name)
+        tooltip += "\n" + "\n".join(names)
     else:
         tooltip += "\nNo connected devices"
-
     return {
         "text": ICON_CONNECTED if connected else ICON_ON,
         "tooltip": tooltip,
@@ -188,11 +174,10 @@ def status_payload(state: dict[str, Any]) -> dict[str, str]:
 
 
 def set_power(requested: str) -> dict[str, Any]:
-    current = snapshot()
-    desired = not current["powered"] if requested == "toggle" else requested == "on"
-    if current["powered"] == desired:
-        return current
-
+    current = parse_powered(run_ctl("show"))
+    desired = not current if requested == "toggle" else requested == "on"
+    if current == desired:
+        return snapshot()
     run_ctl("power", "on" if desired else "off")
     for _ in range(8):
         if parse_powered(run_ctl("show")) == desired:
@@ -203,16 +188,14 @@ def set_power(requested: str) -> dict[str, Any]:
 
 def set_connection(action: str, raw_address: str) -> dict[str, Any]:
     address = validate_address(raw_address)
-    current = snapshot()
-    paired = {device["address"] for device in current["devices"]}
+    paired = {device["address"] for device in parse_paired_devices(run_ctl("devices", "Paired"))}
     if address not in paired:
         raise BluetoothError("Only previously paired devices can be connected or disconnected")
-
     desired = action == "connect"
     run_ctl(action, address, timeout=25.0)
     for _ in range(12):
         try:
-            info = parse_device_info(run_ctl("info", address))
+            info = parse_device_info(run_ctl("info", address, timeout=3.0))
         except BluetoothError:
             info = {"connected": False}
         if info["connected"] is desired:
@@ -225,19 +208,14 @@ def set_connection(action: str, raw_address: str) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-
     status_parser = commands.add_parser("status", help="show controller state")
     status_parser.add_argument("--waybar", action="store_true", help="emit Waybar JSON")
-
     commands.add_parser("list", help="list paired devices and connection state")
-
     power_parser = commands.add_parser("power", help="change controller power")
     power_parser.add_argument("state", choices=("on", "off", "toggle"))
-
     for name in ("connect", "disconnect"):
         action_parser = commands.add_parser(name, help=f"{name} a paired device")
         action_parser.add_argument("address")
-
     args = parser.parse_args(argv)
     try:
         if args.command == "status":
@@ -251,7 +229,6 @@ def main(argv: list[str] | None = None) -> int:
     except BluetoothError as error:
         print(f"workstation-bluetooth: {error}", file=sys.stderr)
         return 1
-
     print(json.dumps(result, ensure_ascii=False))
     return 0
 
