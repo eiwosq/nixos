@@ -37,7 +37,7 @@ class NetworkParsingTests(unittest.TestCase):
         commands = {
             ("radio", "wifi"): "enabled",
             ("-t", "-e", "yes", "-f", "IN-USE,SSID,SECURITY,SIGNAL,BSSID", "device", "wifi", "list", "--rescan", "no"):
-                "*:Lab\:Guest:WPA2:88:AA\:BB\:CC\nCafe:Open:0:77:DD\:EE\:FF",
+                "*:Lab\:Guest:WPA2:88:AA\:BB\:CC\n:Cafe:Open:77:DD\:EE\:FF",
             ("-t", "-e", "yes", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device", "status"):
                 "wlan0:wifi:connected:Lab\:Guest\neth0:ethernet:disconnected:--",
             ("networking", "connectivity"): "full",
