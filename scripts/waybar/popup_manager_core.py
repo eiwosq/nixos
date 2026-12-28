@@ -37,6 +37,24 @@ def classify_open_request(
     return "replaced", requested_signature
 
 
+
+def same_view_owner(
+    active_request: Mapping[str, Any] | None,
+    request: Mapping[str, Any],
+) -> bool:
+    """Whether a new anchor still belongs to the same registered panel view."""
+
+    if active_request is None:
+        return False
+    active_anchor = active_request["anchor"]
+    anchor = request["anchor"]
+    return (
+        active_request["view"] == request["view"]
+        and active_anchor["output_name"] == anchor["output_name"]
+        and active_anchor["module_name"] == anchor["module_name"]
+    )
+
+
 class RepositionGate:
     """Coalesce output/workspace notifications without accepting stale results.
 
