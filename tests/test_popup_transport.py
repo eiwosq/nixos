@@ -9,12 +9,13 @@ import stat
 import sys
 import tempfile
 import threading
+import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "waybar"))
 
-from popup_protocol import decode_response, encode_request  # noqa: E402
+from popup_protocol import MAX_MESSAGE_BYTES, PopupProtocolError, decode_response, encode_request  # noqa: E402
 from popup_transport import (  # noqa: E402
     PopupManagerAlreadyRunning,
     PopupManagerUnavailable,
@@ -184,6 +185,27 @@ class PopupSocketTransportTests(unittest.TestCase):
         finally:
             client.close()
             server.close()
+
+
+    def test_oversized_request_is_rejected_before_connecting(self):
+        with self.assertRaisesRegex(PopupProtocolError, "maximum message size"):
+            request_manager(b"x" * (MAX_MESSAGE_BYTES + 1), runtime_dir=self.runtime_dir)
+
+    def test_client_times_out_if_manager_does_not_reply(self):
+        server = PopupSocketServer(self.runtime_dir, timeout=1.0)
+        server.open()
+        worker = threading.Thread(
+            target=server.serve_once,
+            args=(lambda _request: (time.sleep(0.25) or "opened"),),
+            daemon=True,
+        )
+        worker.start()
+        try:
+            with self.assertRaisesRegex(PopupTransportError, "timed out"):
+                request_manager(self.request(), runtime_dir=self.runtime_dir, timeout=0.05)
+        finally:
+            server.close()
+            worker.join(timeout=2)
 
     def test_client_reports_missing_manager(self):
         with self.assertRaises(PopupManagerUnavailable):
