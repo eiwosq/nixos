@@ -116,7 +116,14 @@ def _request_with_context(
 
 
 def _create_application(
-    Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell: Any, Pango: Any
+    Gtk: Any,
+    Gdk: Any,
+    Gio: Any,
+    GLib: Any,
+    Gtk4LayerShell: Any,
+    Pango: Any,
+    GdkPixbuf: Any,
+    GObject: Any,
 ) -> Any:
     class PopupManager(Gtk.Application):
         def __init__(self) -> None:
@@ -169,6 +176,9 @@ def _create_application(
                 ),
                 "calendar": lambda request, context, notify: self._build_system_view(
                     "build_calendar_view", request, context, notify
+                ),
+                "tray": lambda request, context, notify: self._build_tray_view(
+                    request, context, notify
                 ),
             }
 
@@ -373,6 +383,15 @@ def _create_application(
                 .workstation-popup-error {{
                     color: {palette["red"]};
                     font-size: 10px;
+                }}
+                .workstation-tray-item {{
+                    background: transparent;
+                    border: 0;
+                    border-radius: 0;
+                    box-shadow: none;
+                    padding: 3px;
+                    min-width: 36px;
+                    min-height: 36px;
                 }}
                 .workstation-calendar-today {{
                     background-color: {palette["blue"]};
@@ -984,6 +1003,19 @@ def _create_application(
             )
             return PopupView(widget=widget, close_callback=close_callback)
 
+        def _build_tray_view(
+            self,
+            _request: dict[str, Any],
+            _context: AnchorContext,
+            notify_content_changed: Any,
+        ) -> PopupView:
+            from tray_view import build_tray_view
+
+            widget, close_callback = build_tray_view(
+                Gtk, Gdk, Gio, GLib, GdkPixbuf, GObject, notify_content_changed
+            )
+            return PopupView(widget=widget, close_callback=close_callback)
+
         def _build_diagnostic_view(
             self,
             request: dict[str, Any],
@@ -1252,7 +1284,8 @@ def main() -> int:
         gi.require_version("Gio", "2.0")
         gi.require_version("Gtk4LayerShell", "1.0")
         gi.require_version("Pango", "1.0")
-        from gi.repository import Gdk, Gio, GLib, Gtk, Gtk4LayerShell, Pango  # noqa: PLC0415
+        gi.require_version("GdkPixbuf", "2.0")
+        from gi.repository import Gdk, GdkPixbuf, Gio, GLib, GObject, Gtk, Gtk4LayerShell, Pango  # noqa: PLC0415
     except (OSError, ImportError, ValueError) as error:
         print(
             "workstation-waybar-popup-manager: GTK4 Layer Shell bindings unavailable: "
@@ -1261,7 +1294,9 @@ def main() -> int:
         )
         return 2
 
-    manager_type = _create_application(Gtk, Gdk, Gio, GLib, Gtk4LayerShell, Pango)
+    manager_type = _create_application(
+        Gtk, Gdk, Gio, GLib, Gtk4LayerShell, Pango, GdkPixbuf, GObject
+    )
     app = manager_type()
 
     def request_shutdown(_signum: int, _frame: Any) -> None:
