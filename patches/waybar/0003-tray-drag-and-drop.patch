@@ -3,7 +3,7 @@ diff --git a/src/modules/sni/item.cpp b/src/modules/sni/item.cpp
 +++ b/src/modules/sni/item.cpp
 @@ -91,2 +91,42 @@
    event_box.add(image);
-   event_box.add_events(Gdk::BUTTON_PRESS_MASK | Gdk::SCROLL_MASK | GDK_SMOOTH_SCROLL_MASK);
+   event_box.add_events(Gdk::BUTTON_PRESS_MASK | Gdk::SCROLL_MASK | Gdk::SMOOTH_SCROLL_MASK);
 +  event_box.drag_source_set(
 +      {Gtk::TargetEntry("text/plain")}, Gdk::ModifierType::BUTTON1_MASK,
 +      Gdk::DragAction::MOVE);
