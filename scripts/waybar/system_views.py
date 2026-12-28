@@ -485,8 +485,10 @@ def _music_seconds(value: str) -> int:
 def _read_music_state() -> dict[str, Any]:
     status = _music_run("status")
     lines = status.splitlines()
-    header = lines[0] if lines else ""
     state_line = lines[1] if len(lines) > 1 else ""
+    # mpc prints volume/repeat/random/single flags on the third line,
+    # after the title and playback position lines.
+    header = lines[2] if len(lines) > 2 else ""
     metadata_raw = _music_run("--format", "%title%\t%artist%\t%time%", "current").strip()
     metadata = metadata_raw.split("\t", 2)
     title = metadata[0] if metadata else ""
