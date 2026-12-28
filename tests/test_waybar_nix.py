@@ -166,6 +166,10 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
 
     def test_popup_manager_uses_measured_content_and_sway_work_area(self):
         self.assertIn("content.measure(", MANAGER_SOURCE)
+        self.assertIn("notify_content_changed", MANAGER_SOURCE)
+        self.assertIn("def _queue_content_layout(", MANAGER_SOURCE)
+        self.assertIn("def _relayout_active_content(", MANAGER_SOURCE)
+        self.assertIn("generation != self._state_generation", MANAGER_SOURCE)
         self.assertIn("Gtk4LayerShell.set_exclusive_zone(window, -1)", MANAGER_SOURCE)
         self.assertIn('window.connect("map", self._on_window_mapped', MANAGER_SOURCE)
         self.assertIn("set_max_content_height", MANAGER_SOURCE)
