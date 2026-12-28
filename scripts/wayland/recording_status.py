@@ -36,6 +36,14 @@ def status_payload(active: bool, data: dict[str, Any] | None) -> dict[str, str]:
             "class": "starting",
         }
 
+    countdown = data.get("countdown")
+    if isinstance(countdown, int) and not isinstance(countdown, bool) and 1 <= countdown <= 3:
+        return {
+            "text": str(countdown),
+            "tooltip": f"Recording starts in {countdown} second(s)",
+            "class": "countdown",
+        }
+
     try:
         elapsed = max(0.0, float(data.get("elapsed", 0)))
     except (TypeError, ValueError):
