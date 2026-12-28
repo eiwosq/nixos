@@ -89,6 +89,34 @@ class TrayStateTests(unittest.TestCase):
         tray_state.save_overflow_count(4)
         self.assertEqual(tray_state.load_overflow_count(), 4)
 
+    def test_auto_hidden_items_are_scoped_to_the_requested_output(self):
+        path = tray_state.auto_hidden_path()
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps({
+            "version": 1,
+            "outputs": {
+                "DP-1": ["mail", "chat"],
+                "HDMI-A-1": ["music"],
+            },
+        }), encoding="utf-8")
+        self.assertEqual(tray_state.load_auto_hidden("DP-1"), {"mail", "chat"})
+        self.assertEqual(tray_state.load_auto_hidden("HDMI-A-1"), {"music"})
+
+    def test_auto_hidden_without_output_returns_union(self):
+        path = tray_state.auto_hidden_path()
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps({
+            "version": 1,
+            "outputs": {"DP-1": ["mail"], "HDMI-A-1": ["music", "mail"]},
+        }), encoding="utf-8")
+        self.assertEqual(tray_state.load_auto_hidden(), {"mail", "music"})
+
+    def test_auto_hidden_rejects_unknown_or_malformed_state(self):
+        path = tray_state.auto_hidden_path()
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps({"version": 2, "outputs": {"DP-1": ["mail"]}}), encoding="utf-8")
+        self.assertEqual(tray_state.load_auto_hidden("DP-1"), set())
+
 
 if __name__ == "__main__":
     unittest.main()
