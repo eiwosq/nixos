@@ -111,6 +111,10 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
             "../patches/waybar/0001-export-module-geometry-to-event-commands.patch",
             SOURCE,
         )
+        self.assertIn(
+            "../patches/waybar/0004-auto-width-tray-overflow.patch",
+            SOURCE,
+        )
         runner_start = SOURCE.index('  runner = pkgs.writeShellApplication {')
         runner_end = SOURCE.index('\n  # GTK4 is used for popup windows and the SNI model', runner_start)
         runner = SOURCE[runner_start:runner_end]
@@ -173,6 +177,13 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         self.assertNotIn('"custom/power-profile"', SOURCE)
         self.assertIn("../patches/waybar/0002-match-tray-ignore-identities-exactly.patch", SOURCE)
         self.assertIn("../patches/waybar/0003-tray-drag-and-drop.patch", SOURCE)
+        self.assertIn("../patches/waybar/0004-auto-width-tray-overflow.patch", SOURCE)
+        tray_view = (ROOT / "scripts" / "waybar" / "tray_view.py").read_text(encoding="utf-8")
+        tray_menu = (ROOT / "scripts" / "waybar" / "tray_menu.py").read_text(encoding="utf-8")
+        self.assertIn("load_auto_hidden(self.output_name)", tray_view)
+        self.assertIn("is_menu_update_signal(signal_name)", tray_view)
+        self.assertIn('"LayoutUpdated"', tray_menu)
+        self.assertIn('"ItemsPropertiesUpdated"', tray_menu)
         self.assertIn("trayStateCommand", SOURCE)
         self.assertNotIn("trayHost", SOURCE)
         self.assertNotIn("workstation-waybar-tray.service", SOURCE)
@@ -187,6 +198,13 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
                 self.assertIn(f'"{view}": lambda request, context, notify:', MANAGER_SOURCE)
         self.assertIn("system_views", MANAGER_SOURCE)
         self.assertIn("pkgs.wireplumber", SOURCE)
+        self.assertIn("pkgs.pulseaudio", SOURCE)
+        microphone_meter = (ROOT / "scripts" / "waybar" / "microphone_meter.py").read_text(encoding="utf-8")
+        self.assertIn('"parec"', microphone_meter)
+        self.assertIn("pcm_rms_percent", microphone_meter)
+        system_views = (ROOT / "scripts" / "waybar" / "system_views.py").read_text(encoding="utf-8")
+        self.assertIn("Gtk.LevelBar.new_for_interval", system_views)
+        self.assertIn("MicrophoneLevelMonitor", system_views)
         self.assertIn("pkgs.brightnessctl", SOURCE)
         self.assertIn("pkgs.ddcutil", SOURCE)
         self.assertIn("pkgs.power-profiles-daemon", SOURCE)
