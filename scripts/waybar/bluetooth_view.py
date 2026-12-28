@@ -27,6 +27,8 @@ def friendly_error(action: str, error: Exception) -> str:
     message = str(error).lower()
     if "no bluetooth controller" in message or "no default controller" in message:
         return "Bluetooth controller not found"
+    if action == "refresh":
+        return "Could not read Bluetooth state"
     if action == "connect":
         return "Device is not responding"
     if action == "disconnect":
@@ -167,7 +169,10 @@ class BluetoothView:
         self.updating_switch = False
         if not available:
             self.power_state_label.set_text("Unavailable")
-            self._show_error("Bluetooth controller not found", notify=False)
+            self._show_error(
+                state.get("error") or "Bluetooth controller not found",
+                notify=False,
+            )
         else:
             self.power_state_label.set_text("On" if powered else "Off")
             self._show_error("", notify=False)
