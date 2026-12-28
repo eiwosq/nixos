@@ -101,5 +101,26 @@ class WaybarNixInterpolationTests(unittest.TestCase):
         self.assertIn('border-left: 1px solid ${theme.muted};', SOURCE)
 
 
+class WaybarPopupIntegrationTests(unittest.TestCase):
+    def test_pinned_waybar_build_includes_module_geometry_patch(self):
+        self.assertIn('assert pkgs.waybar.version == "0.16.0";', SOURCE)
+        self.assertIn(
+            "../patches/waybar/0001-export-module-geometry-to-event-commands.patch",
+            SOURCE,
+        )
+        runner_start = SOURCE.index('  runner = pkgs.writeShellApplication {')
+        runner_end = SOURCE.index('\n  trayCommand =', runner_start)
+        runner = SOURCE[runner_start:runner_end]
+        self.assertIn("waybarWithPopupContext", runner)
+        self.assertNotIn("      waybar\n", runner)
+
+    def test_gtk4_layer_shell_probe_is_packaged(self):
+        self.assertIn("pkgs.gtk4-layer-shell", SOURCE)
+        self.assertIn("pkgs.gtk4", SOURCE)
+        self.assertIn("name = \"workstation-popup-probe\";", SOURCE)
+        packages = SOURCE.split("  home.packages = [", 1)[1].split("  ];", 1)[0]
+        self.assertIn("popupProbe", packages)
+
+
 if __name__ == "__main__":
     unittest.main()
