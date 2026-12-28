@@ -203,6 +203,8 @@ let
       pkgs.power-profiles-daemon
       pkgs.mpc
       pkgs.kitty
+      pkgs.networkmanager
+      pkgs.networkmanagerapplet
       pkgs.systemd
       pkgs.wf-recorder
       pkgs.ffmpeg
@@ -435,7 +437,7 @@ let
       "tooltip-format-wifi" = "{essid} ({signalStrength}%)\n{ipaddr}\n↓ {bandwidthDownBytes}/s  ↑ {bandwidthUpBytes}/s";
       "tooltip-format-ethernet" = "{ifname}\n{ipaddr}\n↓ {bandwidthDownBytes}/s  ↑ {bandwidthUpBytes}/s";
       "tooltip-format-disconnected" = "Network disconnected";
-      "on-click" = "nm-connection-editor";
+      "on-click" = "workstation-popup network";
       tooltip = true;
       "max-length" = 38;
     };
