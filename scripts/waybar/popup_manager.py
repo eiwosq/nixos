@@ -260,6 +260,28 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             monitor: Any,
         ) -> Any:
             window = Gtk.Window(application=self)
+            try:
+                return self._configure_window(
+                    window,
+                    view_factory,
+                    request,
+                    context,
+                    placement,
+                    monitor,
+                )
+            except Exception:
+                window.close()
+                raise
+
+        def _configure_window(
+            self,
+            window: Any,
+            view_factory: Any,
+            request: dict[str, Any],
+            context: AnchorContext,
+            placement: Any,
+            monitor: Any,
+        ) -> Any:
             window.set_title("Workstation popup")
             window.set_decorated(False)
             window.set_resizable(False)
