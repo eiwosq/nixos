@@ -41,6 +41,9 @@ class NetworkParsingTests(unittest.TestCase):
             ("-t", "-e", "yes", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device", "status"):
                 "wlan0:wifi:connected:Lab\:Guest\neth0:ethernet:disconnected:--",
             ("networking", "connectivity"): "full",
+            ("-t", "-e", "yes", "-f", "UUID,NAME,TYPE,AUTOCONNECT", "connection", "show"):
+                "uuid-1:Lab\\:Guest:802-11-wireless:yes",
+            ("-g", "IP4.ADDRESS", "device", "show", "eth0"): "192.0.2.10/24",
             ("-t", "-e", "yes", "-f", "UUID,NAME,TYPE,DEVICE", "connection", "show", "--active"):
                 "uuid-1:Lab\:Guest:802-11-wireless:wlan0",
         }
@@ -64,6 +67,9 @@ class NetworkParsingTests(unittest.TestCase):
         self.assertEqual(state["connectivity"], "full")
         self.assertEqual(state["ethernet"]["device"], "eth0")
         self.assertFalse(state["ethernet"]["connected"])
+        self.assertEqual(state["ethernet"]["ipv4"], "192.0.2.10/24")
+        self.assertEqual(state["saved_connections"][0]["name"], "Lab:Guest")
+        self.assertTrue(state["saved_connections"][0]["autoconnect"])
         self.assertEqual(len(state["active"]), 1)
         self.assertEqual(state["active"][0]["uuid"], "uuid-1")
         self.assertFalse(any(call[:2] == ("device", "wifi") and "connect" in call for call in calls))
@@ -74,8 +80,10 @@ class NetworkParsingTests(unittest.TestCase):
         with patch.object(system_views.pty, "openpty", return_value=(10, 11)), \
              patch.object(system_views.subprocess, "Popen") as popen, \
              patch.object(system_views.os, "close"), \
+             patch.object(system_views.termios, "tcgetattr", return_value=[0, 0, 0, 0, 0, 0, []]), \
+             patch.object(system_views.termios, "tcsetattr"), \
              patch.object(system_views.select, "select", return_value=([], [], [])), \
-             patch.object(system_views.time, "monotonic", side_effect=[0, 0, 0, 0, 0, 40]), \
+             patch.object(system_views.time, "monotonic", side_effect=[0, 40]), \
              patch.object(system_views.time, "sleep"):
             proc = popen.return_value
             proc.poll.side_effect = [None, 0]
