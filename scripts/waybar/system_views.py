@@ -594,10 +594,16 @@ def _network_signal_icon(signal: int) -> str:
 
 def _read_network_state() -> dict[str, Any]:
     radio = _nmcli("radio", "wifi").strip().lower() == "enabled"
-    wifi_raw = _nmcli(
-        "-t", "-e", "yes", "-f", "IN-USE,SSID,SECURITY,SIGNAL,BSSID",
-        "device", "wifi", "list", "--rescan", "no",
-    )
+    wifi_raw = ""
+    if radio:
+        try:
+            wifi_raw = _nmcli(
+                "-t", "-e", "yes", "-f", "IN-USE,SSID,SECURITY,SIGNAL,BSSID",
+                "device", "wifi", "list", "--rescan", "no",
+            )
+        except (OSError, RuntimeError, subprocess.TimeoutExpired):
+            # Missing Wi-Fi hardware must not prevent Ethernet controls from working.
+            wifi_raw = ""
     wifi: list[dict[str, Any]] = []
     seen: set[tuple[str, str]] = set()
     for line in wifi_raw.splitlines():
@@ -933,8 +939,11 @@ class NetworkView(_View):
                 self.selected = match
         elif previous and previous.get("kind") == "ethernet" and ethernet:
             self.selected = ethernet
-        if self.selected is None and ethernet is not None:
-            self.selected = ethernet if not result["wifi"] else None
+        if self.selected is None:
+            self.selected = next(
+                (item for item in result["wifi"] if item["connected"]),
+                ethernet if ethernet and ethernet["connected"] else None,
+            )
         self.updating = True
         selected_row = next(
             (row for row, item in getattr(self, "wifi_rows", [])
