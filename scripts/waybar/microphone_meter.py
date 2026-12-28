@@ -38,6 +38,11 @@ class MicrophoneLevelMonitor:
         self._thread: threading.Thread | None = None
         self._process: subprocess.Popen[bytes] | None = None
 
+    @property
+    def running(self) -> bool:
+        with self._lock:
+            return self._thread is not None and self._thread.is_alive()
+
     def start(self) -> None:
         self.stop()
         stop_event = threading.Event()
