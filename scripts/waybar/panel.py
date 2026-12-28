@@ -92,6 +92,31 @@ def format_duration(seconds: float, *, stopwatch: bool = False) -> str:
     return f"{value // 3600:02}h{value // 60 % 60:02}"
 
 
+
+def parse_timer_duration(value: str) -> int:
+    """Parse the timer popup's MM:SS field (MM may exceed 59)."""
+    import re
+
+    match = re.fullmatch(r"([0-9]{1,4}):([0-5][0-9])", value.strip())
+    if match is None:
+        raise ValueError("duration must use MM:SS and seconds must be 00–59")
+    seconds = int(match.group(1)) * 60 + int(match.group(2))
+    if not 1 <= seconds <= 86400:
+        raise ValueError("timer duration must be greater than zero and no more than 24 hours")
+    return seconds
+
+
+def save_timer_default(seconds: int) -> None:
+    """Change the next-reset preset without restarting or changing a running timer."""
+    if isinstance(seconds, bool) or not isinstance(seconds, int) or not 1 <= seconds <= 86400:
+        raise ValueError("timer duration must be from 1 to 86400 seconds")
+    with (state_root() / "timer.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        data = load_state("timer")
+        data["preset"] = seconds
+        save_state("timer", data)
+        append_history("timer", "default-change", seconds)
+
 def update(kind: str, action: str, value: int | None = None) -> None:
     now = time.time()
     with (state_root() / f"{kind}.lock").open("a") as lock:
