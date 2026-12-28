@@ -30,9 +30,9 @@ class MusicParsingTests(unittest.TestCase):
             "volume: 47% repeat: on random: off single: on consume: off\n"
             "[playing] #2/3  0:35/3:20 (17%)\n",
             "Second song\tArtist B\t3:20\n",
-            "1\tFirst song\tArtist A\t2:50\n"
-            "2\tSecond song\tArtist B\t3:20\n"
-            "3\tThird song\tArtist C\t4:05\n",
+            "First song\tArtist A\t2:50\n"
+            "Second song\tArtist B\t3:20\n"
+            "Third song\tArtist C\t4:05\n",
         ]
         with patch.object(system_views, "_music_run", side_effect=outputs) as run:
             state = system_views._read_music_state()
