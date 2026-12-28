@@ -399,7 +399,7 @@ let
 
     pulseaudio = {
       format = "{icon} {volume}%";
-      "format-muted" = "{icon}";
+      "format-muted" = "{icon} 󰝟";
       "format-icons" = {
         default = [ "󰕿" "󰖀" "󰕾" ];
         headphone = "󰋋";
