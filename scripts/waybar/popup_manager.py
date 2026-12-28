@@ -139,6 +139,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             self._active_signature: tuple[Any, ...] | None = None
             self._active_request: dict[str, Any] | None = None
             self._state_generation = 0
+            self._view_generation = 0
             self._reposition_gate = RepositionGate()
             self._view_factories = {
                 "diagnostic": self._build_diagnostic_view,
@@ -408,11 +409,11 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             if not context.output.contains(usable_area):
                 raise ValueError("Sway workspace area escaped the invoking output")
 
-            next_generation = self._state_generation + 1
+            next_view_generation = self._view_generation + 1
             view = view_factory(
                 request,
                 context,
-                lambda: self._queue_content_layout(next_generation),
+                lambda: self._queue_content_layout(next_view_generation),
             )
             try:
                 content = view.widget
@@ -443,7 +444,8 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             self._active_usable_area = usable_area
             self._active_signature = signature
             self._active_request = _request_with_context(request, context)
-            self._state_generation = next_generation
+            self._state_generation += 1
+            self._view_generation = next_view_generation
             self._reposition_gate.reset()
             if old_surface is not None:
                 self._close_view(old_surface.view)
@@ -518,6 +520,10 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 context,
                 usable_area,
             )
+            # Invalidate any work-area query started against the previous
+            # anchor, without invalidating this view's content callback.
+            self._state_generation += 1
+            self._reposition_gate.reset()
             self._active_context = context
             self._active_usable_area = usable_area
             self._active_signature = request_signature(request)
@@ -702,7 +708,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
 
         def _relayout_active_content(self, generation: int) -> bool:
             if (
-                generation != self._state_generation
+                generation != self._view_generation
                 or self._surface is None
                 or self._active_content is None
                 or self._active_context is None
@@ -978,6 +984,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 self._active_signature = None
                 self._active_request = None
                 self._state_generation += 1
+                self._view_generation += 1
                 self._reposition_gate.reset()
                 if surface is not None:
                     self._close_view(surface.view)
@@ -995,6 +1002,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 self._active_signature = None
                 self._active_request = None
                 self._state_generation += 1
+                self._view_generation += 1
                 self._reposition_gate.reset()
                 if surface is not None:
                     self._close_view(surface.view)
