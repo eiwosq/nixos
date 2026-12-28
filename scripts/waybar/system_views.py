@@ -12,6 +12,7 @@ from typing import Any, Callable
 import audio
 import brightness
 import panel
+import recording
 
 
 class _View:
@@ -455,6 +456,181 @@ class TimerView(_View):
         self.show_error("Timer reset to the saved default duration.")
 
 
+class RecordingView(_View):
+    QUALITY_KEYS = ("720p30", "1080p30", "1080p60", "1440p30")
+
+    def __init__(self, Gtk: Any, GLib: Any, notify: Callable[[], None]):
+        super().__init__(Gtk, GLib, notify)
+        self.add_title("Screen recording", "Wayland recording runs on the configured main display.")
+        self.content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.root.append(self.content)
+        self.append_error()
+        self.run_worker(self.read_initial_state, self.finish_initial_state)
+
+    @staticmethod
+    def read_initial_state():
+        settings = recording.load_settings()
+        active = recording.is_active()
+        status = None
+        if active:
+            try:
+                status = json.loads(recording.STAMP.read_text(encoding="utf-8"))
+            except (OSError, ValueError, TypeError):
+                status = {}
+        return settings, active, status
+
+    def finish_initial_state(self, result, error) -> None:
+        if error:
+            self.show_error(f"Could not load recording state: {error}")
+            settings = recording.default_settings()
+            active, status = False, None
+        else:
+            settings, active, status = result
+            self.show_error("")
+        while child := self.content.get_first_child():
+            self.content.remove(child)
+        if active:
+            paused = bool((status or {}).get("paused"))
+            countdown = (status or {}).get("countdown")
+            label = self.Gtk.Label(
+                label=(
+                    f"Starting in {countdown} seconds"
+                    if countdown else ("Recording is paused" if paused else "Recording is active")
+                )
+            )
+            label.set_xalign(0)
+            self.content.append(label)
+            actions = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+            pause = self.Gtk.Button(label="Resume" if paused else "Pause")
+            pause.connect("clicked", self.change_pause, not paused)
+            actions.append(pause)
+            stop = self.Gtk.Button(label="Stop and save")
+            stop.add_css_class("destructive-action")
+            stop.connect("clicked", self.stop_and_save)
+            actions.append(stop)
+            self.content.append(actions)
+            return
+
+        description = self.Gtk.Label(label="Settings apply to the next recording.")
+        description.set_xalign(0)
+        description.add_css_class("workstation-popup-muted")
+        self.content.append(description)
+
+        self.microphone = self.Gtk.CheckButton(label="Record microphone")
+        self.microphone.set_active(bool(settings["record_microphone"]))
+        self.content.append(self.microphone)
+        self.system_audio = self.Gtk.CheckButton(label="Record system output")
+        self.system_audio.set_active(bool(settings["record_system_audio"]))
+        self.content.append(self.system_audio)
+
+        quality_row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+        quality_label = self.Gtk.Label(label="Quality")
+        quality_label.set_xalign(0)
+        quality_label.set_hexpand(True)
+        quality_row.append(quality_label)
+        self.quality = self.Gtk.DropDown.new_from_strings(
+            [recording.QUALITY_PRESETS[key]["label"] for key in self.QUALITY_KEYS]
+        )
+        self.quality.set_selected(self.QUALITY_KEYS.index(settings["quality"]))
+        quality_row.append(self.quality)
+        self.content.append(quality_row)
+
+        self.countdown = self.Gtk.CheckButton(label="Start after a 3-second countdown")
+        self.countdown.set_active(bool(settings["countdown"]))
+        self.content.append(self.countdown)
+
+        output_label = self.Gtk.Label(label="Output folder")
+        output_label.set_xalign(0)
+        self.content.append(output_label)
+        self.output_dir = self.Gtk.Entry()
+        self.output_dir.set_hexpand(True)
+        self.output_dir.set_text(settings["output_dir"])
+        self.output_dir.set_tooltip_text("Absolute path; ~ is expanded to the home directory.")
+        self.content.append(self.output_dir)
+
+        save_row = self.Gtk.Box(orientation=self.Gtk.Orientation.HORIZONTAL, spacing=8)
+        save = self.Gtk.Button(label="Save settings")
+        save.connect("clicked", self.save_settings)
+        save_row.append(save)
+        record_region = self.Gtk.Button(label="Record region")
+        record_region.add_css_class("suggested-action")
+        record_region.connect("clicked", self.start_recording, "region")
+        save_row.append(record_region)
+        record_screen = self.Gtk.Button(label="Record main display")
+        record_screen.connect("clicked", self.start_recording, "screen")
+        save_row.append(record_screen)
+        self.content.append(save_row)
+
+    def current_settings(self) -> dict[str, Any]:
+        selected = self.quality.get_selected()
+        if selected >= len(self.QUALITY_KEYS):
+            raise ValueError("Select a recording quality preset.")
+        return {
+            "record_microphone": self.microphone.get_active(),
+            "record_system_audio": self.system_audio.get_active(),
+            "quality": self.QUALITY_KEYS[selected],
+            "countdown": self.countdown.get_active(),
+            "output_dir": self.output_dir.get_text().strip(),
+        }
+
+    def save_settings(self, _button) -> bool:
+        try:
+            data = recording.save_settings(self.current_settings())
+            recording.ensure_output_directory(data["output_dir"])
+        except (OSError, RuntimeError, ValueError) as error:
+            self.show_error(str(error))
+            return False
+        self.show_error("Recording settings saved.")
+        return True
+
+    def start_recording(self, _button, mode: str) -> None:
+        if not self.save_settings(None):
+            return
+        window = self.root.get_root()
+        if window is not None:
+            window.close()
+        threading.Thread(
+            target=self.start_worker,
+            args=(mode,),
+            name="workstation-recording-start",
+            daemon=True,
+        ).start()
+
+    @staticmethod
+    def start_worker(mode: str) -> None:
+        try:
+            recording.start(mode)
+        except (OSError, RuntimeError, ValueError, InterruptedError, subprocess.TimeoutExpired) as error:
+            subprocess.run(
+                ["notify-send", "Screen recording", str(error)],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+
+    def change_pause(self, _button, paused: bool) -> None:
+        self.run_worker(
+            lambda: recording.set_pause(paused),
+            lambda _result, error: self.finish_operation(error, "Pause state updated."),
+        )
+
+    def stop_and_save(self, button) -> None:
+        button.set_sensitive(False)
+        button.set_label("Saving…")
+        self.run_worker(
+            recording.stop,
+            lambda _result, error: self.finish_operation(error, "Recording saved."),
+        )
+
+    def finish_operation(self, error, success: str) -> None:
+        if error:
+            self.show_error(str(error))
+        else:
+            self.show_error(success)
+        self.run_worker(self.read_initial_state, self.finish_initial_state)
+
+
 class CalendarView(_View):
     def __init__(self, Gtk: Any, GLib: Any, notify: Callable[[], None]):
         super().__init__(Gtk, GLib, notify)
@@ -544,6 +720,11 @@ def build_power_profile_view(Gtk, GLib, Pango, notify):
 
 def build_timer_view(Gtk, GLib, Pango, notify):
     view = TimerView(Gtk, GLib, notify)
+    return view.root, view.close
+
+
+def build_recording_view(Gtk, GLib, Pango, notify):
+    view = RecordingView(Gtk, GLib, notify)
     return view.root, view.close
 
 
