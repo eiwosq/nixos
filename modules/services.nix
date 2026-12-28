@@ -4,6 +4,7 @@
   programs.fuse.enable = true;
 
   hardware.bluetooth.enable = true;
+  services.blueman.enable = true;
   security.rtkit.enable = true;
   services.power-profiles-daemon.enable = true;
 

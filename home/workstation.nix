@@ -18,6 +18,7 @@ in
     ./configuration-management.nix
     ./yazi.nix
     ./google-drive.nix
+    ./bluetooth.nix
     ./waybar.nix
     ./zsh.nix
     ./editor.nix
