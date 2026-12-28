@@ -21,6 +21,20 @@ PROPERTIES_IFACE = "org.freedesktop.DBus.Properties"
 DBUSMENU_IFACE = "com.canonical.dbusmenu"
 HOST_PATH = "/StatusNotifierHost/1"
 MAX_SERVICE_LENGTH = 1024
+SNI_UPDATE_SIGNALS = frozenset({
+    "NewIcon",
+    "NewAttentionIcon",
+    "NewOverlayIcon",
+    "NewToolTip",
+    "NewTitle",
+    "NewStatus",
+    "NewIconThemePath",
+})
+
+
+def is_sni_update_signal(signal_name: str) -> bool:
+    """Return whether a standard SNI signal announces changed item properties."""
+    return isinstance(signal_name, str) and signal_name in SNI_UPDATE_SIGNALS
 
 
 def unpack(value: Any) -> Any:
@@ -284,7 +298,7 @@ class StatusNotifierHost:
     ) -> None:
         if self.closed or self.items.get(item.service) is not item:
             return
-        if signal_name in {"NewIcon", "NewAttentionIcon", "NewOverlayIcon", "NewToolTip", "NewTitle", "NewStatus"}:
+        if is_sni_update_signal(signal_name):
             self._refresh_item(item)
 
     def _remove_item(self, service: str) -> None:
