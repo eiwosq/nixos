@@ -8,7 +8,8 @@ diff --git a/src/modules/sni/item.cpp b/src/modules/sni/item.cpp
 +      {Gtk::TargetEntry("text/plain")}, Gdk::ModifierType::BUTTON1_MASK,
 +      Gdk::DragAction::MOVE);
 +  event_box.drag_dest_set(
-+      {Gtk::TargetEntry("text/plain")}, Gdk::DragAction::MOVE);
++      {Gtk::TargetEntry("text/plain")}, Gtk::DestDefaults::DEST_DEFAULT_ALL,
++      Gdk::DragAction::MOVE);
 +  event_box.signal_drag_data_get().connect(
 +      [this](const Glib::RefPtr<Gdk::DragContext>&, Gtk::SelectionData& selection_data,
 +             guint, guint) {
