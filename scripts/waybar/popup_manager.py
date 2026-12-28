@@ -27,7 +27,6 @@ CARET_HEIGHT = 10
 MIN_WINDOW_HEIGHT = 96
 DISPATCH_TIMEOUT = 1.0
 FOCUS_LOSS_DELAY_MS = 220
-INITIAL_FOCUS_GRACE_MS = 600
 
 
 @dataclass
@@ -61,6 +60,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             self._server_thread: threading.Thread | None = None
             self._stop_event = threading.Event()
             self._started = False
+            self._held = False
             self._startup_error = False
             self._display = None
             self._css_provider = None
@@ -87,6 +87,8 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             try:
                 self._install_theme()
                 self._server.open()
+                self.hold()
+                self._held = True
             except (OSError, PopupTransportError, RuntimeError) as error:
                 self._fail(str(error))
                 return
@@ -433,6 +435,9 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 self._server_thread.join(timeout=0.75)
             if self._window is not None:
                 self._dismiss_window(self._window)
+            if self._held:
+                self._held = False
+                self.release()
             Gtk.Application.do_shutdown(self)
 
     return PopupManager
