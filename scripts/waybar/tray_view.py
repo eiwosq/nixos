@@ -27,6 +27,9 @@ class TrayView:
         self.root.set_margin_end(12)
         self.root.set_margin_top(10)
         self.root.set_margin_bottom(10)
+        hide_target = Gtk.DropTarget.new(GObject.TYPE_STRING, Gdk.DragAction.MOVE)
+        hide_target.connect("drop", self.on_hide_drop)
+        self.root.add_controller(hide_target)
         self.items_grid = Gtk.Grid()
         self.items_grid.set_row_spacing(7)
         self.items_grid.set_column_spacing(7)
@@ -71,6 +74,7 @@ class TrayView:
             self.items_grid.remove(child)
         all_items = list(self.host.items.values())
         hidden = self.hidden_items()
+        tray_state.save_overflow_count(len(hidden))
         self.show_drop.set_visible(bool(hidden))
         self.message.set_visible(not hidden)
         self.message.set_text(
@@ -218,8 +222,29 @@ class TrayView:
         self.render()
         return True
 
+    def on_hide_drop(self, _target, value, _x, _y) -> bool:
+        if not isinstance(value, str) or not value:
+            return False
+        item = next((candidate for candidate in self.host.items.values() if candidate.key == value), None)
+        if item is None or value in tray_state.load_hidden():
+            return False
+        try:
+            tray_state.set_visibility(value, False)
+        except (OSError, ValueError):
+            return False
+        self.message.set_text("Hiding the icon in the tray drawer…")
+        self.message.set_visible(True)
+        threading.Thread(
+            target=self.reload_waybar,
+            name="waybar-tray-reload",
+            daemon=True,
+        ).start()
+        return True
+
     def on_show_drop(self, _target, value, _x, _y) -> bool:
         if not isinstance(value, str) or not value:
+            return False
+        if not any(item.key == value for item in self.hidden_items()):
             return False
         try:
             tray_state.set_visibility(value, True)
