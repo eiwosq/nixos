@@ -156,6 +156,33 @@ let
     '';
   };
 
+  bluetoothPopup = pkgs.writeShellApplication {
+    name = "workstation-bluetooth-popup";
+    runtimeInputs = [
+      popupPython
+      pkgs.gtk4
+      pkgs.gtk4-layer-shell
+      pkgs.bluez
+      pkgs.blueman
+    ];
+    text = ''
+      export GI_TYPELIB_PATH="\${popupGiPath}''\${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
+      export LD_LIBRARY_PATH="\${popupLibraryPath}''\${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      export PYTHONPATH="\${../scripts/waybar}''\${PYTHONPATH:+:$PYTHONPATH}"
+      export GDK_BACKEND=wayland
+      export WORKSTATION_THEME_BACKGROUND="\${theme.background}"
+      export WORKSTATION_THEME_PANEL="\${theme.panel}"
+      export WORKSTATION_THEME_FOREGROUND="\${theme.foreground}"
+      export WORKSTATION_THEME_MUTED="\${theme.muted}"
+      export WORKSTATION_THEME_BLUE="\${theme.blue}"
+      export WORKSTATION_THEME_GREEN="\${theme.green}"
+      export WORKSTATION_THEME_RED="\${theme.red}"
+      export WORKSTATION_THEME_YELLOW="\${theme.yellow}"
+      export WORKSTATION_THEME_INACTIVE_BORDER="\${theme.inactiveBorder}"
+      exec \${popupPython}/bin/python3 \${../scripts/waybar/bluetooth_popup.py} "$@"
+    '';
+  };
+
   trayGiPath = lib.makeSearchPath "lib/girepository-1.0" [
     pkgs.gtk3
     pkgs.gdk-pixbuf
@@ -226,6 +253,7 @@ let
       "custom/camera"
       "network"
       "custom/network-rate"
+      "custom/bluetooth"
       "pulseaudio"
       "custom/brightness"
       "sway/language"
@@ -356,6 +384,16 @@ let
       "on-click-middle" = "pavucontrol --tab=4";
     };
 
+    "custom/bluetooth" = {
+      exec = "\${bluetooth}/bin/workstation-bluetooth status --waybar";
+      "return-type" = "json";
+      interval = 5;
+      format = "{text}";
+      tooltip = true;
+      "on-click" = "\${bluetoothPopup}/bin/workstation-bluetooth-popup";
+      "max-length" = 1;
+    };
+
     pulseaudio = {
       format = "{icon} {volume}%";
       "format-muted" = "{icon}";
@@ -476,6 +514,7 @@ in
   home.packages = [
     waybarWithPopupContext
     popupProbe
+    bluetoothPopup
     pkgs.playerctl
     pkgs.lazydocker
     pkgs.kdePackages.kdeconnect-kde
@@ -548,6 +587,7 @@ in
     #custom-music,
     #network,
     #custom-network-rate,
+    #custom-bluetooth,
     #custom-cpu,
     #custom-memory,
     #custom-battery,
@@ -569,6 +609,10 @@ in
       border-left: 1px solid ${theme.muted};
       margin-left: 4px;
       padding-left: 6px;
+    }
+
+    #custom-bluetooth {
+      padding: 0 7px;
     }
 
     #custom-music.playing {
