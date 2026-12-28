@@ -16,7 +16,7 @@ diff --git a/src/modules/sni/host.cpp b/src/modules/sni/host.cpp
          spdlog::info(
              "Host: Ignoring item bus_name='{}', category='{}', icon_name='{}', title='{}' - "
              "matched pattern '{}'",
-@@ -293,8 +291,1 @@ void Host::addRegisteredItem(const std::string& service) {
+@@ -290,11 +288,4 @@ void Host::addRegisteredItem(const std::string& service) {
      spdlog::warn("Host: Ignoring service of {} bytes", service.size());
      return;
    }
