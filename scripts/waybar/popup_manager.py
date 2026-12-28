@@ -108,6 +108,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             self._startup_error = False
             self._display = None
             self._monitor_model = None
+            self._connected_monitors: list[Any] = []
             self._css_provider = None
             self._window = None
             self._surface: PopupSurface | None = None
@@ -118,7 +119,8 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             self._active_signature: tuple[Any, ...] | None = None
             self._active_request: dict[str, Any] | None = None
             self._state_generation = 0
-            self._reposition_pending = False
+            self._reposition_pending_generation: int | None = None
+            self._reposition_dirty = False
             self._view_factories = {
                 "diagnostic": self._build_diagnostic_view,
             }
@@ -171,10 +173,13 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 return
             for index in range(self._monitor_model.get_n_items()):
                 monitor = self._monitor_model.get_item(index)
+                if any(existing is monitor for existing in self._connected_monitors):
+                    continue
                 try:
                     monitor.connect("invalidate", self._on_monitor_invalidated)
                 except (TypeError, RuntimeError):
                     continue
+                self._connected_monitors.append(monitor)
 
         def _on_monitor_items_changed(
             self,
@@ -327,6 +332,8 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 )
 
             monitor = matches[0]
+            if not monitor.is_valid():
+                raise ValueError(f"GDK monitor {output_name!r} has been invalidated")
             geometry = monitor.get_geometry()
             monitor_rect = Rect(
                 geometry.x,
@@ -348,7 +355,8 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 raise ValueError(f"popup view {request['view']!r} is not registered")
 
             result, signature = classify_open_request(self._active_signature, request)
-            if result == "already-open" and not force_rebuild:
+            same_work_area = self._active_usable_area == usable_area
+            if result == "already-open" and same_work_area and not force_rebuild:
                 return result
 
             context = _context_from_request(request)
@@ -412,7 +420,8 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             self._active_signature = signature
             self._active_request = _request_with_context(request, context)
             self._state_generation = next_generation
-            self._reposition_pending = False
+            self._reposition_pending_generation = None
+            self._reposition_dirty = False
             if old_window is not None:
                 old_window.close()
 
@@ -794,7 +803,10 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             return content
 
         def _schedule_reposition(self) -> bool:
-            if self._active_request is None or self._window is None or self._reposition_pending:
+            if self._active_request is None or self._window is None:
+                return GLib.SOURCE_REMOVE
+            if self._reposition_pending_generation is not None:
+                self._reposition_dirty = True
                 return GLib.SOURCE_REMOVE
 
             request = self._active_request
@@ -814,14 +826,22 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                     self._dismiss_window(self._window)
                 return GLib.SOURCE_REMOVE
 
-            self._reposition_pending = True
+            self._reposition_pending_generation = generation
             worker = threading.Thread(
                 target=self._query_reposition_area,
                 args=(generation, updated_request, updated_context),
                 name="waybar-popup-reposition",
                 daemon=True,
             )
-            worker.start()
+            try:
+                worker.start()
+            except RuntimeError as error:
+                self._reposition_pending_generation = None
+                print(
+                    f"workstation-waybar-popup-manager: cannot start geometry worker: {error}",
+                    file=sys.stderr,
+                )
+                return GLib.SOURCE_REMOVE
             return GLib.SOURCE_REMOVE
 
         def _query_reposition_area(
@@ -855,21 +875,25 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             usable_area: Rect | None,
             error: str | None,
         ) -> bool:
-            self._reposition_pending = False
-            if (
-                generation != self._state_generation
-                or self._active_request is None
-                or self._window is None
-            ):
+            if self._reposition_pending_generation == generation:
+                self._reposition_pending_generation = None
+
+            is_current = (
+                generation == self._state_generation
+                and self._active_request is not None
+                and self._window is not None
+            )
+            if not is_current:
+                self._schedule_dirty_reposition()
                 return GLib.SOURCE_REMOVE
+
             if error is not None or usable_area is None:
                 print(
                     "workstation-waybar-popup-manager: cannot refresh popup work area: "
                     f"{error or 'unknown Sway geometry error'}",
                     file=sys.stderr,
                 )
-                if self._window is not None:
-                    self._dismiss_window(self._window)
+                self._dismiss_window(self._window)
                 return GLib.SOURCE_REMOVE
             try:
                 self._open_request(request, usable_area, force_rebuild=True)
@@ -880,7 +904,21 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 )
                 if self._window is not None:
                     self._dismiss_window(self._window)
+                return GLib.SOURCE_REMOVE
+
+            self._schedule_dirty_reposition()
             return GLib.SOURCE_REMOVE
+
+        def _schedule_dirty_reposition(self) -> None:
+            if (
+                not self._reposition_dirty
+                or self._reposition_pending_generation is not None
+                or self._active_request is None
+                or self._window is None
+            ):
+                return
+            self._reposition_dirty = False
+            GLib.idle_add(self._schedule_reposition)
 
         def _on_close_request(self, window: Any) -> bool:
             if self._window is window:
@@ -893,7 +931,8 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 self._active_signature = None
                 self._active_request = None
                 self._state_generation += 1
-                self._reposition_pending = False
+                self._reposition_pending_generation = None
+                self._reposition_dirty = False
             return False
 
         def _dismiss_window(self, window: Any) -> None:
