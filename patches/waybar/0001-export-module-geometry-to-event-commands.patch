@@ -1,12 +1,13 @@
 diff --git a/include/util/command.hpp b/include/util/command.hpp
 --- a/include/util/command.hpp
 +++ b/include/util/command.hpp
-@@ -18,5 +18,7 @@
+@@ -18,6 +18,8 @@
  
  #include <array>
  #include <string_view>
 +#include <utility>
 +#include <vector>
+ 
  #include "util/scope_guard.hpp"
  #include "util/sleeper_thread.hpp"
 @@ -216,6 +218,7 @@ inline struct res execNoRead(const std::string& cmd) {
