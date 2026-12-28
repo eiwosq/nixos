@@ -86,6 +86,20 @@ def main() -> int:
                 self.quit()
                 return
 
+            css = Gtk.CssProvider()
+            css.load_from_data(b"""
+                .popup-probe { background: #21252b; color: #abb2bf; border: 1px solid #5c6370; }
+                .popup-probe label { color: #abb2bf; }
+                .popup-probe .title-3 { color: #e5c07b; font-weight: 600; }
+                .popup-probe button { background: #282c34; color: #abb2bf; border: 1px solid #5c6370; border-radius: 0; }
+            """)
+            Gtk.StyleContext.add_provider_for_display(
+                display, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+
+            self.window = Gtk.Window(application=self)
+            self.window.set_title("Popup geometry probe")
+            self.window.set_decorated(False)
             Gtk4LayerShell.init_for_window(self.window)
             Gtk4LayerShell.set_namespace(self.window, "workstation-popup-geometry-probe")
             Gtk4LayerShell.set_layer(self.window, Gtk4LayerShell.Layer.TOP)
@@ -172,21 +186,6 @@ def main() -> int:
             self.window.present()
 
     app = Probe()
-    app.window = Gtk.Window(application=app)
-    app.window.set_title("Popup geometry probe")
-    app.window.set_decorated(False)
-
-    css = Gtk.CssProvider()
-    css.load_from_data(b"""
-        .popup-probe { background: #21252b; color: #abb2bf; border: 1px solid #5c6370; }
-        .popup-probe label { color: #abb2bf; }
-        .popup-probe .title-3 { color: #e5c07b; font-weight: 600; }
-        .popup-probe button { background: #282c34; color: #abb2bf; border: 1px solid #5c6370; border-radius: 0; }
-    """)
-    Gtk.StyleContext.add_provider_for_display(
-        Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-    )
-
     app.run([])
     return 0
 
