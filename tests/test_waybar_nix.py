@@ -179,6 +179,11 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         self.assertIn("parse_workspace_area(", SWAY_SOURCE)
         self.assertIn("usable_area=usable_area", MANAGER_SOURCE)
         self.assertIn("def rebase_context_to_output(", GEOMETRY_SOURCE)
+        self.assertIn("monitor.is_valid()", MANAGER_SOURCE)
+        self.assertIn("same_work_area = self._active_usable_area == usable_area", MANAGER_SOURCE)
+        self.assertIn("self._reposition_gate.begin(generation)", MANAGER_SOURCE)
+        self.assertIn("self._reposition_gate.finish(generation)", MANAGER_SOURCE)
+        self.assertIn("if any(existing is monitor for existing in self._connected_monitors)", MANAGER_SOURCE)
 
         manager_start = SOURCE.index("  popupManager = pkgs.writeShellApplication {")
         manager_end = SOURCE.index("  bluetoothPopup = pkgs.writeShellApplication {", manager_start)
