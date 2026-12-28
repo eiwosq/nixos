@@ -156,6 +156,15 @@ let
     '';
   };
 
+  popupClient = pkgs.writeShellApplication {
+    name = "workstation-popup";
+    runtimeInputs = [ pkgs.python3 ];
+    text = ''
+      export PYTHONPATH="${../scripts/waybar}''${PYTHONPATH:+:$PYTHONPATH}"
+      exec ${pkgs.python3}/bin/python3 ${../scripts/waybar/popup_client.py} "$@"
+    '';
+  };
+
   bluetoothPopup = pkgs.writeShellApplication {
     name = "workstation-bluetooth-popup";
     runtimeInputs = [
@@ -516,6 +525,7 @@ in
   home.packages = [
     waybarWithPopupContext
     popupProbe
+    popupClient
     bluetoothPopup
     pkgs.playerctl
     pkgs.lazydocker
