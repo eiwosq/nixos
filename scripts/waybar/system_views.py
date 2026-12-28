@@ -812,6 +812,7 @@ class NetworkView(_View):
         self.refresh_pending = False
         self.selected: dict[str, Any] | None = None
         self.network_state: dict[str, Any] = {}
+        self.autoconnect_preferences: dict[str, bool] = {}
         self.connect_process: subprocess.Popen | None = None
         self.cancel_requested = threading.Event()
         self.connecting = False
@@ -1080,23 +1081,36 @@ class NetworkView(_View):
         self.details.append(button)
 
     def on_autoconnect_toggled(self, checkbox, item) -> None:
-        if self.updating or not item.get("connected"):
+        if self.updating:
             return
+        enabled = checkbox.get_active()
+        ssid = item["ssid"]
+        self.autoconnect_preferences[ssid] = enabled
         active = next(
             (
                 connection for connection in self.network_state.get("active", [])
                 if connection["type"] in {"802-11-wireless", "wifi"}
-                and connection["name"] == item["ssid"]
+                and connection["name"] == ssid
             ),
             None,
         )
-        if active is None:
-            self.show_error("Could not find the active Wi-Fi profile to update autoconnect.")
+        saved = next(
+            (
+                profile for profile in self.network_state.get("saved_connections", [])
+                if profile["type"] in {"802-11-wireless", "wifi"}
+                and profile["name"] == ssid
+            ),
+            None,
+        )
+        profile_id = active["uuid"] if active else (saved["uuid"] if saved else None)
+        if profile_id is None:
+            # A brand-new network has no saved connection yet. Keep the user's
+            # preference in this view and apply it immediately after connect.
+            self.show_error("Automatic connection preference will be saved with this network after connecting.")
             return
-        enabled = checkbox.get_active()
         self.run_worker(
             lambda: _nmcli(
-                "connection", "modify", active["uuid"],
+                "connection", "modify", profile_id,
                 "connection.autoconnect", "yes" if enabled else "no",
             ),
             lambda _result, error: self.finish_autoconnect(error, item, enabled),
@@ -1114,6 +1128,8 @@ class NetworkView(_View):
         self.show_error("")
 
     def connection_autoconnect(self, ssid: str) -> bool:
+        if ssid in self.autoconnect_preferences:
+            return self.autoconnect_preferences[ssid]
         return any(
             profile["name"] == ssid
             and profile["type"] in {"802-11-wireless", "wifi"}
