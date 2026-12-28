@@ -8,6 +8,7 @@ let
       patches = (old.patches or []) ++ [
         ../patches/waybar/0001-export-module-geometry-to-event-commands.patch
         ../patches/waybar/0002-match-tray-ignore-identities-exactly.patch
+        ../patches/waybar/0003-export-sni-id-for-drag-and-drop.patch
       ];
     });
 
