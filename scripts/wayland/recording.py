@@ -261,7 +261,7 @@ def select_region() -> tuple[tuple[int, int, int, int], str]:
         raise ValueError("selection overlay returned invalid data") from None
     if len(rectangle) != 4:
         raise ValueError("selection overlay returned invalid dimensions")
-    actual_output = validate_main_output(rectangle, outputs())
+    actual_output = validate_single_output(rectangle, outputs())
     if actual_output != output_name:
         raise ValueError("selected display changed during selection")
     return rectangle, output_name
@@ -495,9 +495,9 @@ def record_worker(
             raise ValueError("configured main display changed before recording started")
     elif mode == "region":
         rectangle = parse_geometry(geometry)
-        actual_output = validate_main_output(rectangle, active)
+        actual_output = validate_single_output(rectangle, active)
         if output_name != actual_output:
-            raise ValueError("selected main display is no longer connected or changed")
+            raise ValueError("selected display is no longer connected or changed")
     else:
         raise ValueError("unknown recording mode")
 
