@@ -9,6 +9,14 @@ from typing import Any
 from tray_sni import DBUSMENU_IFACE, TrayItem, unpack
 
 
+MENU_UPDATE_SIGNALS = frozenset({"LayoutUpdated", "ItemsPropertiesUpdated"})
+
+
+def is_menu_update_signal(signal_name: str) -> bool:
+    """Return whether a D-BusMenu signal invalidates the cached menu layout."""
+    return isinstance(signal_name, str) and signal_name in MENU_UPDATE_SIGNALS
+
+
 @dataclass(frozen=True)
 class MenuNode:
     ident: int
