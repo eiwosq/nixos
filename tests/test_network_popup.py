@@ -75,6 +75,34 @@ class NetworkParsingTests(unittest.TestCase):
         self.assertEqual(state["active"][0]["uuid"], "uuid-1")
         self.assertFalse(any(call[:2] == ("device", "wifi") and "connect" in call for call in calls))
 
+    def test_ethernet_remains_available_when_wifi_radio_is_disabled(self):
+        commands = {
+            ("radio", "wifi"): "disabled",
+            ("-t", "-e", "yes", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device", "status"):
+                "eth0:ethernet:connected:Wired",
+            ("networking", "connectivity"): "full",
+            ("-g", "IP4.ADDRESS", "device", "show", "eth0"): "192.0.2.10/24",
+            ("-t", "-e", "yes", "-f", "UUID,NAME,TYPE,AUTOCONNECT", "connection", "show"): "",
+            ("-t", "-e", "yes", "-f", "UUID,NAME,TYPE,DEVICE", "connection", "show", "--active"):
+                "uuid-eth:Wired:802-3-ethernet:eth0",
+        }
+        calls = []
+
+        def fake_nmcli(*args, **kwargs):
+            calls.append(args)
+            if tuple(args) not in commands:
+                raise AssertionError(f"Unexpected nmcli call: {args}")
+            return commands[tuple(args)]
+
+        with patch.object(system_views, "_nmcli", side_effect=fake_nmcli):
+            state = system_views._read_network_state()
+
+        self.assertFalse(state["wifi_enabled"])
+        self.assertEqual(state["wifi"], [])
+        self.assertTrue(state["ethernet"]["connected"])
+        self.assertEqual(state["ethernet"]["ipv4"], "192.0.2.10/24")
+        self.assertFalse(any("wifi" in call for call in calls))
+
     def test_connect_command_keeps_password_out_of_process_arguments(self):
         # Validate the command construction boundary independently of a real TTY.
         # The helper is intentionally tested with the lower-level Popen seam mocked.
