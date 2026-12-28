@@ -25,6 +25,12 @@ class BluetoothViewHelperTests(unittest.TestCase):
         error = bluetooth.NoControllerError("No default controller available")
         self.assertEqual(friendly_error("power", error), "Bluetooth controller not found")
 
+    def test_refresh_error_is_user_facing(self):
+        self.assertEqual(
+            friendly_error("refresh", bluetooth.BluetoothError("backend failed")),
+            "Could not read Bluetooth state",
+        )
+
     def test_connection_errors_are_user_facing(self):
         error = bluetooth.BluetoothError("backend failed")
         self.assertEqual(friendly_error("connect", error), "Device is not responding")
