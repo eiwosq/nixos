@@ -787,12 +787,23 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             if width <= 0 or height <= 0:
                 return GLib.SOURCE_REMOVE
             try:
+                minimum_width, _natural_width, _min_baseline, _nat_baseline = (
+                    self._active_content.measure(Gtk.Orientation.HORIZONTAL, -1)
+                )
+                if width < minimum_width:
+                    raise ValueError(
+                        "allocated popup width is below the content's minimum width"
+                    )
                 placement = calculate_placement(
                     context,
                     width,
                     height,
                     usable_area=usable_area,
                 )
+                if placement.height < MIN_WINDOW_HEIGHT:
+                    raise ValueError(
+                        "allocated popup cannot satisfy the minimum shell height"
+                    )
             except ValueError as error:
                 print(
                     f"workstation-waybar-popup-manager: cannot finalize popup geometry: {error}",
