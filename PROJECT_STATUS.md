@@ -69,7 +69,7 @@ Only nixosConfigurations.audit exists. It is a deliberately non-deployable, eval
 |---|---|---|
 | NixOS host / Flake | audit output exists and imports the target profile | No physical workstation output; Nix evaluation and full build are not yet verified |
 | Sway | Declared in active desktop module; window rules, workspaces, input helpers, lock/idle, display and wallpaper helpers are represented | GUI behavior, lock/suspend/resume, hotplug, keyboard layouts and physical display identity require runtime checks |
-| Waybar | Active module with single-output runner, MPRIS, tray overflow, timer/stopwatch, recording, audio/brightness and device status; workspace module shows only the globally focused workspace on the primary panel and is non-interactive; CPU/RAM/GPU use threshold-aware custom indicators, Docker is icon-only with three semantic states, and network rates use a custom decimal MB/s formatter | Static regression coverage added but not yet executed; panel fit, popup positions and device-specific behavior need runtime checks |
+| Waybar | Active module with single-output runner, MPRIS, tray overflow, timer/stopwatch, recording, audio/brightness and device status; Waybar 0.16.0 is version-guarded with the popup module-geometry patch, and GTK4 Layer Shell geometry probe is declared in the active Home Manager module | 15 focused geometry/patch-contract tests passed in an isolated harness; full Waybar patch application/build, Nix evaluation/build and actual Sway positioning remain unverified |
 | Screen capture / recording | Wayland capture and recorder are declared; region selection is limited to the configured main output; secondary overlays are click-through; recording uses wf-recorder/FFmpeg | Main display EDID must be set on target; actual GTK/Wayland capture, fractional scaling, outline exclusion and pause/resume still require runtime acceptance |
 | Kitty | Active Home Manager module; One Dark, shell integration, tabs/panes and Yazi key handoff are configured | Nix build and actual terminal behavior / DnD are unverified |
 | Yazi | Active as the only file manager; plugins, previewers, archive support, MIME openers and shared bookmarks are declared | Preview, archive operations, trash, dual-instance bookmarks, clipboard and bidirectional Kitty DnD need runtime checks |
@@ -83,6 +83,22 @@ Only nixosConfigurations.audit exists. It is a deliberately non-deployable, eval
 | Storage | Active home/storage.nix installs VeraCrypt and qBittorrent, enables Syncthing with loopback-only GUI, no tray, watcher enabled and one-hour rescan defaults; device and complete folder definitions remain GUI-managed. VeraCrypt and qBittorrent are package-only with default application settings | Pair the single Android peer locally; create `data` (workstation Send Only / phone Receive Only) and `notes` (Send & Receive on both) at the confirmed paths; write user-owned ignore rules and test on disposable copies first |
 | Multimedia packages | Active package-only module home/multimedia.nix declares MPD, rmpc, OBS Studio, GIMP, Parabolic and yt-dlp. mpv/nsxiv remain Yazi optional dependencies; FFmpeg/wf-recorder remain recorder/Yazi dependencies | MPD service/music path and MPRIS bridge remain separate; OBS/GIMP settings and Parabolic state are not migrated; Shotcut remains conditional. Nix evaluation/build pending |
 | Theme / icons / cursor | Stylix and the single Atom One Dark palette are active; cursor recoloring and Papirus theme are declared; `/etc/workstation/theme` exposes the selected profile ID | Build and visually verify generated cursor and GTK/Qt integrations. The approved `theme list/current/<theme-id>` activation command and per-theme Flake outputs are not implemented; they depend on the future physical workstation output and must not target `audit` |
+
+
+### Popup System — Stage 1: geometry and technology proof
+
+**Status:** implementation source and active declarative integration added; runtime acceptance is pending.
+
+- The pinned Waybar 0.16.0 package is overridden with `patches/waybar/0001-export-module-geometry-to-event-commands.patch`. Click and scroll child commands receive module, bar and output rectangles in compositor-global logical coordinates. The Waybar parent process environment is not modified.
+- GTK4 4.24.1 + gtk4-layer-shell 1.3.0 are selected for new popup windows. Existing GTK3 tray overflow is intentionally unchanged at this stage.
+- `workstation-popup-probe` is declared in the active Home Manager module. `scripts/waybar/popup_geometry.py` contains the pure output-relative placement algorithm.
+- Details, environment contract and runtime acceptance procedure: [docs/popup-system-stage-1.md](docs/popup-system-stage-1.md).
+
+**Validation performed:** 15 focused tests and Python compilation passed in an isolated work directory; the patch is syntactically parseable by `git apply --numstat`.
+
+**Not yet verified:** clean application of the patch to the full Waybar source, C++ compilation, Nix evaluation/build, GTK4 Layer Shell execution, GDK connector matching, multi-monitor coordinate agreement, fractional scaling, layer stacking and caret alignment. The current environment has no Nix executable or Sway session. Do not mark this stage runtime-accepted until those checks pass on the physical workstation.
+
+The `verified_code_revision` field above is intentionally unchanged: this work has not passed repository-level validation. The evaluation-only `nixosConfigurations.audit` must never be booted or activated.
 
 ## 4. Application scope and migration order
 
