@@ -134,6 +134,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             self._css_provider = None
             self._window = None
             self._surface: PopupSurface | None = None
+            self._allocation_watch_window = None
             self._window_had_focus = False
             self._active_content = None
             self._active_context: AnchorContext | None = None
@@ -748,7 +749,9 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
             # Defer one GLib iteration so the actual toplevel dimensions are
             # available before finalizing Layer Shell margins and caret aim.
             GLib.idle_add(self._correct_allocated_position, window)
-            GLib.timeout_add(100, self._watch_window_allocation, window)
+            if self._allocation_watch_window is not window:
+                self._allocation_watch_window = window
+                GLib.timeout_add(100, self._watch_window_allocation, window)
 
         def _watch_window_allocation(self, window: Any) -> bool:
             if self._window is not window:
@@ -1024,6 +1027,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 surface = self._surface
                 self._window = None
                 self._surface = None
+                self._allocation_watch_window = None
                 self._window_had_focus = False
                 self._active_content = None
                 self._active_context = None
@@ -1042,6 +1046,7 @@ def _create_application(Gtk: Any, Gdk: Any, Gio: Any, GLib: Any, Gtk4LayerShell:
                 surface = self._surface
                 self._window = None
                 self._surface = None
+                self._allocation_watch_window = None
                 self._window_had_focus = False
                 self._active_content = None
                 self._active_context = None
