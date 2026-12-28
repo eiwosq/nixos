@@ -136,8 +136,8 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         self.assertIn("../scripts/waybar/popup_client.py", SOURCE)
         packages = SOURCE.split("  home.packages = [", 1)[1].split("  ];", 1)[0]
         self.assertIn("popupClient", packages)
-        # Existing production popup actions remain on their current implementations
-        # until the GTK4 manager and registered views are available.
+        client = (ROOT / "scripts" / "waybar" / "popup_client.py").read_text(encoding="utf-8")
+        self.assertIn('SUPPORTED_VIEWS = ("diagnostic", "bluetooth")', client)
         self.assertIn('\"on-click\" = "${bluetoothPopup}/bin/workstation-bluetooth-popup";', SOURCE)
 
     def test_gtk4_layer_shell_probe_is_packaged(self):
@@ -161,7 +161,7 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         self.assertIn('ExecStart = "${popupManager}/bin/workstation-waybar-popup-manager";', popup_service)
         self.assertIn('PartOf = [ "sway-session.target" ];', popup_service)
         self.assertIn('Install.WantedBy = [ "sway-session.target" ];', popup_service)
-        # Keep the existing Bluetooth popup command until that view is migrated.
+        self.assertIn('"bluetooth": self._build_bluetooth_view', MANAGER_SOURCE)
         self.assertIn('"on-click" = "${bluetoothPopup}/bin/workstation-bluetooth-popup";', SOURCE)
 
     def test_popup_manager_uses_measured_content_and_sway_work_area(self):
@@ -208,6 +208,8 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
         manager_end = SOURCE.index("  bluetoothPopup = pkgs.writeShellApplication {", manager_start)
         manager = SOURCE[manager_start:manager_end]
         self.assertIn("pkgs.sway", manager)
+        self.assertIn("pkgs.bluez", manager)
+        self.assertIn("pkgs.blueman", manager)
 
 
 
