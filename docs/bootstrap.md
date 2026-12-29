@@ -2,7 +2,7 @@
 
 Bootstrap is the small, persistent NixOS environment used to install, operate and recover the workstation while the full desktop is being developed. It is deliberately independent of the unfinished Workstation profile.
 
-Target: NixOS 26.11, x86-64, UEFI, hostname `nixos`, user `ilumjin`, Sway and Ly. Windows 11 remains installed on the internal SSD. The systemd-boot menu is shown for five seconds at every normal startup.
+Target: NixOS 26.11, x86-64, UEFI, hostname `nixos`, user `ilumjin`, Sway and Ly. Windows 11 remains installed on the internal SSD. GRUB is installed to a new NixOS EFI System Partition at `/boot`; the existing Windows ESP stays at `/efi`. Its menu is hidden during normal startup, appears for three seconds, and can be opened with Esc or Shift.
 
 ## 1. Included system
 
@@ -60,22 +60,27 @@ There is intentionally no application taskbar and no Alt+Tab implementation. Wor
 
 ## 3. Windows 11 dual-boot disk layout
 
-The machine-local configuration uses systemd-boot with a separate XBOOTLDR partition. This avoids filling the existing 300 MB Windows EFI System Partition with multiple NixOS generations.
+The machine-local configuration uses GRUB in UEFI mode and keeps its files on a dedicated NixOS EFI System Partition. This leaves the existing Windows ESP untouched while giving GRUB a full 1 GiB partition for its configuration and kernel/initrd files.
 
 | Partition | NixOS mount point | Required format / role |
 |---|---|---|
-| Existing Windows EFI System Partition | `/efi` | FAT32; preserve Windows Boot Manager. Never format it. |
-| New XBOOTLDR partition | `/boot` | FAT32, 1 GiB, GPT type GUID `bc13c2ff-59e6-4262-a352-b275fd6f7172` (gdisk type `EA00`). |
+| New NixOS EFI System Partition | `/boot` | FAT32, 1 GiB, GPT type GUID `c12a7328-f81f-11d2-ba4b-00a0c93ec93b` (gdisk type `EF00`). GRUB is installed here. |
+| Existing Windows EFI System Partition | `/efi` | FAT32; preserve Windows Boot Manager. Never format it or install GRUB there. |
 | New NixOS root partition | `/` | ext4. Contains the system and `/home/ilumjin/Data`. |
 
-The XBOOTLDR partition must be on the same physical GPT disk as the existing EFI System Partition. The installed configuration sets:
+All three partitions must be distinct and reside on the same physical GPT disk. The two ESPs must have different filesystem UUIDs. The installed configuration sets:
 
-- `boot.loader.efi.efiSysMountPoint = "/efi"`
-- `boot.loader.systemd-boot.xbootldrMountPoint = "/boot"`
-- `boot.loader.systemd-boot.configurationLimit = 5`
-- `boot.loader.timeout = 5`
+- `boot.loader.grub.device = "nodev"`
+- `boot.loader.grub.efiSupport = true`
+- `boot.loader.efi.efiSysMountPoint = "/boot"`
+- `boot.loader.grub.useOSProber = true`
+- `boot.loader.grub.default = "saved"`
+- `boot.loader.grub.timeoutStyle = "hidden"`
+- `boot.loader.timeout = 3`
 
-Windows Boot Manager is left in the existing ESP. systemd-boot can discover the installed Windows loader automatically when it is present on that ESP. Verify the actual menu after installation; do not assume detection without testing.
+NixOS 26.11's GRUB module adds `savedefault` to NixOS entries when `default = "saved"` and asks OS Prober to do the same for detected systems. The post-install hook seeds the initial saved entry from the detected Windows EFI entry only when no saved entry exists; later selections are therefore retained rather than reset by system rebuilds. Installation stops if OS Prober did not produce a Windows EFI entry.
+
+During ordinary startup, GRUB stays hidden and boots the saved operating system. Press Esc or hold Shift during the three-second window to display the graphical GRUB menu. After selecting an entry, GRUB stores it as the next default. The initial saved entry is Windows 11; after the first selection, the most recently selected system becomes the default.
 
 **Encryption:** the current Bootstrap baseline uses a regular ext4 root filesystem without LUKS. This does not encrypt Linux user data. Decide whether this is acceptable before formatting the Linux root partition; adding LUKS later requires a deliberate migration and a different generated hardware configuration.
 
@@ -135,10 +140,10 @@ Identify the internal SSD by model and capacity, not by assuming it is `/dev/nvm
 
 Create two new GPT partitions only inside the approved unallocated space on the internal SSD:
 
-1. A 1 GiB XBOOTLDR partition with GPT type `EA00`.
+1. A 1 GiB EFI System Partition for NixOS, GPT type `EF00`.
 2. An ext4 Linux root partition using the size chosen for Linux.
 
-The partition editor must leave the existing Windows EFI, C: and Recovery partitions unchanged. If the unallocated space is split by the Recovery partition, place both Linux partitions in one contiguous free extent on the same disk as the Windows ESP.
+The partition editor must leave the existing Windows EFI, C: and Recovery partitions unchanged. If the unallocated space is split by the Recovery partition, place both new NixOS partitions in one contiguous free extent on the same disk as the Windows ESP.
 
 To create them with the text-based partition editor, first substitute the verified internal-disk device path:
 
@@ -146,12 +151,12 @@ To create them with the text-based partition editor, first substitute the verifi
 sudo cfdisk /dev/REPLACE_WITH_INTERNAL_GPT_DISK
 ```
 
-Inside `cfdisk`, select only the free extent intended for Linux, create the 1 GiB partition and set its type to **Linux extended boot**, then create the Linux root partition with type **Linux filesystem**. Review the full partition table before selecting **Write**. Quit and re-run `lsblk` to identify the new partition paths. If the displayed disk or free-space layout differs from the plan, quit without writing.
+Inside `cfdisk`, select only the free extent intended for Linux, create the 1 GiB partition and set its type to **EFI System**, then create the Linux root partition with type **Linux filesystem**. Review the full partition table before selecting **Write**. Quit and re-run `lsblk` to identify the new partition paths. If the displayed disk or free-space layout differs from the plan, quit without writing.
 
 After partitioning, re-run `lsblk` and verify the new partition numbers and GPT types. Then format only the two new partitions:
 
 ```bash
-sudo mkfs.fat -F 32 -n NIXBOOT /dev/REPLACE_WITH_XBOOTLDR_PARTITION
+sudo mkfs.fat -F 32 -n NIXOSBOOT /dev/REPLACE_WITH_NIXOS_ESP_PARTITION
 sudo mkfs.ext4 -L nixos-root /dev/REPLACE_WITH_ROOT_PARTITION
 ```
 
@@ -164,7 +169,7 @@ Use UUIDs from `lsblk -f` rather than relying on partition numbering:
 ```bash
 sudo mount /dev/disk/by-uuid/ROOT-UUID /mnt
 sudo mkdir -p /mnt/boot /mnt/efi
-sudo mount /dev/disk/by-uuid/XBOOTLDR-UUID /mnt/boot
+sudo mount /dev/disk/by-uuid/NIXOS-ESP-UUID /mnt/boot
 sudo mount /dev/disk/by-uuid/WINDOWS-ESP-UUID /mnt/efi
 ```
 
@@ -239,7 +244,7 @@ The repository includes a read-only installation checker. Run it as the normal L
 python3 /mnt/etc/nixos/workstation/scripts/bootstrap/preflight.py --root /mnt
 ```
 
-It verifies UEFI mode; the internal non-removable disk; GPT partition types for Linux root, XBOOTLDR and the existing Windows ESP; exact mountpoints and filesystem types; the Windows Boot Manager file; UUID/device references in the generated hardware configuration; the private Git remote and user-facing symlink; the local Flake lock; Nix evaluation; and a Nix build dry-run.
+It verifies UEFI mode; the internal non-removable disk; GPT partition types for the Linux root and both distinct EFI System Partitions; exact mountpoints and filesystem types; the Windows Boot Manager file on `/efi`; unique ESP filesystem UUIDs; UUID/device references in the generated hardware configuration; the private Git remote and user-facing symlink; the local Flake lock; Nix evaluation; and a Nix build dry-run.
 
 - Exit code `0`: every required check passed. Review the report before installation.
 - Exit code `1`: at least one prerequisite failed or was skipped. Do not install; correct the reported issue and run it again.
@@ -278,7 +283,7 @@ Remove the SD card when the machine powers off or before the next boot.
 
 ## 10. First boot: Windows, network, VPN and ChatGPT
 
-The systemd-boot menu should show NixOS and Windows Boot Manager. Use the arrow keys and Enter. The menu timeout is five seconds. Test both systems before re-enabling BitLocker protection. If XBOOTLDR is not detected by firmware, check the firmware's Fast Boot setting; systemd-boot requires firmware access to the XBOOTLDR partition.
+On the first startup, GRUB should boot Windows 11 by default. To display the menu, press Esc or hold Shift during the hidden three-second timeout. The menu should contain NixOS and Windows Boot Manager; use the arrow keys and Enter. The selected system is saved and becomes the default on the next startup. Test both systems before re-enabling BitLocker protection. If the firmware does not start GRUB, inspect UEFI boot entries and confirm that the NixOS ESP is mounted at `/boot` and NVRAM writes were allowed during installation.
 
 After logging into Ly:
 
@@ -309,6 +314,6 @@ Do not put SSH keys, tokens, VPN profiles, browser state, generated hardware fil
 
 The repository exposes `nixosConfigurations.bootstrap-check` only for automated validation. It uses synthetic tmpfs and noauto mount fixtures. **Never boot or activate this output.** The actual machine-local `nixosConfigurations.bootstrap` is defined by `/etc/nixos/flake.nix` together with the installer's real `hardware-configuration.nix`.
 
-The separate Bootstrap CI workflow parses Nix files, runs 30 focused tests (12 Bootstrap configuration tests and 18 preflight unit tests), evaluates the synthetic target, inspects its build plan, then creates a machine-local installation fixture with an actual Git clone at `/etc/nixos/workstation`, the same relative symlink used for `~/Data/Projects/nixos`, and a generated-style `hardware-configuration.nix`. It locks, evaluates, dry-runs and builds the complete machine-local Bootstrap closure. Latest run [52556824137](https://github.com/eiwosq/nixos/actions/runs/52556824137) on commit `bfbab8e` passed every step, including both the synthetic and complete machine-local closure builds. This verifies the repository source, preflight code, wrapper and local-input layout; it does not verify the physical SSD layout, actual machine hardware, firmware bootloader installation, Windows entry discovery, Wi-Fi, VPN login or GUI runtime. Those must be checked on the laptop.
+The separate Bootstrap CI workflow parses Nix files, runs 30 focused tests (12 Bootstrap configuration tests and 18 preflight unit tests), evaluates the synthetic target, inspects its build plan, then creates a machine-local installation fixture with an actual Git clone at `/etc/nixos/workstation`, the same relative symlink used for `~/Data/Projects/nixos`, and a generated-style `hardware-configuration.nix`. It locks, evaluates, dry-runs and builds the complete machine-local Bootstrap closure. Latest run [52556824137](https://github.com/eiwosq/nixos/actions/runs/52556824137) on commit `bfbab8e` passed every step, including both the synthetic and complete machine-local closure builds. This verifies the repository source, preflight code, wrapper and local-input layout; it does not verify the physical SSD layout, actual machine hardware, GRUB installation to the physical NixOS ESP, Windows OS Prober detection, saved-entry persistence, Wi-Fi, VPN login or GUI runtime. Those must be checked on the laptop.
 
 The current root filesystem baseline is plain ext4. If LUKS encryption is required, stop before formatting the root partition and update the installation design first.
