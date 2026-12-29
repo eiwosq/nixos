@@ -17,13 +17,15 @@ from scripts.bootstrap.preflight import (
     device_reference_matches,
     parse_block_devices,
     parse_hardware_mounts,
+    parse_luks_device,
     validate_partition_layout,
     validate_repository_origin,
 )
 
 
 DISK = "/dev/nvme0n1"
-ROOT = "/dev/nvme0n1p5"
+ROOT = "/dev/dm-0"
+ROOT_PART = "/dev/nvme0n1p5"
 BOOT = "/dev/nvme0n1p6"
 EFI = "/dev/nvme0n1p1"
 
@@ -47,7 +49,8 @@ def device(path, device_type, parent=None, parttype="", fstype="", uuid="", part
 def fixture_devices():
     return {
         DISK: device(DISK, "disk"),
-        ROOT: device(ROOT, "part", DISK, "0fc63daf-8483-4772-8e79-3d69d8477de4", "ext4", "root-uuid"),
+        ROOT_PART: device(ROOT_PART, "part", DISK, "0fc63daf-8483-4772-8e79-3d69d8477de4", "crypto_LUKS", "luks-uuid", "root-part"),
+        ROOT: device(ROOT, "crypt", ROOT_PART, "", "ext4", "root-uuid"),
         BOOT: device(BOOT, "part", DISK, "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", "vfat", "boot-uuid", "boot-part"),
         EFI: device(EFI, "part", DISK, "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", "vfat", "efi-uuid"),
     }
@@ -55,7 +58,7 @@ def fixture_devices():
 
 def fixture_mounts(devices):
     return {
-        "/": MountInfo("/mnt", ROOT, "ext4", devices[ROOT]),
+        "/": MountInfo("/mnt", "/dev/mapper/cryptroot", "ext4", devices[ROOT]),
         "/boot": MountInfo("/mnt/boot", BOOT, "vfat", devices[BOOT]),
         "/efi": MountInfo("/mnt/efi", EFI, "vfat", devices[EFI]),
     }
@@ -71,15 +74,21 @@ class ParseTests(unittest.TestCase):
                     {"name": EFI, "type": "part", "pkname": "nvme0n1",
                      "parttype": "c12a7328-f81f-11d2-ba4b-00a0c93ec93b",
                      "fstype": "vfat", "uuid": "efi", "partuuid": "efi-part"},
-                    {"name": ROOT, "type": "part", "pkname": "nvme0n1",
+                    {"name": ROOT_PART, "type": "part", "pkname": "nvme0n1",
                      "parttype": "0fc63daf-8483-4772-8e79-3d69d8477de4",
-                     "fstype": "ext4", "uuid": "root", "partuuid": "root-part"},
+                     "fstype": "crypto_LUKS", "uuid": "luks", "partuuid": "root-part",
+                     "children": [
+                         {"name": ROOT, "type": "crypt", "pkname": "nvme0n1p5",
+                          "fstype": "ext4", "uuid": "root"},
+                     ]},
                 ],
             }],
         }
         by_path, by_uuid = parse_block_devices(json.dumps(payload))
-        self.assertEqual(by_path[ROOT].parent_path, DISK)
+        self.assertEqual(by_path[ROOT_PART].parent_path, DISK)
+        self.assertEqual(by_path[ROOT].parent_path, ROOT_PART)
         self.assertEqual(by_path[DISK].device_type, "disk")
+        self.assertEqual(by_uuid["luks"].path, ROOT_PART)
         self.assertEqual(by_uuid["root"].path, ROOT)
 
     def test_rejects_invalid_lsblk_json(self):
@@ -105,6 +114,18 @@ class ParseTests(unittest.TestCase):
     def test_hardware_mount_parser_rejects_incomplete_definition(self):
         with self.assertRaisesRegex(PreflightError, "incomplete"):
             parse_hardware_mounts('fileSystems."/boot" = { device = "/dev/x"; };')
+
+    def test_parses_cryptroot_luks_device_reference(self):
+        source = '''
+          boot.initrd.luks.devices."cryptroot" = {
+            device = "/dev/disk/by-uuid/luks-uuid";
+          };
+        '''
+        self.assertEqual(parse_luks_device(source), "/dev/disk/by-uuid/luks-uuid")
+
+    def test_requires_cryptroot_luks_device_reference(self):
+        with self.assertRaisesRegex(PreflightError, "cryptroot"):
+            parse_luks_device('boot.initrd.luks.devices."other" = { device = "/dev/x"; };')
 
     def test_device_reference_matches_uuid_and_partuuid(self):
         actual = fixture_devices()[BOOT]
@@ -143,14 +164,16 @@ class SafetyTests(unittest.TestCase):
     def test_rejects_partitions_spread_across_disks(self):
         devices = fixture_devices()
         other_disk = "/dev/nvme1n1"
-        other_root = "/dev/nvme1n1p5"
+        other_root_part = "/dev/nvme1n1p5"
+        other_root = "/dev/dm-1"
         devices[other_disk] = device(other_disk, "disk")
-        devices[other_root] = device(
-            other_root, "part", other_disk,
-            "0fc63daf-8483-4772-8e79-3d69d8477de4", "ext4", "root-uuid",
+        devices[other_root_part] = device(
+            other_root_part, "part", other_disk,
+            "0fc63daf-8483-4772-8e79-3d69d8477de4", "crypto_LUKS", "other-luks", "other-root-part",
         )
+        devices[other_root] = device(other_root, "crypt", other_root_part, "", "ext4", "other-root")
         mounts = fixture_mounts(devices)
-        mounts["/"] = MountInfo("/mnt", other_root, "ext4", devices[other_root])
+        mounts["/"] = MountInfo("/mnt", "/dev/mapper/cryptroot", "ext4", devices[other_root])
         with self.assertRaisesRegex(PreflightError, "same physical disk"):
             validate_partition_layout(mounts, devices)
 
@@ -168,6 +191,14 @@ class SafetyTests(unittest.TestCase):
         mounts = fixture_mounts(devices)
         mounts["/boot"] = MountInfo("/mnt/boot", BOOT, "vfat", devices[BOOT])
         with self.assertRaisesRegex(PreflightError, "distinct filesystem UUIDs"):
+            validate_partition_layout(mounts, devices)
+
+    def test_rejects_plain_ext4_root_without_luks(self):
+        devices = fixture_devices()
+        devices[ROOT] = device(ROOT, "part", DISK, "0fc63daf-8483-4772-8e79-3d69d8477de4", "ext4", "root-uuid")
+        mounts = fixture_mounts(devices)
+        mounts["/"] = MountInfo("/mnt", ROOT, "ext4", devices[ROOT])
+        with self.assertRaisesRegex(PreflightError, "opened LUKS mapper"):
             validate_partition_layout(mounts, devices)
 
     def test_accepts_correct_partition_layout(self):
