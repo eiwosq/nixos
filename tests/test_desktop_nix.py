@@ -14,13 +14,17 @@ ZSH = (ROOT / "home" / "zsh.nix").read_text(encoding="utf-8")
 YAZI = (ROOT / "home" / "yazi.nix").read_text(encoding="utf-8")
 
 
-class DunstThemeConfigurationTests(unittest.TestCase):
-    def test_dunst_separator_matches_stylix_base16_base02(self):
-        self.assertIn(
-            'separator_color = "#${lib.toLower theme.base16Scheme.base02}";',
-            SWAY,
-        )
-        self.assertNotIn('separator_color = "frame";', SWAY)
+class DesktopThemeOwnershipTests(unittest.TestCase):
+    def test_workstation_disables_stylix_targets_for_manually_styled_apps(self):
+        workstation = (ROOT / "home" / "workstation.nix").read_text(encoding="utf-8")
+        self.assertIn("sway.enable = false;", workstation)
+        self.assertIn("dunst.enable = false;", workstation)
+
+    def test_sway_and_dunst_keep_one_dark_theme_in_their_own_module(self):
+        self.assertIn('separator_color = "frame";', SWAY)
+        self.assertIn("colors = {", SWAY)
+        self.assertNotIn("colors = lib.mkForce {", SWAY)
+        self.assertIn("size = 10.0;", SWAY)
 
 
 class KittyConfigurationTests(unittest.TestCase):
