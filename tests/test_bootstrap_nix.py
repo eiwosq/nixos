@@ -102,6 +102,7 @@ class BootstrapNixTests(unittest.TestCase):
                 self.assertIn(shortcut, source)
 
         self.assertIn('trayOutput = "none";', source)
+        self.assertIn("size = 10.0;", source)
         self.assertIn("workspaceNumbers = true;", source)
         self.assertIn('menu = "fuzzel";', source)
         self.assertNotIn("fuzzel --dmenu", source)
