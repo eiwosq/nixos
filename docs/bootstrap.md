@@ -80,7 +80,7 @@ machine-local wrapper or the installer-generated hardware configuration.
 
 ## Applying Bootstrap after the initial NixOS installation
 
-After the installer has generated `/etc/nixos/hardware-configuration.nix` and a working initial NixOS installation exists:
+After the installer has generated `/etc/nixos/hardware-configuration.nix` and a working initial NixOS installation exists, make sure the local account `ilumjin` has a password set before using the Ly login screen. The repository deliberately stores no account password; set it locally from an administrative TTY with `passwd ilumjin` when needed.
 
 1. Clone this repository for the development workflow, for example into `~/Data/Projects/nixos`.
 2. Preserve the generated `/etc/nixos/hardware-configuration.nix`; do not replace it with a repository file.
