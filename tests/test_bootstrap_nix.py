@@ -21,6 +21,23 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertIn("nixosConfigurations.audit = nixpkgs.lib.nixosSystem", source)
         self.assertNotIn("nixosConfigurations.bootstrap =", source)
 
+    def test_bootstrap_check_is_evaluation_only_and_uses_synthetic_hardware(self):
+        source = self.read("flake.nix")
+        hardware = self.read("hosts/bootstrap/check-hardware.nix")
+
+        self.assertIn(
+            "nixosConfigurations.bootstrap-check = nixpkgs.lib.nixosSystem",
+            source,
+        )
+        self.assertIn("./hosts/bootstrap/check-hardware.nix", source)
+        self.assertIn('fileSystems."/"', hardware)
+        self.assertIn('fsType = "tmpfs";', hardware)
+        self.assertIn('fileSystems."/boot"', hardware)
+        self.assertIn('fsType = "vfat";', hardware)
+        self.assertIn('options = [ "noauto" ];', hardware)
+        self.assertIn("Never boot or activate", hardware)
+        self.assertNotIn("/dev/disk/by-uuid", hardware)
+
     def test_bootstrap_system_reuses_only_the_minimal_base_modules(self):
         source = self.read("modules/bootstrap.nix")
 
