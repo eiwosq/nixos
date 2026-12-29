@@ -231,6 +231,28 @@ sudo nix --extra-experimental-features 'nix-command flakes' build --dry-run \
 
 Do not proceed if evaluation fails. Keep `hardware-configuration.nix` and `flake.lock` local to `/etc/nixos`; do not copy them into the Git repository.
 
+### Run bootstrap-preflight
+
+The repository includes a read-only installation checker. Run it as the normal Live ISO user (not through `sudo`, so Git ownership checks see the repository's actual owner):
+
+```bash
+python3 /mnt/etc/nixos/workstation/scripts/bootstrap/preflight.py --root /mnt
+```
+
+It verifies UEFI mode; the internal non-removable disk; GPT partition types for Linux root, XBOOTLDR and the existing Windows ESP; exact mountpoints and filesystem types; the Windows Boot Manager file; UUID/device references in the generated hardware configuration; the private Git remote and user-facing symlink; the local Flake lock; Nix evaluation; and a Nix build dry-run.
+
+- Exit code `0`: every required check passed. Review the report before installation.
+- Exit code `1`: at least one prerequisite failed or was skipped. Do not install; correct the reported issue and run it again.
+- Use `--json` for a machine-readable report.
+
+Example:
+
+```bash
+python3 /mnt/etc/nixos/workstation/scripts/bootstrap/preflight.py --root /mnt --json
+```
+
+The tool does not run `mount`, `umount`, `mkfs`, `parted`, `sgdisk`, `fdisk` or `nixos-install`. It does not modify partitions, filesystems, boot entries or BitLocker. Nix evaluation is read-only with respect to the Flake lock, and the build check uses `--dry-run`. A PASS report is a pre-install gate, not permission to ignore the partition labels or physical-disk identity printed by the tool.
+
 ## 9. Install and set the account password
 
 Only after mount verification, successful evaluation and the dry-run:

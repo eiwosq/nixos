@@ -107,7 +107,7 @@ The root repository exposes two evaluation-only outputs: `nixosConfigurations.au
 
 The `verified_code_revision` field above is intentionally unchanged. The evaluation-only `nixosConfigurations.audit` and `nixosConfigurations.bootstrap-check` must never be booted or activated.
 
-### Bootstrap profile — source, evaluation and full build validated; physical acceptance pending
+### Bootstrap profile — build validated; preflight utility added and under CI validation
 
 The repository exports `nixosModules.bootstrap` and `homeManagerModules.bootstrap`. The system module reuses the minimal system, networking, PipeWire/Bluetooth and Sway/Ly/keyd modules, adds systemd-boot dual-boot settings, redistributable firmware and system-level Amnezia VPN integration. It excludes the Workstation profile, GitHub CLI and Docker. The Home Manager profile installs Chrome, Kitty, Yazi, Fuzzel, Dunst, clipboard tools, LXQt PolicyKit and a small CLI toolset.
 
@@ -117,19 +117,13 @@ The machine-local template `hosts/bootstrap/flake.nix` composes Bootstrap with t
 
 The account password is set locally before the first Ly login. The root-filesystem baseline is unencrypted ext4; LUKS is not configured. The user must accept this encryption choice before formatting the root partition.
 
-**Installation guide:** [docs/bootstrap.md](docs/bootstrap.md) contains Windows/BitLocker preparation, the UEFI partition contract, SD ISO boot, private repository checkout, machine-local Flake setup, generated hardware configuration, install commands and first-boot network/VPN/ChatGPT instructions.
+**Installation guide:** [docs/bootstrap.md](docs/bootstrap.md) contains Windows/BitLocker preparation, the UEFI partition contract, SD ISO boot, private repository checkout, machine-local Flake setup, generated hardware configuration, `bootstrap-preflight`, install commands and first-boot network/VPN/ChatGPT instructions.
 
-**Dedicated validation — passed:** [run 52549515339](https://github.com/eiwosq/nixos/actions/runs/52549515339), commit `3ba0d2663e24e4f81f73b3043c8505f3f32baa57`, passed:
-- Nix parsing of all repository Nix files;
-- Python compile and all 12 focused Bootstrap tests;
-- synthetic Bootstrap check evaluation, dry-run and complete closure build;
-- machine-local fixture created by a real Git clone, including its `.git` metadata;
-- verification that `~/Data/Projects/nixos` resolves to the checkout inside the machine-local Flake root;
-- machine-local Flake lock, evaluation, dry-run and complete system closure build.
+**Bootstrap validation evidence:** [run 52549515339](https://github.com/eiwosq/nixos/actions/runs/52549515339), commit `3ba0d2663e24e4f81f73b3043c8505f3f32baa57`, passed all 12 Bootstrap tests, parsing, synthetic evaluation/build, creation of a real machine-local Git clone, relative symlink verification, local lock, machine-local evaluation/build-plan and full closure build.
 
-This is repository-level acceptance of the Bootstrap source, wrapper and actual Git-checkout layout. It is not physical laptop acceptance. The global `verified_code_revision` remains unchanged because the larger Workstation suite/audit is a separate track; `bootstrap_verified_revision` records the separately validated Bootstrap SHA.
+**Preflight utility:** `scripts/bootstrap/preflight.py` implements a read-only pre-install checker. It identifies block devices with `lsblk`, inspects exact mountpoints with `findmnt`, checks the EFI/XBOOTLDR/Linux-filesystem GPT types, verifies all three partitions belong to one internal disk, checks the Windows Boot Manager and generated UUID references, verifies the private Git checkout, local Flake lock and user symlink, then runs Nix evaluation and a dry-run build. It contains no partitioning, formatting, mount/unmount or install commands. Sixteen focused unit tests were added in `tests/test_bootstrap_preflight.py`; CI run [52556133349](https://github.com/eiwosq/nixos/actions/runs/52556133349) exposed four test/logic issues, corrected in commit `d83dd5c`. The corrected workflow [52556373160](https://github.com/eiwosq/nixos/actions/runs/52556373160) passed Python compile and all 28 focused tests, Nix parsing, synthetic evaluation/build-plan and machine-local wrapper/lock/evaluation; final machine-local dry-run/build was still running at the last inspection. The current source also includes explicit Nix experimental-feature flags and is pending final CI validation.
 
-**Still pending outside the code build:** confirm that the previously existing D: data is backed up or intentionally discarded; decide whether unencrypted ext4 is acceptable; create the real SSD partitions only in verified unallocated space; generate and review the actual `hardware-configuration.nix`; install and test systemd-boot plus both OS entries; verify BitLocker recovery, first login, Wi-Fi, VPN, Chrome/ChatGPT and Sway workspaces. Never boot or activate `nixosConfigurations.bootstrap-check`.
+**Not yet accepted:** full CI for the latest preflight source; actual invocation against the laptop's mounted SSD; physical bootloader/Windows menu detection; first login; Wi-Fi, VPN, Chrome/ChatGPT and Sway runtime. The global `verified_code_revision` remains separate because the full Workstation suite/audit is not part of this Bootstrap track. The Bootstrap verified revision must only be advanced after the current preflight CI run passes. Never boot or activate `nixosConfigurations.bootstrap-check`.
 
 ## 4. Application scope and migration order
 

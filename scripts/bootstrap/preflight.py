@@ -388,7 +388,7 @@ class BootstrapPreflight:
         return f"Found {loader}."
 
     def _hardware_configuration(self) -> Path:
-        path = self.root / "etc/nixos/hardware-configuration.nix"
+        path = self.host_flake / "hardware-configuration.nix"
         if not path.is_file():
             raise PreflightError(f"Missing installer-generated file: {path}")
         return path
@@ -466,7 +466,7 @@ class BootstrapPreflight:
     def _check_nix_evaluation(self) -> str:
         target = f"{self.host_flake}#nixosConfigurations.bootstrap.config.system.build.toplevel.drvPath"
         result = self._command(
-            ["nix", "eval", "--no-write-lock-file", "--raw", "--show-trace", target],
+            ["nix", "--extra-experimental-features", "nix-command flakes", "eval", "--no-write-lock-file", "--raw", "--show-trace", target],
             timeout=self.timeout,
         )
         drv_path = result.stdout.strip()
@@ -477,7 +477,7 @@ class BootstrapPreflight:
     def _check_nix_build_plan(self) -> str:
         target = f"{self.host_flake}#nixosConfigurations.bootstrap.config.system.build.toplevel"
         result = self._command(
-            ["nix", "build", "--dry-run", "--no-write-lock-file", target],
+            ["nix", "--extra-experimental-features", "nix-command flakes", "build", "--dry-run", "--no-write-lock-file", target],
             timeout=self.timeout,
         )
         detail = result.stdout.strip() or result.stderr.strip() or "Dry-run completed."

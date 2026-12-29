@@ -42,7 +42,7 @@ The minimal Bootstrap profile is now exported as reusable Flake modules:
 - `nixosModules.bootstrap` — system services, Sway/Ly, system-level Amnezia VPN integration and the minimal base.
 - `homeManagerModules.bootstrap` — Chrome, Kitty, Yazi, Fuzzel and the workspace-only Sway session.
 
-The machine-local wrapper template is [hosts/bootstrap/flake.nix](hosts/bootstrap/flake.nix). It consumes the installer-generated hardware configuration and the private repo checkout under `/etc/nixos/workstation`; `~/Data/Projects/nixos` is a symlink to this same checkout. The wrapper produces `nixosConfigurations.bootstrap`. The local input stays within the machine Flake tree and avoids a persistent GitHub token in Nix configuration. Do not put a guessed disk UUID or EFI configuration in the shared repository.
+The machine-local wrapper template is [hosts/bootstrap/flake.nix](hosts/bootstrap/flake.nix). It consumes the installer-generated hardware configuration and the private repo checkout under `/etc/nixos/workstation`; `~/Data/Projects/nixos` is a symlink to this same checkout. The wrapper produces `nixosConfigurations.bootstrap`. The local input stays within the machine Flake tree and avoids a persistent GitHub token in Nix configuration. The read-only `bootstrap-preflight` checker is in [scripts/bootstrap/preflight.py](scripts/bootstrap/preflight.py); its installation gate is documented in [docs/bootstrap.md](docs/bootstrap.md). Do not put a guessed disk UUID or EFI configuration in the shared repository.
 
 See [docs/bootstrap.md](docs/bootstrap.md) for the package list, workspaces, keybindings, installation workflow and validation boundaries.
 
