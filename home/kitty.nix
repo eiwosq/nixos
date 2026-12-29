@@ -30,8 +30,9 @@ in
       cursor_blink_interval = 0;
 
       disable_ligatures = "always";
-      # Stylix supplies background_opacity = "1.000000" (fully opaque).
-      # Do not redefine it here with a different Nix value type.
+      # Keep the terminal fully opaque; Kitty's palette is owned here.
+      background_opacity = "1.000000";
+
 
       color0 = "#1E2127";
       color1 = theme.red;
