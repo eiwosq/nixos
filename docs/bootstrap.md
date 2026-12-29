@@ -162,7 +162,14 @@ sudo cryptsetup open /dev/REPLACE_WITH_ROOT_PARTITION cryptroot
 sudo mkfs.ext4 -L nixos-root /dev/mapper/cryptroot
 ```
 
-`cryptsetup luksFormat` will ask for confirmation and a passphrase interactively. Do not put the passphrase in a command, script, shell history, Git or chat. Choose a strong passphrase that you can type in the initrd keyboard layout; a passphrase made from ordinary US-layout characters avoids US/RU layout ambiguity. Keep the LUKS header intact and store a separate header backup outside this SSD after creation. Never run `mkfs` on the existing Windows EFI partition or on the physical LUKS partition.
+`cryptsetup luksFormat` will ask for confirmation and a passphrase interactively. Do not put the passphrase in a command, script, shell history, Git or chat. Choose a strong passphrase that you can type in the initrd keyboard layout; a passphrase made from ordinary US-layout characters avoids US/RU layout ambiguity. Keep the LUKS header intact. After opening the container, create a header backup on a separate external storage device (replace the destination with a real path on that device):
+
+```bash
+sudo cryptsetup luksHeaderBackup /dev/REPLACE_WITH_ROOT_PARTITION \
+  --header-backup-file /path/on/external-storage/nixos-root-header.img
+```
+
+Store that backup separately from the laptop and do not commit or upload it publicly. Never run `mkfs` on the existing Windows EFI partition or on the physical LUKS partition.
 
 ## 7. Mount partitions and generate hardware configuration
 
