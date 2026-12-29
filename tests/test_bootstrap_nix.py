@@ -162,6 +162,8 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertIn('root.device_type != "crypt"', preflight)
         self.assertIn('"crypto_luks"', preflight)
         self.assertIn('"/dev/mapper/cryptroot"', preflight)
+        self.assertIn("The current Bootstrap installation design uses LUKS2", guide)
+        self.assertNotIn("The current root filesystem baseline is plain ext4", guide)
 
     def test_machine_local_flake_includes_installer_generated_hardware(self):
         source = self.read("hosts/bootstrap/flake.nix")
