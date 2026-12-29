@@ -27,5 +27,21 @@
         }
       ];
     };
+
+    # Full daily-use profile. Keep Bootstrap available as a fallback boot entry.
+    nixosConfigurations.workstation = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        ./hardware-configuration.nix
+        workstation.nixosModules.bootstrap
+        workstation.nixosModules.workstation
+        home-manager.nixosModules.home-manager
+        {
+          home-manager.useGlobalPkgs = true;
+          home-manager.useUserPackages = true;
+          home-manager.users.ilumjin = workstation.homeManagerModules.workstation;
+        }
+      ];
+    };
   };
 }
