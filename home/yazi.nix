@@ -185,7 +185,7 @@ EOF
     theme = {
       mgr = {
         cwd.fg = theme.blue;
-        border_style.fg = theme.muted;
+        border_style.fg = lib.mkForce theme.muted;
         marker_copied = { fg = theme.green; bg = theme.background; };
         marker_cut = { fg = theme.red; bg = theme.background; };
         marker_selected = { fg = theme.yellow; bg = theme.panel; };
