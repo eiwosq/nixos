@@ -37,6 +37,10 @@ in
   # Stylix is imported by the NixOS integration. Keep both widget toolkits
   # explicitly enabled for the central One Dark palette.
   stylix.targets = {
+    # Sway and Dunst are styled explicitly from home/theme.nix. Disable
+    # Stylix's parallel generators to prevent conflicting option definitions.
+    sway.enable = false;
+    dunst.enable = false;
     vscode.enable = true;
     # home/kitty.nix owns FiraCode and the 10 pt size; keep Stylix colors,
     # but avoid its separate Kitty font-size definition.
