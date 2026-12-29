@@ -46,6 +46,10 @@ flake.nix
 │   └── hosts/audit/configuration.nix
 │       └── modules/workstation.nix
 │           └── Home Manager → home/workstation.nix
+├── nixosConfigurations.bootstrap-check
+│   ├── modules/bootstrap.nix
+│   ├── hosts/bootstrap/check-hardware.nix (synthetic, non-bootable)
+│   └── Home Manager → home/bootstrap.nix
 ├── nixosModules.bootstrap
 │   └── modules/bootstrap.nix
 └── homeManagerModules.bootstrap
@@ -58,13 +62,13 @@ hosts/bootstrap/flake.nix
     └── Home Manager → workstation.homeManagerModules.bootstrap
 ```
 
-The repository still exposes only `nixosConfigurations.audit`, which is deliberately non-deployable and evaluation-only. Bootstrap is exported as reusable modules; its machine-local wrapper creates `nixosConfigurations.bootstrap` alongside the installer-generated hardware configuration. **Never boot or activate `audit`.** The full physical `workstation` configuration remains future work.
+The root repository exposes two evaluation-only outputs: `nixosConfigurations.audit` and `nixosConfigurations.bootstrap-check`. Both are non-deployable and must never be booted or activated. The Bootstrap check uses synthetic tmpfs/ESP mount definitions and validates the reusable Bootstrap modules without real disk identifiers. The real `nixosConfigurations.bootstrap` is created only by the machine-local wrapper alongside the installer-generated hardware configuration. The full physical `workstation` configuration remains future work.
 
 ## 3. Current implementation matrix
 
 | Area | Repository state | What is still outstanding |
 |---|---|---|
-| NixOS host / Flake | `audit` remains evaluation-only. Reusable `nixosModules.bootstrap` and `homeManagerModules.bootstrap` plus a machine-local host Flake template have been added | Bootstrap source has not yet been Nix-evaluated or built. The local wrapper still requires the installer-generated hardware configuration. No deployable full `workstation` output exists |
+| NixOS host / Flake | `audit` and `bootstrap-check` are evaluation-only. Reusable Bootstrap modules, a synthetic validation hardware fixture and a machine-local host Flake template are present | No Nix parse/evaluation/build has yet been run for the current Bootstrap target. The local deployable wrapper still requires the installer-generated hardware configuration. No deployable full `workstation` output exists |
 | Sway | Declared in active desktop module; window rules, workspaces, input helpers, lock/idle, display and wallpaper helpers are represented | GUI behavior, lock/suspend/resume, hotplug, keyboard layouts and physical display identity require runtime checks |
 | Waybar | Active module with one GTK4 Popup Manager and registered Bluetooth, output audio, microphone, brightness, power profile, timer, calendar, recording, MPD Music Manager, Network Manager and SNI tray views. SNI tray supports persisted identity visibility/order, drag/drop, per-output width-aware automatic overflow and live D-BusMenu layout/property refresh. Microphone view includes a real PipeWire PulseAudio RMS input meter | Source and focused tests are present but unrun. Full-checkout Waybar 0.16.0 patch application/C++ compilation, Nix evaluation/build, live SNI/D-BusMenu behavior, GTK4/Sway placement and physical-device behavior remain unverified |
 | Screen capture / recording | Wayland selector and wf-recorder/FFmpeg are declared. Region selection source supports one selected connected output, including secondary monitors; Enter without a selection selects the configured main display and switches to full-screen recording. Dimensions are shown in the selector, not in the recording outline. GTK4 recording settings are registered in Popup Manager | Main display EDID must be set on target. Focused regression tests have been added but not run against current HEAD. GTK/Wayland capture, fractional scaling, overlay exclusion, pause/resume, PipeWire audio and secondary-monitor behavior remain unverified at runtime |
@@ -99,17 +103,17 @@ The repository still exposes only `nixosConfigurations.audit`, which is delibera
 
 **Remaining popup work:** source implementation is complete; automated tests, full-checkout patch/build, Nix evaluation/build and physical Sway/device acceptance remain. Network Manager is source-integrated as Stage E view group 6. See [docs/popup-system-architecture.md](docs/popup-system-architecture.md) for details.
 
-The `verified_code_revision` field above is intentionally unchanged. The evaluation-only `nixosConfigurations.audit` must never be booted or activated.
+The `verified_code_revision` field above is intentionally unchanged. The evaluation-only `nixosConfigurations.audit` and `nixosConfigurations.bootstrap-check` must never be booted or activated.
 
 ### Bootstrap profile — source added, validation pending
 
-The repository exports `nixosModules.bootstrap` and `homeManagerModules.bootstrap`. The former reuses the existing system, networking, PipeWire/Bluetooth and Sway/Ly/keyd base modules, adds UEFI systemd-boot settings and basic fonts, enables the NixOS `programs.amnezia-vpn` module (system D-Bus, systemd and resolved integration), and deliberately excludes the full workstation profile and the Docker development module. The latter installs Chrome, Kitty, Yazi, Fuzzel, Dunst, clipboard tools, the LXQt PolicyKit agent and a small CLI toolset (Python, nixfmt, jq, ripgrep, curl, wget, rsync and Vim).
+The repository exports `nixosModules.bootstrap` and `homeManagerModules.bootstrap`. The former reuses the existing system, networking, PipeWire/Bluetooth and Sway/Ly/keyd base modules, adds UEFI systemd-boot settings and basic fonts, enables the NixOS `programs.amnezia-vpn` module (system D-Bus, systemd and resolved integration), and deliberately excludes the full workstation profile and the Docker development module. The latter installs Chrome, Kitty, Yazi, Fuzzel, Dunst, clipboard tools, the LXQt PolicyKit agent and a small CLI toolset (Python, nixfmt, jq, ripgrep, curl, wget, rsync and Vim). The root Flake now also exports a non-deployable `nixosConfigurations.bootstrap-check` target which combines these modules with a synthetic tmpfs root and placeholder noauto ESP for evaluation and build-plan checks.
 
 Bootstrap starts Chrome, Kitty and Kitty/Yazi in four named workspaces. Its Swaybar is workspace-only: no task list, tray or Alt+Tab. Workspace 4 is reserved for the later nested experimental session. The machine-local template `hosts/bootstrap/flake.nix` composes these modules with the installer-generated `hardware-configuration.nix` and creates the actual local `nixosConfigurations.bootstrap`.
 
 Firefox was removed from `home/internet.nix`; approved requirements now specify Chrome only. No Firefox package or profile is part of either Bootstrap or the active Workstation internet module.
 
-**Validation limits:** the Bootstrap sources and static regression tests are present. The pinned Home Manager Sway module was inspected: `workspaceNumbers` and `trayOutput` are valid options, and `home.stateVersion = "26.11"` gives a null default for `statusCommand`, so no status module is generated. The pinned Nixpkgs module list includes `programs.amnezia-vpn`; its module installs the package, D-Bus integration, systemd service and systemd-resolved. These checks are source inspection, not Nix evaluation. Nix parsing, full Flake evaluation, build-plan inspection, derivation builds, Python tests, application placement, Swaybar runtime behavior, VPN connectivity and physical installation remain unverified. The manual GitHub workflow has no run for the current HEAD and this session cannot dispatch it. No hardware identifiers, disk UUIDs or local lock files were added to Git. Keep `verified_code_revision` unchanged until repository-level validation is executed.
+**Validation limits:** the Bootstrap sources and static regression tests are present. The pinned Home Manager Sway module was inspected: `workspaceNumbers` and `trayOutput` are valid options, and `home.stateVersion = "26.11"` gives a null default for `statusCommand`, so no status module is generated. The pinned Nixpkgs module list includes `programs.amnezia-vpn`; its module installs the package, D-Bus integration, systemd service and systemd-resolved. The manual workflow now parses all Nix files, evaluates both `audit` and `bootstrap-check`, inspects both build plans and can optionally build both outputs. These are configured checks, not executed results: Nix is unavailable in the current environment and the manual workflow cannot be dispatched through the available GitHub connection. Nix parsing, evaluation, build-plan inspection, derivation builds, Python tests, application placement, Swaybar runtime behavior, VPN connectivity and physical installation remain unverified. No hardware identifiers, disk UUIDs or local lock files were added to Git. Keep `verified_code_revision` unchanged until repository-level validation is executed.
 
 ## 4. Application scope and migration order
 
