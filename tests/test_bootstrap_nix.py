@@ -1,0 +1,88 @@
+"""Static regression checks for the minimal Bootstrap NixOS profile."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class BootstrapNixTests(unittest.TestCase):
+    def read(self, relative: str) -> str:
+        return (ROOT / relative).read_text(encoding="utf-8")
+
+    def test_flake_exports_reusable_bootstrap_modules_without_changing_audit(self):
+        source = self.read("flake.nix")
+
+        self.assertIn("nixosModules.bootstrap = import ./modules/bootstrap.nix;", source)
+        self.assertIn("homeManagerModules.bootstrap = import ./home/bootstrap.nix;", source)
+        self.assertIn("nixosConfigurations.audit = nixpkgs.lib.nixosSystem", source)
+        self.assertNotIn("nixosConfigurations.bootstrap =", source)
+
+    def test_bootstrap_system_reuses_only_the_minimal_base_modules(self):
+        source = self.read("modules/bootstrap.nix")
+
+        for module in (
+            "./system.nix",
+            "./networking.nix",
+            "./services.nix",
+            "./desktop-wayland.nix",
+        ):
+            with self.subTest(module=module):
+                self.assertIn(module, source)
+
+        self.assertNotIn("./workstation.nix", source)
+        self.assertNotIn("./development.nix", source)
+        self.assertIn("systemd-boot.enable = true;", source)
+        self.assertIn('system.stateVersion = "26.11";', source)
+        self.assertNotIn('fileSystems."/"', source)
+
+    def test_bootstrap_home_profile_contains_only_the_required_gui_apps(self):
+        source = self.read("home/bootstrap.nix")
+
+        for package in (
+            "google-chrome",
+            "amnezia-vpn",
+            "fuzzel",
+            "programs.kitty",
+            "programs.yazi",
+        ):
+            with self.subTest(package=package):
+                self.assertIn(package, source)
+
+        for excluded in ("firefox", "waybar", "vicinae", "popup_manager", "telegram"):
+            with self.subTest(excluded=excluded):
+                self.assertNotIn(excluded, source.lower())
+
+    def test_bootstrap_workspaces_and_shortcuts_are_declared(self):
+        source = self.read("home/bootstrap.nix")
+
+        for workspace in (
+            "1: CHATGPT",
+            "2: TERMINAL",
+            "3: FILES",
+            "4: EXPERIMENT",
+        ):
+            with self.subTest(workspace=workspace):
+                self.assertIn(workspace, source)
+
+        for shortcut in ("Mod4+1", "Mod4+2", "Mod4+3", "Mod4+4", "Ctrl+Mod1+t", "Mod4+space"):
+            with self.subTest(shortcut=shortcut):
+                self.assertIn(shortcut, source)
+
+        self.assertIn('trayOutput = "none";', source)
+        self.assertNotIn("Mod1+Tab", source)
+
+    def test_machine_local_flake_includes_installer_generated_hardware(self):
+        source = self.read("hosts/bootstrap/flake.nix")
+
+        self.assertIn("./hardware-configuration.nix", source)
+        self.assertIn("nixosConfigurations.bootstrap", source)
+        self.assertIn("workstation.nixosModules.bootstrap", source)
+        self.assertIn("workstation.homeManagerModules.bootstrap", source)
+
+    def test_workstation_profile_does_not_install_firefox(self):
+        source = self.read("home/internet.nix")
+        self.assertNotIn("programs.firefox", source)

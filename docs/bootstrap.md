@@ -1,0 +1,96 @@
+# Bootstrap NixOS
+
+Bootstrap is the small, persistent NixOS environment used to install, operate and recover the workstation while the full desktop is being developed.
+
+It deliberately does not import `modules/workstation.nix` or `home/workstation.nix`. It must remain usable when the experimental Waybar, Popup Manager or other workstation components fail.
+
+## What is included
+
+### System layer
+
+- NixOS 26.11, x86-64.
+- systemd-boot for the UEFI target; the installer-generated hardware module supplies the actual EFI and root filesystem mounts.
+- NetworkManager and firewall.
+- PipeWire, WirePlumber and PulseAudio compatibility.
+- BlueZ and Blueman.
+- Sway, Ly, keyd, Polkit and the NixOS Sway session integration.
+- Nix flakes, weekly garbage collection and store optimisation.
+- Noto Sans and Noto Color Emoji.
+- The existing `ilumjin` account.
+
+The Bootstrap module reuses `modules/system.nix`, `modules/networking.nix`, `modules/services.nix` and `modules/desktop-wayland.nix`. It does not import `modules/development.nix`, so rootless Docker is not enabled.
+
+### Applications
+
+- Google Chrome — the only browser.
+- Amnezia VPN — launched from Fuzzel; VPN profiles and credentials remain local.
+- Kitty — terminal.
+- Yazi — file manager.
+- Fuzzel — application launcher.
+- Dunst — notifications.
+- LXQt PolicyKit agent.
+- Git, OpenSSH client and the basic Nix/Python tools already declared by the system or temporary shells.
+
+Firefox, Waybar, Vicinae, Popup Manager, Telegram, VS Code, Docker and the full Workstation application profile are not included in Bootstrap.
+
+## Bootstrap workspaces
+
+At login, Bootstrap starts Chrome, Kitty and Kitty running Yazi. The lightweight Swaybar shows workspace buttons only. It has no tray, application buttons, window titles or Alt+Tab switcher.
+
+| Workspace | Contents | Shortcut |
+|---|---|---|
+| `1: CHATGPT` | Chrome | Super+1 |
+| `2: TERMINAL` | Kitty | Super+2 |
+| `3: FILES` | Kitty running Yazi | Super+3 |
+| `4: EXPERIMENT` | Reserved for the future nested Sway window | Super+4 |
+
+Additional shortcuts:
+
+- `Ctrl+Alt+T` — open Kitty on the terminal workspace.
+- `Super+B` — open Chrome on the ChatGPT workspace.
+- `Super+E` — open Yazi in Kitty on the files workspace.
+- `Super+Space` — open Fuzzel; search for Amnezia VPN to launch it.
+- `Super+Shift+Q` — close the focused window.
+- `Super+Shift+C` — reload the Bootstrap Sway configuration.
+- `Super+arrows` — move focus.
+- `Super+Shift+arrows` — move the focused window.
+- The physical grave key (XKB keycode 49) switches between US and RU layouts.
+
+There is intentionally no application taskbar and no Alt+Tab implementation. The workspace indicator is the way to see the current Bootstrap workspace. Workspace 4 is reserved and does not start the experimental session yet.
+
+## Why the machine-local wrapper is required
+
+The repository exports two reusable outputs:
+
+- `nixosModules.bootstrap` — the hardware-independent NixOS system module.
+- `homeManagerModules.bootstrap` — the minimal Home Manager profile.
+
+The repository does **not** put a guessed physical disk UUID, EFI partition or initrd module list into a public `nixosConfigurations.bootstrap`. The NixOS installer generates `/etc/nixos/hardware-configuration.nix` for the actual machine. The file `hosts/bootstrap/flake.nix` is a wrapper template: copied next to that generated file, it composes the two exported modules and creates the machine-local output `nixosConfigurations.bootstrap`.
+
+This keeps machine-specific hardware data out of Git and prevents an accidental install against invented disk identifiers.
+
+## Applying Bootstrap after the initial NixOS installation
+
+After the installer has generated `/etc/nixos/hardware-configuration.nix` and a working initial NixOS installation exists:
+
+1. Clone this repository for the development workflow, for example into `~/Data/Projects/nixos`.
+2. Preserve the generated `/etc/nixos/hardware-configuration.nix`; do not replace it with a repository file.
+3. Copy `hosts/bootstrap/flake.nix` to `/etc/nixos/flake.nix`.
+4. In `/etc/nixos`, create the local lock file and evaluate the machine-local Bootstrap output:
+
+   ```sh
+   cd /etc/nixos
+   sudo nix flake lock
+   sudo nixos-rebuild build --flake .#bootstrap
+   ```
+
+5. If the build succeeds, test activation with `sudo nixos-rebuild test --flake .#bootstrap`. Keep the previous generation available.
+6. After confirming login, Chrome, Kitty, Yazi, audio and VPN operation, activate persistently with `sudo nixos-rebuild switch --flake .#bootstrap`.
+
+The exact installation and dual-boot partitioning procedure is documented separately and must be performed only after BitLocker recovery material and data backups are verified. Do not use `nixosConfigurations.audit` for installation or activation.
+
+The wrapper's `flake.lock` is local to `/etc/nixos`. Do not commit the generated hardware file, local lock file, machine identifiers, VPN profiles, credentials or browser state to the public repository.
+
+## Validation state
+
+This is a source-level configuration checkpoint. Nix parsing, evaluation, derivation builds, GUI startup, Chrome app-id matching, workspace placement and Amnezia VPN runtime behavior have not yet been verified on the target machine. The first physical acceptance pass must confirm that the three startup applications land on their intended workspaces and that swaybar displays only the workspace buttons.

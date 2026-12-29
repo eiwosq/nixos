@@ -1,5 +1,5 @@
 ---
-last_source_review: 2026-12-28
+last_source_review: 2026-12-29
 branch_reviewed: main
 verified_code_revision: 81cd40eeb19e6b608c12fbf665e6084c08f21834
 repository: eiwosq/nixos
@@ -38,37 +38,33 @@ Advance `verified_code_revision` only after repository-level validation for that
 
 Target: NixOS 26.11 stable, x86-64, Wayland/Sway, Waybar, Kitty, Yazi as the only file manager, Home Manager as a NixOS module, Stylix with centralized Atom One Dark theme.
 
-Active Flake output:
+Flake outputs:
 
 ```text
 flake.nix
-└── nixosConfigurations.audit
-    └── hosts/audit/configuration.nix
-        └── modules/workstation.nix
-            ├── common / theme / desktop-wayland
-            └── Home Manager → home/workstation.nix
-                ├── desktop-wayland.nix → sway.nix + kitty.nix
-                ├── yazi.nix
-                ├── google-drive.nix
-                ├── bluetooth.nix
-                ├── waybar.nix
-                ├── zsh.nix
-                ├── editor.nix
-                ├── development.nix
-                ├── internet.nix
-                ├── connect.nix
-                ├── multimedia.nix
-                ├── documents.nix
-                └── storage.nix
+├── nixosConfigurations.audit
+│   └── hosts/audit/configuration.nix
+│       └── modules/workstation.nix
+│           └── Home Manager → home/workstation.nix
+├── nixosModules.bootstrap
+│   └── modules/bootstrap.nix
+└── homeManagerModules.bootstrap
+    └── home/bootstrap.nix
+
+hosts/bootstrap/flake.nix
+└── machine-local nixosConfigurations.bootstrap
+    ├── installer-generated hardware-configuration.nix
+    ├── workstation.nixosModules.bootstrap
+    └── Home Manager → workstation.homeManagerModules.bootstrap
 ```
 
-Only nixosConfigurations.audit exists. It is a deliberately non-deployable, evaluation-only configuration with placeholder hardware. **Never boot, activate or use nixos-rebuild switch with audit.** The physical hosts/workstation and nixosConfigurations.workstation must be created only after collecting actual hardware and boot configuration on the target machine.
+The repository still exposes only `nixosConfigurations.audit`, which is deliberately non-deployable and evaluation-only. Bootstrap is exported as reusable modules; its machine-local wrapper creates `nixosConfigurations.bootstrap` alongside the installer-generated hardware configuration. **Never boot or activate `audit`.** The full physical `workstation` configuration remains future work.
 
 ## 3. Current implementation matrix
 
 | Area | Repository state | What is still outstanding |
 |---|---|---|
-| NixOS host / Flake | audit output exists and imports the target profile | No physical workstation output; Nix evaluation and full build are not yet verified |
+| NixOS host / Flake | `audit` remains evaluation-only. Reusable `nixosModules.bootstrap` and `homeManagerModules.bootstrap` plus a machine-local host Flake template have been added | Bootstrap source has not yet been Nix-evaluated or built. The local wrapper still requires the installer-generated hardware configuration. No deployable full `workstation` output exists |
 | Sway | Declared in active desktop module; window rules, workspaces, input helpers, lock/idle, display and wallpaper helpers are represented | GUI behavior, lock/suspend/resume, hotplug, keyboard layouts and physical display identity require runtime checks |
 | Waybar | Active module with one GTK4 Popup Manager and registered Bluetooth, output audio, microphone, brightness, power profile, timer, calendar, recording, MPD Music Manager, Network Manager and SNI tray views. SNI tray supports persisted identity visibility/order, drag/drop, per-output width-aware automatic overflow and live D-BusMenu layout/property refresh. Microphone view includes a real PipeWire PulseAudio RMS input meter | Source and focused tests are present but unrun. Full-checkout Waybar 0.16.0 patch application/C++ compilation, Nix evaluation/build, live SNI/D-BusMenu behavior, GTK4/Sway placement and physical-device behavior remain unverified |
 | Screen capture / recording | Wayland selector and wf-recorder/FFmpeg are declared. Region selection source supports one selected connected output, including secondary monitors; Enter without a selection selects the configured main display and switches to full-screen recording. Dimensions are shown in the selector, not in the recording outline. GTK4 recording settings are registered in Popup Manager | Main display EDID must be set on target. Focused regression tests have been added but not run against current HEAD. GTK/Wayland capture, fractional scaling, overlay exclusion, pause/resume, PipeWire audio and secondary-monitor behavior remain unverified at runtime |
@@ -78,7 +74,7 @@ Only nixosConfigurations.audit exists. It is a deliberately non-deployable, eval
 | Git Key | Implementation and Home Manager integration are in the active Zsh/Git setup | Import SSH keys locally, register personal profiles and test real SSH authentication |
 | VS Code | Active Home Manager module; declarative settings/keybindings/tasks, curated extensions including Makefile Tools, C17/C++17/Make/CMake templates, and global CMake Tools publication of `compile_commands.json` under each workspace `build/` directory are present; Bear is in the active development package set | Current-revision Nix evaluation/build and physical-workstation acceptance; validate Makefile Tools and Bear integration at runtime |
 | Development tools | Active packages include C/C++ toolchain, JDK 25, Maven/Gradle/JDTLS, Python/uv, Node, Docker Compose, Codex and Nix tooling; rootless Docker is configured system-wide | Test rootless Docker after login, compose/build/cache; verify language workflows and Codex window/CWD behavior |
-| Browsers / communications | Chrome, Firefox, Telegram, AmneziaVPN, Crow Translate and KDE Connect are declared in active modules | Accounts/profiles/VPN, Crow Translate shortcuts, KDE Connect pairing and transfer workflows are manual/runtime tasks; do not restart a separate migration of these apps |
+| Browsers / communications | Chrome only, Telegram, AmneziaVPN, Crow Translate and KDE Connect are declared in active modules; Firefox was removed from the active internet profile | Chrome profile, VPN profile and credentials, Crow Translate shortcuts, KDE Connect pairing and transfer workflows are manual/runtime tasks |
 | Bluetooth | BlueZ/Blueman backend, single-glyph Waybar indicator and paired-device GTK4 view are active. The view is owned by the shared Popup Manager; the GTK3 tray host has been retired and the GTK4 tray uses the same manager | Backend/view tests are present but not executed; Nix evaluation/build and GTK4 runtime are unverified. Controller power, paired-device connection transitions, focus dismissal and monitor placement require physical-device acceptance |
 | Google Drive | Active home/google-drive.nix declares the rclone/FUSE user service at `~/Data/Local/Google Drive`; mountpoint is created safely by preflight | Create OAuth client and local gdrive remote; ensure parent Syncthing `data` share ignores `Local/Google Drive`; test mount/read/write on target |
 | Documents | Obsidian, Okular/document-viewer, LibreOffice and Qalculate are declared in active documents.nix. Document Viewer uses a content-addressed 256 MiB cache, 30-day expiry, `fuser`-based protection for PDFs open in Okular and a five-minute launch grace marker. Yazi offers Document Viewer and LibreOffice as Office openers. Thirteen focused tests cover conversion, cache reuse/expiry/limits, real `fuser` detection of an open file, active-file protection and fallback. Okular has an application-local `Shift+I` inversion toggle. Obsidian's Linux vault destination is `~/Data/Notes`. LibreOffice and Qalculate need no settings migration or extra configuration | Runtime-test PDF preferences and `Shift+I`, representative Office fidelity and both Yazi openers; recover the actual Obsidian vault and test it on a copy |
@@ -104,6 +100,16 @@ Only nixosConfigurations.audit exists. It is a deliberately non-deployable, eval
 **Remaining popup work:** source implementation is complete; automated tests, full-checkout patch/build, Nix evaluation/build and physical Sway/device acceptance remain. Network Manager is source-integrated as Stage E view group 6. See [docs/popup-system-architecture.md](docs/popup-system-architecture.md) for details.
 
 The `verified_code_revision` field above is intentionally unchanged. The evaluation-only `nixosConfigurations.audit` must never be booted or activated.
+
+### Bootstrap profile — source added, validation pending
+
+The repository exports `nixosModules.bootstrap` and `homeManagerModules.bootstrap`. The former reuses the existing system, networking, PipeWire/Bluetooth and Sway/Ly/keyd base modules, adds UEFI systemd-boot settings and basic fonts, and deliberately excludes the full workstation profile and the Docker development module. The latter installs Chrome, Amnezia VPN, Kitty, Yazi, Fuzzel, Dunst, clipboard tools and the LXQt PolicyKit agent.
+
+Bootstrap starts Chrome, Kitty and Kitty/Yazi in four named workspaces. Its Swaybar is workspace-only: no task list, tray or Alt+Tab. Workspace 4 is reserved for the later nested experimental session. The machine-local template `hosts/bootstrap/flake.nix` composes these modules with the installer-generated `hardware-configuration.nix` and creates the actual local `nixosConfigurations.bootstrap`.
+
+Firefox was removed from `home/internet.nix`; approved requirements now specify Chrome only. No Firefox package or profile is part of either Bootstrap or the active Workstation internet module.
+
+**Validation limits:** source files and static tests have been added only. Nix parsing/evaluation, builds, application app-id/workspace placement, Swaybar behavior, VPN setup and physical installation remain unverified. No hardware identifiers, disk UUIDs or local lock files were added to Git. Keep `verified_code_revision` unchanged until repository-level validation is executed.
 
 ## 4. Application scope and migration order
 
@@ -225,7 +231,7 @@ The active NixOS profile imports `modules/configuration-management.nix` and enab
 
 Phase 5 adds 44 CLI regression tests and updates the 5 static Nix integration tests. A temporary isolated harness populated from the reviewed source snapshot passed all 49 tests; Python compilation passed for the isolated workstation package. This is partial validation only. The complete repository Python suite, repository-wide compilation, Nix parsing/evaluation and builds have not been executed against a fresh checkout. No GitHub Actions run exists for the current HEAD; the workflow remains manual-dispatch-only. Do not advance `verified_code_revision` based on isolated validation.
 
-The repository still exposes only the evaluation-only `nixosConfigurations.audit`; it must never be activated. Phase 7 physical acceptance is blocked until the real `hosts/workstation` and `nixosConfigurations.workstation` are created from actual hardware and boot configuration. The CLI is declared in active Home Manager source but is not yet installed or runtime-accepted on a physical workstation.
+The repository still exposes only the evaluation-only NixOS configuration `nixosConfigurations.audit`; it must never be activated. The Bootstrap reusable modules and machine-local wrapper are source-integrated but not yet validated on the target. Phase 7 physical acceptance remains blocked until the real `hosts/workstation` and `nixosConfigurations.workstation` are created from actual hardware and boot configuration. The CLI is declared in active Home Manager source but is not yet installed or runtime-accepted on a physical workstation.
 
 
 ## 10. System settings coverage audit

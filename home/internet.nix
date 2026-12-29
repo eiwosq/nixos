@@ -15,23 +15,6 @@ in
     tesseractData
   ];
 
-  # Use Home Manager to create a declarative Firefox profile. Only portable
-  # preferences from the reviewed Windows backup are migrated.
-  programs.firefox = {
-    enable = true;
-    profiles.default = {
-      id = 0;
-      settings = {
-        "browser.contentblocking.category" = "standard";
-        "browser.download.autohideButton" = false;
-        "browser.newtabpage.activity-stream.feeds.topsites" = false;
-        "browser.newtabpage.activity-stream.widgets.enabled" = false;
-        "browser.toolbars.bookmarks.visibility" = "always";
-        "browser.uidensity" = 1;
-      };
-    };
-  };
-
   home.sessionVariables = {
     BROWSER = "google-chrome-stable";
     TESSDATA_PREFIX = "${tesseractData}/share/tessdata";
@@ -58,7 +41,7 @@ in
 
   # Keep browser profiles, vaults and translation settings mutable and
   # outside the repository.
-  # Bitwarden is installed manually as an extension in Chrome and Firefox.
+  # Bitwarden is installed manually as an extension in Chrome.
   # Crow Translate's own global shortcuts are disabled; Sway will invoke its
   # D-Bus methods once the Wayland/Sway module is added.
 }
