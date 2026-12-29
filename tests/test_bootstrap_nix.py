@@ -46,6 +46,11 @@ class BootstrapNixTests(unittest.TestCase):
             "google-chrome",
             "amnezia-vpn",
             "fuzzel",
+            "python3",
+            "nixfmt",
+            "jq",
+            "ripgrep",
+            "rsync",
             "programs.kitty",
             "programs.yazi",
         ):

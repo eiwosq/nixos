@@ -29,7 +29,7 @@ The Bootstrap module reuses `modules/system.nix`, `modules/networking.nix`, `mod
 - Fuzzel — application launcher.
 - Dunst — notifications.
 - LXQt PolicyKit agent.
-- Git, OpenSSH client and the basic Nix/Python tools already declared by the system or temporary shells.
+- Git and OpenSSH client from the system module; Python, nixfmt, jq, ripgrep, curl, wget, rsync and Vim from the Bootstrap Home Manager profile.
 
 Firefox, Waybar, Vicinae, Popup Manager, Telegram, VS Code, Docker and the full Workstation application profile are not included in Bootstrap.
 

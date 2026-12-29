@@ -103,7 +103,7 @@ The `verified_code_revision` field above is intentionally unchanged. The evaluat
 
 ### Bootstrap profile — source added, validation pending
 
-The repository exports `nixosModules.bootstrap` and `homeManagerModules.bootstrap`. The former reuses the existing system, networking, PipeWire/Bluetooth and Sway/Ly/keyd base modules, adds UEFI systemd-boot settings and basic fonts, and deliberately excludes the full workstation profile and the Docker development module. The latter installs Chrome, Amnezia VPN, Kitty, Yazi, Fuzzel, Dunst, clipboard tools and the LXQt PolicyKit agent.
+The repository exports `nixosModules.bootstrap` and `homeManagerModules.bootstrap`. The former reuses the existing system, networking, PipeWire/Bluetooth and Sway/Ly/keyd base modules, adds UEFI systemd-boot settings and basic fonts, and deliberately excludes the full workstation profile and the Docker development module. The latter installs Chrome, Amnezia VPN, Kitty, Yazi, Fuzzel, Dunst, clipboard tools, the LXQt PolicyKit agent and a small CLI toolset (Python, nixfmt, jq, ripgrep, curl, wget, rsync and Vim).
 
 Bootstrap starts Chrome, Kitty and Kitty/Yazi in four named workspaces. Its Swaybar is workspace-only: no task list, tray or Alt+Tab. Workspace 4 is reserved for the later nested experimental session. The machine-local template `hosts/bootstrap/flake.nix` composes these modules with the installer-generated `hardware-configuration.nix` and creates the actual local `nixosConfigurations.bootstrap`.
 

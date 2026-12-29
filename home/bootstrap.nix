@@ -20,6 +20,14 @@
     google-chrome
     amnezia-vpn
     fuzzel
+    python3
+    nixfmt
+    jq
+    ripgrep
+    curl
+    wget
+    rsync
+    vim
     libnotify
     wl-clipboard
     xdg-utils
