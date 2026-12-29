@@ -37,7 +37,6 @@ class BrowserConfigurationTests(unittest.TestCase):
         self.assertIn("programs.firefox = {", HOME_BROWSERS)
         self.assertIn("id = 0;", HOME_BROWSERS)
         self.assertIn("isDefault = true;", HOME_BROWSERS)
-        self.assertIn('extensions.settings."FirefoxColor@mozilla.com".force = true;', HOME_BROWSERS)
         for setting in (
             '"browser.uidensity" = 1;',
             '"browser.startup.page" = 3;',
@@ -51,10 +50,9 @@ class BrowserConfigurationTests(unittest.TestCase):
             with self.subTest(setting=setting):
                 self.assertIn(setting, HOME_BROWSERS)
 
-    def test_firefox_uses_the_central_stylix_color_theme(self):
-        self.assertIn("stylix.targets.firefox", HOME_BROWSERS)
-        self.assertIn("colorTheme.enable = true;", HOME_BROWSERS)
-        self.assertIn('profileNames = [ "default" ];', HOME_BROWSERS)
+    def test_firefox_profile_does_not_depend_on_stylix(self):
+        self.assertNotIn("stylix", HOME_BROWSERS.lower())
+        self.assertNotIn("FirefoxColor@mozilla.com", HOME_BROWSERS)
 
     def test_toolbar_layout_is_migrated_without_bookmark_bar_changes(self):
         placements = UI_STATE["placements"]
