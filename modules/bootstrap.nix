@@ -19,6 +19,9 @@
   security.polkit.enable = true;
   programs.dconf.enable = true;
 
+  # Install the VPN client together with its system D-Bus and service integration.
+  programs.amnezia-vpn.enable = true;
+
   fonts.packages = with pkgs; [
     noto-fonts
     noto-fonts-color-emoji
