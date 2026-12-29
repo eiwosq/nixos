@@ -193,8 +193,8 @@ The repository `eiwosq/nixos` is private. The machine-local wrapper uses a local
 Clone the repository inside the target's `/etc/nixos` directory. Use either an SSH key already available in the Live environment or HTTPS with a short-lived fine-grained GitHub Personal Access Token:
 
 ```bash
-sudo install -d -m 0755 /mnt/etc/nixos
-sudo git clone https://github.com/eiwosq/nixos.git /mnt/etc/nixos/workstation
+sudo install -d -o "$(id -u)" -g "$(id -g)" /mnt/etc/nixos/workstation
+git clone https://github.com/eiwosq/nixos.git /mnt/etc/nixos/workstation
 ```
 
 When Git prompts, enter the GitHub username and use the token as the password; GitHub account passwords are not accepted for Git HTTPS authentication. Grant the token only read access to the `nixos` repository and choose a short expiry. Enter it at the password prompt, not in the command line. Verify that `git remote -v` contains no token.
@@ -204,7 +204,7 @@ The NixOS user is created as the first normal user (UID 1000, group `users`, GID
 ```bash
 sudo chown -R 1000:100 /mnt/etc/nixos/workstation
 sudo install -d -o 1000 -g 100 /mnt/home/ilumjin/Data/Projects
-sudo ln -s ../../../../etc/nixos/workstation /mnt/home/ilumjin/Data/Projects/nixos
+ln -s ../../../../etc/nixos/workstation /mnt/home/ilumjin/Data/Projects/nixos
 ```
 
 The relative symlink resolves to `/mnt/etc/nixos/workstation` in the Live environment and to `/etc/nixos/workstation` after reboot. There is one physical Git checkout; the familiar `~/Data/Projects/nixos` path is its user-facing alias.
@@ -287,6 +287,6 @@ Do not put SSH keys, tokens, VPN profiles, browser state, generated hardware fil
 
 The repository exposes `nixosConfigurations.bootstrap-check` only for automated validation. It uses synthetic tmpfs and noauto mount fixtures. **Never boot or activate this output.** The actual machine-local `nixosConfigurations.bootstrap` is defined by `/etc/nixos/flake.nix` together with the installer's real `hardware-configuration.nix`.
 
-The separate Bootstrap CI workflow parses Nix files, runs the focused static tests, evaluates the synthetic target, inspects its build plan and builds its complete system closure. A successful CI build validates the repository's Bootstrap derivation, not the physical SSD layout, actual machine hardware, bootloader installation, Wi-Fi, VPN login or GUI runtime. Those must be checked on the laptop.
+The separate Bootstrap CI workflow parses Nix files, runs the 12 focused static regression tests, evaluates the synthetic target, inspects its build plan, then creates a machine-local installation fixture with the repository at `/etc/nixos/workstation`, the same relative symlink used for `~/Data/Projects/nixos`, and a generated-style `hardware-configuration.nix`. It locks, evaluates, dry-runs and builds the complete machine-local Bootstrap closure. Run [52548641080](https://github.com/eiwosq/nixos/actions/runs/52548641080) on commit `78b4b3c` passed every step, including the synthetic and machine-local full builds. This verifies the repository source, wrapper and local-input layout; it does not verify the physical SSD layout, actual machine hardware, firmware bootloader installation, Windows entry discovery, Wi-Fi, VPN login or GUI runtime. Those must be checked on the laptop.
 
 The current root filesystem baseline is plain ext4. If LUKS encryption is required, stop before formatting the root partition and update the installation design first.

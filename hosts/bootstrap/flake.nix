@@ -2,12 +2,10 @@
   description = "Machine-local Bootstrap host for eiwosq/nixos";
 
   inputs = {
-    # This path is relative to this wrapper:
-    # - in the installer: /mnt/etc/nixos -> /mnt/home/ilumjin/Data/Projects/nixos
-    # - after installation: /etc/nixos -> /home/ilumjin/Data/Projects/nixos
-    #
-    # The repository is private. A local input avoids embedding a GitHub token
-    # in Nix configuration and makes rebuilds use the checked-out worktree.
+    # The private Git checkout lives at /etc/nixos/workstation, inside this
+    # machine-local Flake root. The user's ~/Data/Projects/nixos path is a
+    # relative symlink to the same checkout. Keeping the input inside the
+    # Flake tree works in pure evaluation mode and avoids stored GitHub tokens.
     workstation.url = "path:./workstation";
     nixpkgs.follows = "workstation/nixpkgs";
     home-manager.follows = "workstation/home-manager";
