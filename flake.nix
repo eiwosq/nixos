@@ -23,6 +23,8 @@
     # hardware-configuration.nix generated on the target machine.
     nixosModules.bootstrap = import ./modules/bootstrap.nix;
     homeManagerModules.bootstrap = import ./home/bootstrap.nix;
+    nixosModules.workstation = import ./modules/workstation.nix;
+    homeManagerModules.workstation = import ./home/workstation.nix;
 
     # Evaluation-only Bootstrap target. The synthetic hardware fixture has no
     # real disk identifiers and exists only to validate module evaluation.
