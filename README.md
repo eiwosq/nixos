@@ -56,6 +56,7 @@ The `audit` configuration is evaluation-only and has a deliberately invalid root
 nix --extra-experimental-features 'nix-command flakes' flake lock
 nix --extra-experimental-features 'nix-command flakes' eval .#nixosConfigurations.audit.config.system.build.toplevel.drvPath
 nix --extra-experimental-features 'nix-command flakes' eval .#nixosConfigurations.bootstrap-check.config.system.build.toplevel.drvPath
+nix --extra-experimental-features 'nix-command flakes' build --dry-run .#nixosConfigurations.bootstrap-check.config.system.build.toplevel
 python3 -m compileall -q scripts
 ```
 
