@@ -27,7 +27,7 @@
     timeoutStyle = "hidden";
     configurationLimit = 5;
 
-    # NixOS 26.11 makes "saved" add savedefault to NixOS and OS Prober entries.
+    # Seed the explicit Windows menu entry once; GRUB retains later user selections.
     # Seed the first saved entry from Windows once; later selections are retained.
     extraInstallCommands = ''
       set -eu
