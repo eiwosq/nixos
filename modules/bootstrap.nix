@@ -35,7 +35,7 @@
 
       windows_entry_id="$(
         ${pkgs.gnugrep}/bin/grep -m1 '^menuentry .*--class windows ' "$grub_config" |
-          ${pkgs.gnused}/bin/sed -n 's/.*\\(osprober-efi-[[:alnum:]-]*\\).*/\\1/p'
+          ${pkgs.gnugrep}/bin/grep -oE 'osprober-efi-[[:alnum:]-]+'
       )"
 
       if [ -z "$windows_entry_id" ]; then
