@@ -5,6 +5,7 @@
     ./configuration-management.nix
     ./theme.nix
     ./desktop-wayland.nix
+    ./browsers.nix
   ];
 
   networking.hostName = "nixos";

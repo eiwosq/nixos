@@ -24,6 +24,7 @@ in
     ./editor.nix
     ./development.nix
     ./internet.nix
+    ./browsers.nix
     ./connect.nix
     ./multimedia.nix
     ./documents.nix

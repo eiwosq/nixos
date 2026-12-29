@@ -8,7 +8,6 @@ let
 in
 {
   home.packages = with pkgs; [
-    google-chrome
     telegram-desktop
     amnezia-vpn
     crow-translate
@@ -41,7 +40,7 @@ in
 
   # Keep browser profiles, vaults and translation settings mutable and
   # outside the repository.
-  # Bitwarden is installed manually as an extension in Chrome.
+  # Bitwarden is installed manually as an extension in Chrome and Firefox.
   # Crow Translate's own global shortcuts are disabled; Sway will invoke its
   # D-Bus methods once the Wayland/Sway module is added.
 }

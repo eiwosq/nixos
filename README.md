@@ -29,7 +29,7 @@ Approved target: NixOS 26.11 stable, x86-64, Wayland/Sway, Waybar, Kitty, Yazi a
 
 The active target is NixOS 26.11 x86-64 with Sway, Waybar, Kitty, Yazi, Home Manager and Stylix/Atom One Dark. Bootstrap now uses GRUB UEFI dual boot: the existing Windows ESP stays at `/efi`, a separate 1 GiB NixOS ESP is mounted at `/boot`, and GRUB uses a hidden three-second timeout with Esc/Shift menu access and saved OS selection. Its first saved entry is seeded from Windows OS Prober. Dedicated GRUB validation [52560792728](https://github.com/eiwosq/nixos/actions/runs/52560792728) passed 31 focused tests, synthetic and machine-local evaluation, dry-runs and the complete machine-local system closure build. The read-only pre-install utility is [scripts/bootstrap/preflight.py](scripts/bootstrap/preflight.py). Physical installation and runtime acceptance remain pending. `nixosConfigurations.audit` and `nixosConfigurations.bootstrap-check` are evaluation-only; there is no deployable physical workstation output yet. Never boot or activate either evaluation-only output.
 
-The active Home Manager profile imports the Wayland desktop, Yazi, Google Drive, Waybar, Zsh, VS Code, development tools, Chrome-only internet/communication apps, KDE Connect, selected multimedia packages, documents and selective storage services. Git Key is included through the active Zsh/Git configuration. Google Drive's rclone/FUSE service is declared, but its personal OAuth remote still requires local setup. Git profiles require local SSH keys and profile registration.
+The active Home Manager profile imports the Wayland desktop, Yazi, Google Drive, Waybar, Zsh, VS Code, development tools, Chrome and Firefox browser configuration plus internet/communication apps, KDE Connect, selected multimedia packages, documents and selective storage services. Git Key is included through the active Zsh/Git configuration. Google Drive's rclone/FUSE service is declared, but its personal OAuth remote still requires local setup. Git profiles require local SSH keys and profile registration.
 
 The legacy home/media.nix remains inactive. The active home/storage.nix is a selective module for Syncthing, VeraCrypt and qBittorrent; it excludes Xarchiver and archive MIME ownership. Document packages and the conversion wrapper are active. The Obsidian destination `~/Data/Notes` is confirmed; the actual vault contents are not present in the supplied backup and must be placed there before registering the folder in Obsidian. Remaining document and storage runtime setup is described in [the migration plan](docs/application-migration-plan.md) and [storage notes](docs/storage.md).
 
@@ -46,7 +46,7 @@ The machine-local wrapper template is [hosts/bootstrap/flake.nix](hosts/bootstra
 
 See [docs/bootstrap.md](docs/bootstrap.md) for the package list, workspaces, keybindings, installation workflow and validation boundaries.
 
-The Bootstrap profile deliberately does not import the full Workstation Home Manager profile, Waybar, Popup Manager, Docker or development applications. Chrome is the only browser; Amnezia VPN is included. Firefox has been removed from the active internet module and approved application requirements.
+The Bootstrap profile deliberately does not import the full Workstation Home Manager profile, Waybar, Popup Manager, Docker or development applications. Chrome is the only browser in Bootstrap; Firefox is installed only in the full Workstation profile. Amnezia VPN is included.
 
 ## Pre-install audit
 

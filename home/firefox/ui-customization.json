@@ -1,0 +1,61 @@
+{
+  "placements": {
+    "widget-overflow-fixed-list": [],
+    "unified-extensions-area": [],
+    "nav-bar": [
+      "back-button",
+      "forward-button",
+      "stop-reload-button",
+      "vertical-spacer",
+      "urlbar-container",
+      "downloads-button",
+      "reset-pbm-toolbar-button",
+      "unified-extensions-button",
+      "myallychou_gmail_com-browser-action",
+      "addon_darkreader_org-browser-action",
+      "_446900e4-71c2-419f-a6a7-df9c091e268b_-browser-action",
+      "uboliteredux_raymondhill_net-browser-action",
+      "_7a7a4a92-a2a0-41d1-9fd7-1e92480d612d_-browser-action",
+      "authenticator_mymindstorm-browser-action",
+      "atbc_easonwong-browser-action",
+      "floccus_handmadeideas_org-browser-action"
+    ],
+    "toolbar-menubar": [
+      "menubar-items"
+    ],
+    "TabsToolbar": [
+      "tabbrowser-tabs",
+      "new-tab-button",
+      "customizableui-special-spring3",
+      "alltabs-button",
+      "smartwindow-group-tabs-button",
+      "ai-window-toggle"
+    ],
+    "vertical-tabs": []
+  },
+  "seen": [
+    "reset-pbm-toolbar-button",
+    "ai-window-toggle",
+    "developer-button",
+    "screenshot-button",
+    "fxms-bmb-button",
+    "smartwindow-group-tabs-button",
+    "addon_darkreader_org-browser-action",
+    "_446900e4-71c2-419f-a6a7-df9c091e268b_-browser-action",
+    "uboliteredux_raymondhill_net-browser-action",
+    "authenticator_mymindstorm-browser-action",
+    "myallychou_gmail_com-browser-action",
+    "_7a7a4a92-a2a0-41d1-9fd7-1e92480d612d_-browser-action",
+    "atbc_easonwong-browser-action",
+    "floccus_handmadeideas_org-browser-action"
+  ],
+  "dirtyAreaCache": [
+    "nav-bar",
+    "TabsToolbar",
+    "vertical-tabs",
+    "toolbar-menubar",
+    "unified-extensions-area"
+  ],
+  "currentVersion": 28,
+  "newElementCount": 8
+}
