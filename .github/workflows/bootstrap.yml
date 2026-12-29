@@ -14,7 +14,8 @@ on:
       - "modules/desktop-wayland.nix"
       - "home/bootstrap.nix"
       - "hosts/bootstrap/**"
-      - "tests/test_bootstrap_nix.py"
+      - "tests/test_bootstrap_*.py"
+      - "scripts/bootstrap/**"
   workflow_dispatch:
 
 permissions:
@@ -40,7 +41,7 @@ jobs:
         run: python3 -m compileall -q scripts
 
       - name: Run Bootstrap static regression tests
-        run: python3 -m unittest discover -s tests -p 'test_bootstrap_nix.py' -v
+        run: python3 -m unittest discover -s tests -p 'test_bootstrap_*.py' -v
 
       - name: Evaluate Bootstrap validation configuration
         run: nix eval --no-update-lock-file --show-trace .#nixosConfigurations.bootstrap-check.config.system.build.toplevel.drvPath

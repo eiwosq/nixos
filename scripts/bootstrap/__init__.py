@@ -1,0 +1,1 @@
+"""NixOS Bootstrap installer checks."""
