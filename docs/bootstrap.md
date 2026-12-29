@@ -35,7 +35,7 @@ Firefox, Waybar, Vicinae, Popup Manager, Telegram, VS Code, Docker and the full 
 
 ## Bootstrap workspaces
 
-At login, Bootstrap starts Chrome, Kitty and Kitty running Yazi. The lightweight Swaybar shows workspace buttons only. It has no tray, application buttons, window titles or Alt+Tab switcher.
+At login, Bootstrap starts Chrome, Kitty and Kitty running Yazi. Chrome is matched by its native Wayland app ID (`google-chrome`); Kitty receives separate Wayland app IDs for the terminal and Yazi windows. The lightweight Swaybar shows workspace buttons only. It has no tray, application buttons, window titles or Alt+Tab switcher.
 
 | Workspace | Contents | Shortcut |
 |---|---|---|

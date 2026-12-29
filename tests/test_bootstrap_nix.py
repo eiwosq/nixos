@@ -73,6 +73,11 @@ class BootstrapNixTests(unittest.TestCase):
                 self.assertIn(shortcut, source)
 
         self.assertIn('trayOutput = "none";', source)
+        self.assertIn("workspaceNumbers = true;", source)
+        self.assertIn('for_window [app_id="google-chrome"]', source)
+        self.assertIn('for_window [app_id="bootstrap-terminal"]', source)
+        self.assertIn('for_window [app_id="bootstrap-yazi"]', source)
+        self.assertNotIn("statusCommand", source)
         self.assertNotIn("Mod1+Tab", source)
 
     def test_machine_local_flake_includes_installer_generated_hardware(self):

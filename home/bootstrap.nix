@@ -52,8 +52,10 @@
     # App IDs are set explicitly at launch so startup windows can be routed
     # to stable Bootstrap workspaces in the native Wayland session.
     extraConfig = ''
-      for_window [app_id="bootstrap-chrome"] move container to workspace "1: CHATGPT"
-      for_window [class="bootstrap-chrome"] move container to workspace "1: CHATGPT"
+      # Chromium's native Wayland app_id is the desktop ID without .desktop.
+      for_window [app_id="google-chrome"] move container to workspace "1: CHATGPT"
+      # Fallback for Chrome when it is running through XWayland.
+      for_window [class="Google-chrome"] move container to workspace "1: CHATGPT"
 
       for_window [app_id="bootstrap-terminal"] move container to workspace "2: TERMINAL"
       for_window [class="bootstrap-terminal"] move container to workspace "2: TERMINAL"
@@ -118,7 +120,7 @@
         "Mod4+Shift+4" = ''move container to workspace "4: EXPERIMENT"'';
 
         "Ctrl+Mod1+t" = ''workspace "2: TERMINAL"; exec kitty --class=bootstrap-terminal'';
-        "Mod4+b" = ''workspace "1: CHATGPT"; exec google-chrome-stable --ozone-platform=wayland --class=bootstrap-chrome'';
+        "Mod4+b" = ''workspace "1: CHATGPT"; exec google-chrome-stable --ozone-platform=wayland'';
         "Mod4+e" = ''workspace "3: FILES"; exec kitty --class=bootstrap-yazi --title=Yazi yazi'';
         "Mod4+space" = "exec fuzzel";
 
@@ -144,14 +146,14 @@
           command = "swaybar";
           position = "top";
           workspaceButtons = true;
+          workspaceNumbers = true;
           trayOutput = "none";
-          statusCommand = "${pkgs.coreutils}/bin/sleep infinity";
         }
       ];
 
       startup = [
         { command = "lxqt-policykit-agent"; }
-        { command = "google-chrome-stable --ozone-platform=wayland --class=bootstrap-chrome"; }
+        { command = "google-chrome-stable --ozone-platform=wayland"; }
         { command = "kitty --class=bootstrap-terminal"; }
         { command = "kitty --class=bootstrap-yazi --title=Yazi yazi"; }
         { command = "swaymsg 'workspace \"1: CHATGPT\"'"; }
