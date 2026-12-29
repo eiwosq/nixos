@@ -33,7 +33,7 @@ The active Home Manager profile imports the Wayland desktop, Yazi, Google Drive,
 
 The legacy home/media.nix remains inactive. The active home/storage.nix is a selective module for Syncthing, VeraCrypt and qBittorrent; it excludes Xarchiver and archive MIME ownership. Document packages and the conversion wrapper are active. The Obsidian destination `~/Data/Notes` is confirmed; the actual vault contents are not present in the supplied backup and must be placed there before registering the folder in Obsidian. Remaining document and storage runtime setup is described in [the migration plan](docs/application-migration-plan.md) and [storage notes](docs/storage.md).
 
-Bootstrap validation [52556824137](https://github.com/eiwosq/nixos/actions/runs/52556824137) on commit `bfbab8e` passed all 30 focused tests, Nix parsing/evaluation, synthetic and machine-local build-plan checks, local wrapper locking, and complete builds of both synthetic and machine-local Bootstrap system closures. The larger Workstation checks remain independent and are not a Bootstrap installation prerequisite. No physical installation or runtime acceptance has occurred.
+The earlier Bootstrap baseline validation [52556824137](https://github.com/eiwosq/nixos/actions/runs/52556824137) on commit `bfbab8e` passed its 30 tests and full builds before the GRUB migration. It does not validate the new GRUB configuration. The GRUB branch adds a 31-test Bootstrap validation pass; that result is pending. The larger Workstation checks remain independent and are not a Bootstrap installation prerequisite. No physical installation or runtime acceptance has occurred.
 
 ## Bootstrap
 
