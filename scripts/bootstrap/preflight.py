@@ -221,7 +221,7 @@ def validate_partition_layout(
 
     expected_types = {
         "/": LINUX_FILESYSTEM_GUID,
-        "/boot": XBOOTLDR_GUID,
+        "/boot": ESP_GUID,
         "/efi": ESP_GUID,
     }
     for mountpoint, device in zip(("/", "/boot", "/efi"), partitions):
@@ -233,7 +233,7 @@ def validate_partition_layout(
 
     disks = [_parent_disk(device, devices) for device in partitions]
     if len({disk.path for disk in disks}) != 1:
-        raise PreflightError("Root, XBOOTLDR and Windows EFI must be on the same physical disk.")
+        raise PreflightError("Root, the NixOS ESP and the Windows ESP must be on the same physical disk.")
 
     disk = disks[0]
     if _is_true(disk.removable) or disk.transport == "usb":
@@ -245,12 +245,18 @@ def validate_partition_layout(
     if root.fstype != "ext4" or mounts["/"].fstype != "ext4":
         raise PreflightError("The Bootstrap root filesystem must be ext4 (LUKS is not configured).")
     if boot.fstype not in {"vfat", "fat", "fat32"} or mounts["/boot"].fstype not in {"vfat", "fat", "fat32"}:
-        raise PreflightError("XBOOTLDR must be formatted as FAT32.")
+        raise PreflightError("The new NixOS EFI System Partition at /boot must be FAT32.")
     if efi.fstype not in {"vfat", "fat", "fat32"} or mounts["/efi"].fstype not in {"vfat", "fat", "fat32"}:
-        raise PreflightError("The existing Windows EFI partition must be FAT32.")
+        raise PreflightError("The existing Windows EFI System Partition at /efi must be FAT32.")
+
+    if boot.uuid and efi.uuid and boot.uuid.lower() == efi.uuid.lower():
+        raise PreflightError("The NixOS ESP and Windows ESP must have distinct filesystem UUIDs.")
 
     description = f"{disk.model or disk.path}, {disk.size or 'size unknown'}"
-    return f"All three partitions are on the same non-removable disk: {description}."
+    return (
+        f"Root plus two distinct EFI System Partitions (/boot and /efi) "
+        f"are on the same non-removable disk: {description}."
+    )
 
 
 class BootstrapPreflight:
