@@ -15,7 +15,14 @@
     enable = true;
     device = "nodev";
     efiSupport = true;
-    useOSProber = true;
+    useOSProber = false;
+    extraEntries = ''
+      menuentry "Windows 11" --class windows --id windows {
+        savedefault
+        search --no-floppy --fs-uuid --set=root BDF5-6165
+        chainloader /EFI/Microsoft/Boot/bootmgfw.efi
+      }
+    '';
     default = "saved";
     timeoutStyle = "hidden";
     configurationLimit = 5;
@@ -33,13 +40,10 @@
         exit 0
       fi
 
-      windows_entry_id="$(
-        ${pkgs.gnugrep}/bin/grep -m1 '^menuentry .*--class windows ' "$grub_config" |
-          ${pkgs.gnugrep}/bin/grep -oE 'osprober-efi-[[:alnum:]-]+'
-      )"
+      windows_entry_id="windows"
 
       if [ -z "$windows_entry_id" ]; then
-        echo "GRUB OS Prober did not create a Windows EFI menu entry; refusing to seed a non-Windows default." >&2
+        echo "The explicit Windows EFI menu entry is missing; refusing to seed a non-Windows default." >&2
         exit 1
       fi
 
