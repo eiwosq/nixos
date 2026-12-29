@@ -1,6 +1,5 @@
 { pkgs, ... }:
 let
-  theme = import ./theme.nix;
   vscodeExtensions = pkgs.nix-vscode-extensions.forVSCodeVersion pkgs.vscode.version;
   marketplace = vscodeExtensions.vscode-marketplace-release;
 
@@ -92,21 +91,6 @@ in
           }
         ];
         "clangd.path" = "${pkgs.clang-tools}/bin/clangd";
-        # Preserve the semantic panel role outside Base16 without duplicating
-        # its color values in VS Code's generated theme.
-        "workbench.colorCustomizations" = {
-          "[Stylix]" = {
-            "sideBar.background" = theme.panel;
-            "activityBar.background" = theme.panel;
-            "activityBar.foreground" = theme.foreground;
-            "statusBar.background" = theme.panel;
-            "statusBar.foreground" = theme.foreground;
-            "titleBar.activeBackground" = theme.panel;
-            "titleBar.activeForeground" = theme.foreground;
-            "titleBar.inactiveBackground" = theme.panel;
-            "titleBar.inactiveForeground" = theme.muted;
-          };
-        };
       };
 
       keybindings = builtins.fromJSON (builtins.readFile ./vscode/keybindings.json);
