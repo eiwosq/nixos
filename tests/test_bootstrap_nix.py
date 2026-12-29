@@ -152,6 +152,17 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertNotIn('fileSystems."/boot"', source)
         self.assertNotIn("systemd-boot", source)
 
+    def test_bootstrap_installation_uses_luks2_root(self):
+        guide = self.read("docs/bootstrap.md")
+        preflight = self.read("scripts/bootstrap/preflight.py")
+
+        self.assertIn("cryptsetup luksFormat --type luks2", guide)
+        self.assertIn('/dev/mapper/cryptroot', guide)
+        self.assertIn('boot.initrd.luks.devices."cryptroot"', guide)
+        self.assertIn('root.device_type != "crypt"', preflight)
+        self.assertIn('"crypto_luks"', preflight)
+        self.assertIn('"/dev/mapper/cryptroot"', preflight)
+
     def test_machine_local_flake_includes_installer_generated_hardware(self):
         source = self.read("hosts/bootstrap/flake.nix")
 
