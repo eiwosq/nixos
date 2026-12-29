@@ -140,6 +140,14 @@ Create two new GPT partitions only inside the approved unallocated space on the 
 
 The partition editor must leave the existing Windows EFI, C: and Recovery partitions unchanged. If the unallocated space is split by the Recovery partition, place both Linux partitions in one contiguous free extent on the same disk as the Windows ESP.
 
+To create them with the text-based partition editor, first substitute the verified internal-disk device path:
+
+```bash
+sudo cfdisk /dev/REPLACE_WITH_INTERNAL_GPT_DISK
+```
+
+Inside `cfdisk`, select only the free extent intended for Linux, create the 1 GiB partition and set its type to **Linux extended boot**, then create the Linux root partition with type **Linux filesystem**. Review the full partition table before selecting **Write**. Quit and re-run `lsblk` to identify the new partition paths. If the displayed disk or free-space layout differs from the plan, quit without writing.
+
 After partitioning, re-run `lsblk` and verify the new partition numbers and GPT types. Then format only the two new partitions:
 
 ```bash

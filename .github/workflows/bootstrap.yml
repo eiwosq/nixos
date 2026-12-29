@@ -48,5 +48,44 @@ jobs:
       - name: Inspect Bootstrap build plan
         run: nix build --dry-run --no-update-lock-file .#nixosConfigurations.bootstrap-check.config.system.build.toplevel
 
-      - name: Build complete Bootstrap system closure
-        run: nix build --no-link --no-update-lock-file --print-build-logs .#nixosConfigurations.bootstrap-check.config.system.build.toplevel
+      - name: Prepare a machine-local wrapper fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture="$RUNNER_TEMP/bootstrap-machine"
+          repo="$fixture/home/ilumjin/Data/Projects/nixos"
+          host="$fixture/etc/nixos"
+
+          mkdir -p "$repo" "$host"
+          tar --exclude=.git -C "$GITHUB_WORKSPACE" -cf - . | tar -C "$repo" -xf -
+          install -m 0644 "$repo/hosts/bootstrap/flake.nix" "$host/flake.nix"
+
+          cat > "$host/hardware-configuration.nix" <<'NIX'
+          { ... }:
+          {
+            fileSystems."/" = {
+              device = "/dev/disk/by-uuid/BOOTSTRAP-ROOT";
+              fsType = "ext4";
+            };
+            fileSystems."/boot" = {
+              device = "/dev/disk/by-uuid/BOOTSTRAP-XBOOTLDR";
+              fsType = "vfat";
+            };
+            fileSystems."/efi" = {
+              device = "/dev/disk/by-uuid/BOOTSTRAP-ESP";
+              fsType = "vfat";
+            };
+          }
+          NIX
+
+      - name: Lock the machine-local Flake input
+        run: nix flake lock "$RUNNER_TEMP/bootstrap-machine/etc/nixos"
+
+      - name: Evaluate the machine-local Bootstrap configuration
+        run: nix eval --show-trace "$RUNNER_TEMP/bootstrap-machine/etc/nixos#nixosConfigurations.bootstrap.config.system.build.toplevel.drvPath"
+
+      - name: Inspect the machine-local build plan
+        run: nix build --dry-run "$RUNNER_TEMP/bootstrap-machine/etc/nixos#nixosConfigurations.bootstrap.config.system.build.toplevel"
+
+      - name: Build complete machine-local Bootstrap closure
+        run: nix build --no-link --print-build-logs "$RUNNER_TEMP/bootstrap-machine/etc/nixos#nixosConfigurations.bootstrap.config.system.build.toplevel"
