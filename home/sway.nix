@@ -301,7 +301,7 @@ in
 
       workspaceAutoBackAndForth = false;
 
-      colors = {
+      colors = lib.mkForce {
         focused = {
           border = theme.activeBorder;
           background = theme.background;
