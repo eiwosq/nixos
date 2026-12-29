@@ -50,7 +50,7 @@ Additional shortcuts:
 - `Ctrl+Alt+T` — open Kitty on the terminal workspace.
 - `Super+B` — open Chrome on the ChatGPT workspace.
 - `Super+E` — open Yazi in Kitty on the files workspace.
-- `Super+Space` — open Fuzzel; search for Amnezia VPN to launch it.
+- `Super+Space` and the default `Super+D` — open Fuzzel; search for Amnezia VPN to launch it.
 - `Super+Shift+Q` — close the focused window.
 - `Super+Shift+C` — reload the Bootstrap Sway configuration.
 - `Super+arrows` — move focus.
