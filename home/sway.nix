@@ -213,7 +213,7 @@ in
       global = {
         font = "Noto Sans 10";
         frame_width = 1;
-        separator_color = "#${lib.toLower theme.base16Scheme.base02}";
+        separator_color = "frame";
         corner_radius = 0;
       };
       urgency_low = {
@@ -301,7 +301,7 @@ in
 
       workspaceAutoBackAndForth = false;
 
-      colors = lib.mkForce {
+      colors = {
         focused = {
           border = theme.activeBorder;
           background = theme.background;
