@@ -7,6 +7,9 @@ This document records design decisions, not implementation status.
 - NetworkManager, PipeWire + WirePlumber, Bluetooth, firewall, allowUnfree; Zsh; Nix flakes + Home Manager NixOS module. No automatic system updates. Weekly GC deleting generations older than 30 days; automatic store optimisation.
 - Primary target is a physical workstation with support for one or two monitors. The previous VM host remains useful as a reference or optional smoke-test target, but it is no longer the primary deployment target. Keep hardware and boot settings generated on the actual target; do not invent device identifiers. No SSH server by default.
 
+## Storage and encryption
+- Encrypt the NixOS root partition with LUKS2 and place ext4 inside the `/dev/mapper/cryptroot` mapping. Prompt for a passphrase from the initrd on every NixOS boot; do not configure TPM-based automatic unlocking. Keep the dedicated NixOS EFI System Partition unencrypted. Leave the existing Windows BitLocker volumes and EFI partition separate and untouched.
+
 ## Desktop
 - Wayland with Sway as the initial compositor/window manager. Hyprland is a possible future migration only if Sway proves insufficient; it is not part of the initial system. The target is a physical workstation, not a single-monitor VM.
 - Ly remains the display manager. Waybar replaces Polybar. Vicinae provides application launch/search, file search, calculator/history and clipboard history. Keep Dunst and an LXQt PolicyKit authentication agent, subject to Wayland runtime verification.
