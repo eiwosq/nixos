@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       full_build:
-        description: Build the audit system as part of final integration validation
+        description: Build the audit and Bootstrap validation systems as part of final integration validation
         type: boolean
         default: false
 permissions:
@@ -28,8 +28,15 @@ jobs:
         run: find . -name '*.nix' -not -path './.git/*' -print0 | xargs -0 -n1 nix-instantiate --parse >/dev/null
       - name: Evaluate audit configuration
         run: nix eval --no-update-lock-file --show-trace .#nixosConfigurations.audit.config.system.build.toplevel.drvPath
-      - name: Inspect build plan
+      - name: Inspect audit build plan
         run: nix build --dry-run --no-update-lock-file .#nixosConfigurations.audit.config.system.build.toplevel
+      - name: Evaluate Bootstrap validation configuration
+        run: nix eval --no-update-lock-file --show-trace .#nixosConfigurations.bootstrap-check.config.system.build.toplevel.drvPath
+      - name: Inspect Bootstrap build plan
+        run: nix build --dry-run --no-update-lock-file .#nixosConfigurations.bootstrap-check.config.system.build.toplevel
       - name: Build audit system
         if: inputs.full_build
         run: nix build --no-link --no-update-lock-file .#nixosConfigurations.audit.config.system.build.toplevel
+      - name: Build Bootstrap validation system
+        if: inputs.full_build
+        run: nix build --no-link --no-update-lock-file .#nixosConfigurations.bootstrap-check.config.system.build.toplevel
