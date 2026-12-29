@@ -2,8 +2,8 @@
 last_source_review: 2026-12-29
 branch_reviewed: main
 verified_code_revision: 81cd40eeb19e6b608c12fbf665e6084c08f21834
-bootstrap_verified_revision: f647d6e5fed6fbf7c58f2a5c910d15d63caead73
-bootstrap_validation_run: 52549328066
+bootstrap_verified_revision: 3ba0d2663e24e4f81f73b3043c8505f3f32baa57
+bootstrap_validation_run: 52549515339
 repository: eiwosq/nixos
 ---
 
@@ -119,15 +119,15 @@ The account password is set locally before the first Ly login. The root-filesyst
 
 **Installation guide:** [docs/bootstrap.md](docs/bootstrap.md) contains Windows/BitLocker preparation, the UEFI partition contract, SD ISO boot, private repository checkout, machine-local Flake setup, generated hardware configuration, install commands and first-boot network/VPN/ChatGPT instructions.
 
-**Dedicated validation — passed:** [run 52549328066](https://github.com/eiwosq/nixos/actions/runs/52549328066), commit `f647d6e5fed6fbf7c58f2a5c910d15d63caead73`, passed:
+**Dedicated validation — passed:** [run 52549515339](https://github.com/eiwosq/nixos/actions/runs/52549515339), commit `3ba0d2663e24e4f81f73b3043c8505f3f32baa57`, passed:
 - Nix parsing of all repository Nix files;
 - Python compile and all 12 focused Bootstrap tests;
 - synthetic Bootstrap check evaluation, dry-run and complete closure build;
-- machine-local fixture creation with generated-style `/`, `/boot` and `/efi` filesystems;
-- verification of the user-facing relative symlink;
+- machine-local fixture created by a real Git clone, including its `.git` metadata;
+- verification that `~/Data/Projects/nixos` resolves to the checkout inside the machine-local Flake root;
 - machine-local Flake lock, evaluation, dry-run and complete system closure build.
 
-A further workflow-only hardening on current commit `3ba0d26` changes the fixture to create a real Git clone including its `.git` metadata. That extra validation is still running; it does not alter the already-built Bootstrap system source. This is repository-level acceptance, not physical laptop acceptance. The global `verified_code_revision` remains unchanged because the larger Workstation suite/audit is a separate track; `bootstrap_verified_revision` records the separately validated Bootstrap SHA.
+This is repository-level acceptance of the Bootstrap source, wrapper and actual Git-checkout layout. It is not physical laptop acceptance. The global `verified_code_revision` remains unchanged because the larger Workstation suite/audit is a separate track; `bootstrap_verified_revision` records the separately validated Bootstrap SHA.
 
 **Still pending outside the code build:** confirm that the previously existing D: data is backed up or intentionally discarded; decide whether unencrypted ext4 is acceptable; create the real SSD partitions only in verified unallocated space; generate and review the actual `hardware-configuration.nix`; install and test systemd-boot plus both OS entries; verify BitLocker recovery, first login, Wi-Fi, VPN, Chrome/ChatGPT and Sway workspaces. Never boot or activate `nixosConfigurations.bootstrap-check`.
 
