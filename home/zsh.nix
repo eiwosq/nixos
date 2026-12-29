@@ -99,8 +99,8 @@ in
 
   programs.git = {
     enable = true;
-    aliases.key = "!git-key";
-    extraConfig = {
+    settings = {
+      alias.key = "!git-key";
       core.quotePath = false;
       url."ssh://git@ssh.github.com:443/".insteadOf = "git@github.com:";
     };
