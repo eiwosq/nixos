@@ -16,7 +16,6 @@ from urllib.parse import urlsplit
 
 
 ESP_GUID = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
-XBOOTLDR_GUID = "bc13c2ff-59e6-4262-a352-b275fd6f7172"
 LINUX_FILESYSTEM_GUID = "0fc63daf-8483-4772-8e79-3d69d8477de4"
 REQUIRED_MOUNTS = {
     "/": "ext4",
@@ -207,7 +206,7 @@ def validate_partition_layout(
     mounts: dict[str, MountInfo],
     devices: dict[str, DeviceInfo],
 ) -> str:
-    """Require ESP, XBOOTLDR and ext4 root partitions on one internal disk."""
+    """Require two distinct ESPs and an ext4 root on one internal disk."""
     if set(mounts) != set(REQUIRED_MOUNTS):
         raise PreflightError("The three required mounts /, /boot and /efi were not all verified.")
 
@@ -217,7 +216,7 @@ def validate_partition_layout(
     partitions = (root, boot, efi)
 
     if len({device.path for device in partitions}) != 3:
-        raise PreflightError("Root, XBOOTLDR and Windows EFI must be three distinct partitions.")
+        raise PreflightError("Root, the NixOS ESP and the Windows ESP must be three distinct partitions.")
 
     expected_types = {
         "/": LINUX_FILESYSTEM_GUID,
