@@ -266,7 +266,7 @@ in
 
       fonts = {
         names = [ "Noto Sans" ];
-        size = 10;
+        size = 10.0;
       };
 
       window = {
