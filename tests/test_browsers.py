@@ -43,13 +43,9 @@ class BrowserConfigurationTests(unittest.TestCase):
             '"browser.download.useDownloadDir" = false;',
             '"browser.download.autohideButton" = false;',
             '"signon.rememberSignons" = false;',
-            '"privacy.sanitize.sanitizeOnShutdown" = true;',
-            '"privacy.clearOnShutdown.history" = true;',
-            '"privacy.clearOnShutdown.cache" = false;',
-            '"privacy.clearOnShutdown.cookies" = false;',
-            '"privacy.clearOnShutdown.formdata" = false;',
-            '"privacy.clearOnShutdown.sessions" = false;',
-            '"privacy.clearOnShutdown.siteSettings" = false;',
+            '"privacy.sanitize.sanitizeOnShutdown" = false;',
+            '"privacy.clearOnShutdown.history" = false;',
+            '"privacy.clearOnShutdown_v2.browsingHistoryAndDownloads" = false;',
         ):
             with self.subTest(setting=setting):
                 self.assertIn(setting, HOME_BROWSERS)
@@ -76,6 +72,18 @@ class BrowserConfigurationTests(unittest.TestCase):
         self.assertIn("PromptForDownloadLocation = true;", SYSTEM_BROWSERS)
         self.assertIn("PasswordManagerEnabled = false;", SYSTEM_BROWSERS)
         self.assertIn("RestoreOnStartup = 1;", SYSTEM_BROWSERS)
+        # Chrome cannot reliably perform both actions: restore-last-session
+        # disables the exit-time browsing-data cleanup policy.
+        self.assertNotIn("ClearBrowsingDataOnExitList", SYSTEM_BROWSERS)
+
+    def test_firefox_keeps_history_to_preserve_session_restore(self):
+        self.assertIn('"browser.startup.page" = 3;', HOME_BROWSERS)
+        self.assertIn('"privacy.sanitize.sanitizeOnShutdown" = false;', HOME_BROWSERS)
+        self.assertIn('"privacy.clearOnShutdown.history" = false;', HOME_BROWSERS)
+        self.assertIn(
+            '"privacy.clearOnShutdown_v2.browsingHistoryAndDownloads" = false;',
+            HOME_BROWSERS,
+        )
 
 
 if __name__ == "__main__":

@@ -26,21 +26,15 @@
         "browser.download.useDownloadDir" = false;
         "signon.rememberSignons" = false;
 
-        # Clear browsing/download history only. Keep cookies, cache, active
-        # logins, form data, offline data and site preferences.
+        # Keep the browsing history database available for automatic
+        # session restore. Mozilla documents that clearing browsing history
+        # on shutdown prevents restoring the previous session.
         #
-        # Mozilla documents a conflict: automatic session restore may fail
-        # when browsing/download history is cleared at shutdown. Both user
-        # requirements are declared, but this combination needs runtime
-        # verification on the target Firefox version.
-        "privacy.sanitize.sanitizeOnShutdown" = true;
-        "privacy.clearOnShutdown.history" = true;
-        "privacy.clearOnShutdown.cache" = false;
-        "privacy.clearOnShutdown.cookies" = false;
-        "privacy.clearOnShutdown.formdata" = false;
-        "privacy.clearOnShutdown.offlineApps" = false;
-        "privacy.clearOnShutdown.sessions" = false;
-        "privacy.clearOnShutdown.siteSettings" = false;
+        # Set both legacy and current preferences: Firefox 128+ migrated the
+        # shutdown-cleanup preferences to the v2 namespace.
+        "privacy.sanitize.sanitizeOnShutdown" = false;
+        "privacy.clearOnShutdown.history" = false;
+        "privacy.clearOnShutdown_v2.browsingHistoryAndDownloads" = false;
       };
     };
   };
