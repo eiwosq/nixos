@@ -56,8 +56,8 @@ jobs:
           host="$fixture/etc/nixos"
           repo="$host/workstation"
 
-          mkdir -p "$repo" "$host"
-          tar --exclude=.git -C "$GITHUB_WORKSPACE" -cf - . | tar -C "$repo" -xf -
+          mkdir -p "$host"
+          git clone --no-hardlinks "$GITHUB_WORKSPACE" "$repo"
           install -m 0644 "$repo/hosts/bootstrap/flake.nix" "$host/flake.nix"
 
           cat > "$host/hardware-configuration.nix" <<'NIX'

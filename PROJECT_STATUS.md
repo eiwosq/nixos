@@ -120,14 +120,14 @@ The account password is set locally before the first Ly login. The root-filesyst
 **Installation guide:** [docs/bootstrap.md](docs/bootstrap.md) contains Windows/BitLocker preparation, the UEFI partition contract, SD ISO boot, private repository checkout, machine-local Flake setup, generated hardware configuration, install commands and first-boot network/VPN/ChatGPT instructions.
 
 **Dedicated validation — passed:** [run 52548641080](https://github.com/eiwosq/nixos/actions/runs/52548641080), commit `78b4b3c244babe5fce84ea39782f0b5b498ab129`, passed:
-- Nix parse of all repository Nix files;
+- Nix parsing of all repository Nix files;
 - Python compile and all 12 focused Bootstrap tests;
 - synthetic Bootstrap check evaluation, dry-run and complete closure build;
 - machine-local fixture creation with generated-style `/`, `/boot` and `/efi` filesystems;
 - verification of the user-facing relative symlink;
 - machine-local Flake lock, evaluation, dry-run and complete system closure build.
 
-This is a repository-level code/build acceptance, not physical laptop acceptance. The root repository's global `verified_code_revision` remains unchanged because the larger Workstation suite/audit is a separate track; `bootstrap_verified_revision` records the separately validated Bootstrap SHA.
+A follow-up hardens the fixture to use an actual Git clone, including its `.git` metadata, rather than an archive copy. This check is currently being added; the previous full build above remains successful. This is repository-level acceptance, not physical laptop acceptance. The global `verified_code_revision` remains unchanged because the larger Workstation suite/audit is a separate track; `bootstrap_verified_revision` records the separately validated Bootstrap SHA.
 
 **Still pending outside the code build:** confirm that the previously existing D: data is backed up or intentionally discarded; decide whether unencrypted ext4 is acceptable; create the real SSD partitions only in verified unallocated space; generate and review the actual `hardware-configuration.nix`; install and test systemd-boot plus both OS entries; verify BitLocker recovery, first login, Wi-Fi, VPN, Chrome/ChatGPT and Sway workspaces. Never boot or activate `nixosConfigurations.bootstrap-check`.
 
