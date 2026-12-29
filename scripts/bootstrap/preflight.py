@@ -484,8 +484,12 @@ class BootstrapPreflight:
         return detail.splitlines()[-1]
 
     def run(self) -> list[CheckResult]:
-        self._record("UEFI firmware mode", self._check_uefi)
+        self.results.clear()
+        self.mounts.clear()
+        self.devices.clear()
+        self.devices_by_uuid.clear()
 
+        uefi_ok = self._record("UEFI firmware mode", self._check_uefi)
         inventory_ok = self._record("Block device inventory", self._load_devices)
         mount_results = []
         for mountpoint in HARDWARE_MOUNTS:
@@ -516,12 +520,15 @@ class BootstrapPreflight:
         flake_ok = self._record("Machine-local Flake and lock", self._check_local_flake)
 
         prerequisites_ok = all((
-            inventory_ok, all(mount_results), layout_ok, windows_ok,
+            uefi_ok, inventory_ok, all(mount_results), layout_ok, windows_ok,
             hardware_ok, repo_ok, link_ok, flake_ok,
         ))
         if prerequisites_ok:
-            self._record("Nix evaluation", self._check_nix_evaluation)
-            self._record("Nix build dry-run", self._check_nix_build_plan)
+            evaluation_ok = self._record("Nix evaluation", self._check_nix_evaluation)
+            if evaluation_ok:
+                self._record("Nix build dry-run", self._check_nix_build_plan)
+            else:
+                self._skip("Nix build dry-run", "Skipped because Nix evaluation failed.")
         else:
             self._skip("Nix evaluation", "Resolve all failed disk, mount, hardware or Flake checks first.")
             self._skip("Nix build dry-run", "Skipped because required preflight checks did not pass.")

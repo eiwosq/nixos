@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 
@@ -168,6 +169,50 @@ class SafetyTests(unittest.TestCase):
 
 
 class CliTests(unittest.TestCase):
+    def test_nix_evaluation_is_read_only_and_enables_flakes(self):
+        commands = []
+
+        def runner(args, **kwargs):
+            commands.append(args)
+            return subprocess.CompletedProcess(
+                args,
+                0,
+                "/nix/store/example-bootstrap.drv\n",
+                "",
+            )
+
+        preflight = BootstrapPreflight(
+            Path("/mnt"),
+            Path("/mnt/etc/nixos"),
+            Path("/mnt/etc/nixos/workstation"),
+            command_runner=runner,
+        )
+        preflight._check_nix_evaluation()
+
+        self.assertEqual(commands[0][0], "nix")
+        self.assertIn("--extra-experimental-features", commands[0])
+        self.assertIn("nix-command flakes", commands[0])
+        self.assertIn("--no-write-lock-file", commands[0])
+        self.assertIn("eval", commands[0])
+
+    def test_nix_build_plan_is_dry_run_and_does_not_write_the_lock(self):
+        commands = []
+
+        def runner(args, **kwargs):
+            commands.append(args)
+            return subprocess.CompletedProcess(args, 0, "No build required.\n", "")
+
+        preflight = BootstrapPreflight(
+            Path("/mnt"),
+            Path("/mnt/etc/nixos"),
+            Path("/mnt/etc/nixos/workstation"),
+            command_runner=runner,
+        )
+        self.assertEqual(preflight._check_nix_build_plan(), "No build required.")
+        self.assertIn("--extra-experimental-features", commands[0])
+        self.assertIn("--no-write-lock-file", commands[0])
+        self.assertIn("--dry-run", commands[0])
+
     def test_defaults_point_to_the_mounted_install_target(self):
         args = build_parser().parse_args([])
         self.assertEqual(args.root, Path("/mnt"))
