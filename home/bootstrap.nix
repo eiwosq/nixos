@@ -18,7 +18,6 @@
 
   home.packages = with pkgs; [
     google-chrome
-    amnezia-vpn
     fuzzel
     python3
     nixfmt
@@ -147,8 +146,8 @@
       };
 
       # This is a workspace indicator, not a taskbar: no tray, app buttons,
-      # window titles or status modules. The status process intentionally
-      # emits nothing so swaybar displays only workspace buttons.
+      # window titles or status modules. No status command is configured,
+      # so swaybar renders only the workspace buttons.
       bars = [
         {
           command = "swaybar";
