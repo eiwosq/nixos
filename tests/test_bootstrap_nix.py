@@ -33,6 +33,7 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertIn('fileSystems."/"', hardware)
         self.assertIn('fsType = "tmpfs";', hardware)
         self.assertIn('fileSystems."/boot"', hardware)
+        self.assertIn('fileSystems."/efi"', hardware)
         self.assertIn('fsType = "vfat";', hardware)
         self.assertIn('options = [ "noauto" ];', hardware)
         self.assertIn("Never boot or activate", hardware)
@@ -53,7 +54,11 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertNotIn("./workstation.nix", source)
         self.assertNotIn("./development.nix", source)
         self.assertIn("programs.amnezia-vpn.enable = true;", source)
-        self.assertIn("systemd-boot.enable = true;", source)
+        self.assertIn("systemd-boot = {", source)
+        self.assertIn('xbootldrMountPoint = "/boot";', source)
+        self.assertIn('efiSysMountPoint = "/efi";', source)
+        self.assertIn("boot.loader.timeout = 5;", source)
+        self.assertIn("configurationLimit = 5;", source)
         self.assertIn('system.stateVersion = "26.11";', source)
         self.assertNotIn('fileSystems."/"', source)
 
@@ -111,6 +116,14 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertIn('for_window [app_id="bootstrap-yazi"]', source)
         self.assertNotIn("statusCommand", source)
         self.assertNotIn("Mod1+Tab", source)
+
+    def test_bootstrap_keeps_windows_efi_and_shows_a_boot_menu(self):
+        source = self.read("modules/bootstrap.nix")
+        self.assertIn('efiSysMountPoint = "/efi";', source)
+        self.assertIn('xbootldrMountPoint = "/boot";', source)
+        self.assertIn("boot.loader.timeout = 5;", source)
+        self.assertNotIn('fileSystems."/efi"', source)
+        self.assertNotIn('fileSystems."/boot"', source)
 
     def test_machine_local_flake_includes_installer_generated_hardware(self):
         source = self.read("hosts/bootstrap/flake.nix")

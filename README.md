@@ -27,7 +27,7 @@ Approved target: NixOS 26.11 stable, x86-64, Wayland/Sway, Waybar, Kitty, Yazi a
 
 **Start with [PROJECT_STATUS.md](PROJECT_STATUS.md).** It is the single current-state summary for new chats and contributors. Follow [AGENTS.md](AGENTS.md) before making changes. The implementation and audit documents contain detailed and sometimes historical notes; they are not substitutes for the current status file.
 
-The active target is NixOS 26.11 x86-64 with Sway, Waybar, Kitty, Yazi, Home Manager and Stylix/Atom One Dark. `nixosConfigurations.audit` and `nixosConfigurations.bootstrap-check` are evaluation-only; there is no deployable physical workstation output yet. Never boot or activate either evaluation-only output.
+The active target is NixOS 26.11 x86-64 with Sway, Waybar, Kitty, Yazi, Home Manager and Stylix/Atom One Dark. Bootstrap is being prepared as a Windows 11 dual-boot system: it preserves the Windows ESP at `/efi`, uses a separate XBOOTLDR at `/boot`, and shows a five-second systemd-boot menu. This change still requires Nix evaluation and physical testing. `nixosConfigurations.audit` and `nixosConfigurations.bootstrap-check` are evaluation-only; there is no deployable physical workstation output yet. Never boot or activate either evaluation-only output.
 
 The active Home Manager profile imports the Wayland desktop, Yazi, Google Drive, Waybar, Zsh, VS Code, development tools, Chrome-only internet/communication apps, KDE Connect, selected multimedia packages, documents and selective storage services. Git Key is included through the active Zsh/Git configuration. Google Drive's rclone/FUSE service is declared, but its personal OAuth remote still requires local setup. Git profiles require local SSH keys and profile registration.
 

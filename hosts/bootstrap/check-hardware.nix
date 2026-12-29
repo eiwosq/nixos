@@ -16,4 +16,10 @@
     fsType = "vfat";
     options = [ "noauto" ];
   };
+
+  fileSystems."/efi" = {
+    device = "none";
+    fsType = "vfat";
+    options = [ "noauto" ];
+  };
 }

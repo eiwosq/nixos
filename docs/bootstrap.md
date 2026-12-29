@@ -70,6 +70,23 @@ The repository does **not** put a guessed physical disk UUID, EFI partition or i
 
 This keeps machine-specific hardware data out of Git and prevents an accidental install against invented disk identifiers.
 
+## Windows 11 dual-boot layout
+
+Bootstrap is configured to coexist with the existing Windows 11 installation and show a boot menu on every normal startup. It uses `systemd-boot` with a five-second menu timeout. Because the existing Windows EFI System Partition is only about 300 MB, the layout deliberately separates the Windows ESP from NixOS boot payloads:
+
+| Partition | Mount point in NixOS | Purpose |
+|---|---|---|
+| Existing Windows EFI System Partition (FAT32, about 300 MB) | `/efi` | Preserve Windows Boot Manager; install the systemd-boot EFI program here. **Never format this partition.** |
+| New XBOOTLDR partition (1 GiB, FAT32, GPT type `bc13c2ff-59e6-4262-a352-b275fd6f7172`) | `/boot` | Store NixOS boot entries, kernels and initrds. |
+| New NixOS root partition (ext4) | `/` | NixOS system and home data. |
+| Existing Windows C:, D: and Recovery partitions | Not mounted | Preserve Windows and its data. Do not format, delete or repurpose them. |
+
+The XBOOTLDR partition must be on the same physical GPT disk and have the Linux Extended Boot Loader GPT type. Its short `sgdisk` type code is `EA00`. The installer-generated `hardware-configuration.nix` must contain the actual `/`, `/boot` and `/efi` mount definitions. Bootstrap sets `boot.loader.efi.efiSysMountPoint = "/efi"` and `boot.loader.systemd-boot.xbootldrMountPoint = "/boot"` accordingly.
+
+Windows Boot Manager remains on the same ESP used by systemd-boot, so systemd-boot should detect it automatically; no guessed Windows EFI device handle is added. Verify this after installation with `sudo bootctl list` and test both Windows and NixOS entries before re-enabling BitLocker protection. The timeout is five seconds; select an entry with the arrow keys and Enter.
+
+Do not use the installation SD card as the NixOS target. It is only live installation media. The Linux root and XBOOTLDR partitions are created in unallocated space on the internal SSD, after shrinking a Windows data volume from Windows itself. Never select the whole internal disk for formatting.
+
 For repository-level validation, the root Flake also exposes
 `nixosConfigurations.bootstrap-check`. It uses
 `hosts/bootstrap/check-hardware.nix`, a synthetic tmpfs root and a placeholder
