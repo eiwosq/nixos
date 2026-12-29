@@ -23,7 +23,15 @@
     # hardware-configuration.nix generated on the target machine.
     nixosModules.bootstrap = import ./modules/bootstrap.nix;
     homeManagerModules.bootstrap = import ./home/bootstrap.nix;
-    nixosModules.workstation = import ./modules/workstation.nix;
+    nixosModules.workstation = {
+      imports = [
+        stylix.nixosModules.stylix
+        (import ./modules/workstation.nix)
+        ({ ... }: {
+          nixpkgs.overlays = [ nix-vscode-extensions.overlays.default ];
+        })
+      ];
+    };
     homeManagerModules.workstation = import ./home/workstation.nix;
 
     # Evaluation-only Bootstrap target. The synthetic hardware fixture has no
