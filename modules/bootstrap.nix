@@ -13,10 +13,11 @@
   # the ESP mount, root filesystem, initrd modules and device-specific options.
   boot.loader.systemd-boot = {
     enable = true;
-    # Keep the Windows ESP (mounted at /efi) small and untouched except for
-    # the systemd-boot EFI binary. Store NixOS kernels/initrds on XBOOTLDR.
+    # Keep the existing Windows ESP mounted at /efi. Store NixOS generations,
+    # kernels and initrds on the separate XBOOTLDR partition mounted at /boot.
     xbootldrMountPoint = "/boot";
     configurationLimit = 5;
+    editor = false;
   };
   boot.loader.efi = {
     canTouchEfiVariables = true;
@@ -27,6 +28,7 @@
   boot.kernelModules = [ "tun" ];
 
   hardware.graphics.enable = true;
+  hardware.enableRedistributableFirmware = true;
   security.polkit.enable = true;
   programs.dconf.enable = true;
 

@@ -2,7 +2,13 @@
   description = "Machine-local Bootstrap host for eiwosq/nixos";
 
   inputs = {
-    workstation.url = "github:eiwosq/nixos";
+    # This path is relative to this wrapper:
+    # - in the installer: /mnt/etc/nixos -> /mnt/home/ilumjin/Data/Projects/nixos
+    # - after installation: /etc/nixos -> /home/ilumjin/Data/Projects/nixos
+    #
+    # The repository is private. A local input avoids embedding a GitHub token
+    # in Nix configuration and makes rebuilds use the checked-out worktree.
+    workstation.url = "path:../../home/ilumjin/Data/Projects/nixos";
     nixpkgs.follows = "workstation/nixpkgs";
     home-manager.follows = "workstation/home-manager";
   };

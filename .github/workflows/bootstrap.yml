@@ -1,0 +1,52 @@
+name: Bootstrap validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/bootstrap.yml"
+      - "flake.nix"
+      - "flake.lock"
+      - "modules/bootstrap.nix"
+      - "modules/system.nix"
+      - "modules/networking.nix"
+      - "modules/services.nix"
+      - "modules/desktop-wayland.nix"
+      - "home/bootstrap.nix"
+      - "hosts/bootstrap/**"
+      - "tests/test_bootstrap_nix.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap:
+    name: Bootstrap build
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: cachix/install-nix-action@v31
+
+      - name: Resolve pinned Flake inputs
+        run: nix flake metadata --no-update-lock-file
+
+      - name: Parse Nix files
+        run: find . -name '*.nix' -not -path './.git/*' -print0 | xargs -0 -n1 nix-instantiate --parse >/dev/null
+
+      - name: Compile Python source
+        run: python3 -m compileall -q scripts
+
+      - name: Run Bootstrap static regression tests
+        run: python3 -m unittest discover -s tests -p 'test_bootstrap_nix.py' -v
+
+      - name: Evaluate Bootstrap validation configuration
+        run: nix eval --no-update-lock-file --show-trace .#nixosConfigurations.bootstrap-check.config.system.build.toplevel.drvPath
+
+      - name: Inspect Bootstrap build plan
+        run: nix build --dry-run --no-update-lock-file .#nixosConfigurations.bootstrap-check.config.system.build.toplevel
+
+      - name: Build complete Bootstrap system closure
+        run: nix build --no-link --no-update-lock-file --print-build-logs .#nixosConfigurations.bootstrap-check.config.system.build.toplevel

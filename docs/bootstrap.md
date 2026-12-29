@@ -1,126 +1,285 @@
 # Bootstrap NixOS
 
-Bootstrap is the small, persistent NixOS environment used to install, operate and recover the workstation while the full desktop is being developed.
+Bootstrap is the small, persistent NixOS environment used to install, operate and recover the workstation while the full desktop is being developed. It is deliberately independent of the unfinished Workstation profile.
 
-It deliberately does not import `modules/workstation.nix` or `home/workstation.nix`. It must remain usable when the experimental Waybar, Popup Manager or other workstation components fail.
+Target: NixOS 26.11, x86-64, UEFI, hostname `nixos`, user `ilumjin`, Sway and Ly. Windows 11 remains installed on the internal SSD. The systemd-boot menu is shown for five seconds at every normal startup.
 
-## What is included
+## 1. Included system
 
 ### System layer
 
-- NixOS 26.11, x86-64.
-- systemd-boot for the UEFI target; the installer-generated hardware module supplies the actual EFI and root filesystem mounts.
 - NetworkManager and firewall.
 - PipeWire, WirePlumber and PulseAudio compatibility.
 - BlueZ and Blueman.
-- Amnezia VPN through the NixOS module, including its D-Bus package, systemd service and system DNS integration.
+- Amnezia VPN through the NixOS module, including D-Bus, systemd and system DNS integration. VPN credentials and profiles remain local.
 - Sway, Ly, keyd, Polkit and the NixOS Sway session integration.
 - Nix flakes, weekly garbage collection and store optimisation.
+- Redistributable firmware for Wi-Fi, Bluetooth and other devices.
 - Noto Sans and Noto Color Emoji.
-- The existing `ilumjin` account.
+- The `ilumjin` account. Its password is set locally during installation and is never stored in Git.
 
-The Bootstrap module reuses `modules/system.nix`, `modules/networking.nix`, `modules/services.nix` and `modules/desktop-wayland.nix`. It does not import `modules/development.nix`, so rootless Docker is not enabled.
+Bootstrap reuses `modules/system.nix`, `modules/networking.nix`, `modules/services.nix` and `modules/desktop-wayland.nix`. It does not import `modules/development.nix`, so Docker and the full development profile are not enabled.
 
 ### Applications
 
 - Google Chrome — the only browser.
-- Amnezia VPN — installed and integrated system-wide; launch it from Fuzzel. VPN profiles and credentials remain local.
 - Kitty — terminal.
 - Yazi — file manager.
 - Fuzzel — application launcher.
 - Dunst — notifications.
 - LXQt PolicyKit agent.
-- Git and OpenSSH client from the system module; Python, nixfmt, jq, ripgrep, curl, wget, rsync and Vim from the Bootstrap Home Manager profile.
+- Git and OpenSSH client.
+- Python, nixfmt, jq, ripgrep, curl, wget, rsync and Vim.
 
-Firefox, Waybar, Vicinae, Popup Manager, Telegram, VS Code, Docker and the full Workstation application profile are not included in Bootstrap.
+Firefox, Waybar, Vicinae, Popup Manager, Telegram, VS Code, Docker, GitHub CLI and the full Workstation application profile are excluded from Bootstrap.
 
-## Bootstrap workspaces
+## 2. Bootstrap workspaces
 
-At login, Bootstrap starts Chrome, Kitty and Kitty running Yazi. Chrome is matched by its native Wayland app ID (`google-chrome`); Kitty receives separate Wayland app IDs for the terminal and Yazi windows. The lightweight Swaybar shows workspace buttons only. No status command is configured, and the bar has no tray, application buttons, window titles or Alt+Tab switcher.
+At login, Bootstrap starts Chrome, Kitty and Kitty running Yazi. The Swaybar shows workspace buttons only; it has no tray, application buttons, window titles or status modules.
 
 | Workspace | Contents | Shortcut |
 |---|---|---|
 | `1: CHATGPT` | Chrome | Super+1 |
 | `2: TERMINAL` | Kitty | Super+2 |
 | `3: FILES` | Kitty running Yazi | Super+3 |
-| `4: EXPERIMENT` | Reserved for the future nested Sway window | Super+4 |
+| `4: EXPERIMENT` | Reserved for the future nested Sway session | Super+4 |
 
 Additional shortcuts:
 
 - `Ctrl+Alt+T` — open Kitty on the terminal workspace.
 - `Super+B` — open Chrome on the ChatGPT workspace.
 - `Super+E` — open Yazi in Kitty on the files workspace.
-- `Super+Space` and the default `Super+D` — open Fuzzel; search for Amnezia VPN to launch it.
+- `Super+Space` — open Fuzzel; search for Amnezia VPN to launch it.
 - `Super+Shift+Q` — close the focused window.
 - `Super+Shift+C` — reload the Bootstrap Sway configuration.
 - `Super+arrows` — move focus.
 - `Super+Shift+arrows` — move the focused window.
 - The physical grave key (XKB keycode 49) switches between US and RU layouts.
 
-There is intentionally no application taskbar and no Alt+Tab implementation. The workspace indicator is the way to see the current Bootstrap workspace. Workspace 4 is reserved and does not start the experimental session yet.
+There is intentionally no application taskbar and no Alt+Tab implementation. Workspace 4 is reserved and does not start the experimental session yet.
 
-## Why the machine-local wrapper is required
+## 3. Windows 11 dual-boot disk layout
 
-The repository exports two reusable outputs:
+The machine-local configuration uses systemd-boot with a separate XBOOTLDR partition. This avoids filling the existing 300 MB Windows EFI System Partition with multiple NixOS generations.
 
-- `nixosModules.bootstrap` — the hardware-independent NixOS system module.
-- `homeManagerModules.bootstrap` — the minimal Home Manager profile.
-
-The repository does **not** put a guessed physical disk UUID, EFI partition or initrd module list into a public `nixosConfigurations.bootstrap`. The NixOS installer generates `/etc/nixos/hardware-configuration.nix` for the actual machine. The file `hosts/bootstrap/flake.nix` is a wrapper template: copied next to that generated file, it composes the two exported modules and creates the machine-local output `nixosConfigurations.bootstrap`.
-
-This keeps machine-specific hardware data out of Git and prevents an accidental install against invented disk identifiers.
-
-## Windows 11 dual-boot layout
-
-Bootstrap is configured to coexist with the existing Windows 11 installation and show a boot menu on every normal startup. It uses `systemd-boot` with a five-second menu timeout. Because the existing Windows EFI System Partition is only about 300 MB, the layout deliberately separates the Windows ESP from NixOS boot payloads:
-
-| Partition | Mount point in NixOS | Purpose |
+| Partition | NixOS mount point | Required format / role |
 |---|---|---|
-| Existing Windows EFI System Partition (FAT32, about 300 MB) | `/efi` | Preserve Windows Boot Manager; install the systemd-boot EFI program here. **Never format this partition.** |
-| New XBOOTLDR partition (1 GiB, FAT32, GPT type `bc13c2ff-59e6-4262-a352-b275fd6f7172`) | `/boot` | Store NixOS boot entries, kernels and initrds. |
-| New NixOS root partition (ext4) | `/` | NixOS system and home data. |
-| Existing Windows C:, D: and Recovery partitions | Not mounted | Preserve Windows and its data. Do not format, delete or repurpose them. |
+| Existing Windows EFI System Partition | `/efi` | FAT32; preserve Windows Boot Manager. Never format it. |
+| New XBOOTLDR partition | `/boot` | FAT32, 1 GiB, GPT type GUID `bc13c2ff-59e6-4262-a352-b275fd6f7172` (gdisk type `EA00`). |
+| New NixOS root partition | `/` | ext4. Contains the system and `/home/ilumjin/Data`. |
 
-The XBOOTLDR partition must be on the same physical GPT disk and have the Linux Extended Boot Loader GPT type. Its short `sgdisk` type code is `EA00`. The installer-generated `hardware-configuration.nix` must contain the actual `/`, `/boot` and `/efi` mount definitions. Bootstrap sets `boot.loader.efi.efiSysMountPoint = "/efi"` and `boot.loader.systemd-boot.xbootldrMountPoint = "/boot"` accordingly.
+The XBOOTLDR partition must be on the same physical GPT disk as the existing EFI System Partition. The installed configuration sets:
 
-Windows Boot Manager remains on the same ESP used by systemd-boot, so systemd-boot should detect it automatically; no guessed Windows EFI device handle is added. Verify this after installation with `sudo bootctl list` and test both Windows and NixOS entries before re-enabling BitLocker protection. The timeout is five seconds; select an entry with the arrow keys and Enter.
+- `boot.loader.efi.efiSysMountPoint = "/efi"`
+- `boot.loader.systemd-boot.xbootldrMountPoint = "/boot"`
+- `boot.loader.systemd-boot.configurationLimit = 5`
+- `boot.loader.timeout = 5`
 
-Do not use the installation SD card as the NixOS target. It is only live installation media. The Linux root and XBOOTLDR partitions are created in unallocated space on the internal SSD, after shrinking a Windows data volume from Windows itself. Never select the whole internal disk for formatting.
+Windows Boot Manager is left in the existing ESP. systemd-boot can discover the installed Windows loader automatically when it is present on that ESP. Verify the actual menu after installation; do not assume detection without testing.
 
-For repository-level validation, the root Flake also exposes
-`nixosConfigurations.bootstrap-check`. It uses
-`hosts/bootstrap/check-hardware.nix`, a synthetic tmpfs root and a placeholder
-`/boot` mount marked `noauto`. This target exists only for parsing,
-evaluation and build-plan checks. **Never boot or activate
-`nixosConfigurations.bootstrap-check`**; it is not a substitute for the
-machine-local wrapper or the installer-generated hardware configuration.
+**Encryption:** the current Bootstrap baseline uses a regular ext4 root filesystem without LUKS. This does not encrypt Linux user data. Decide whether this is acceptable before formatting the Linux root partition; adding LUKS later requires a deliberate migration and a different generated hardware configuration.
 
-## Applying Bootstrap after the initial NixOS installation
+**Do not use the SD card as the installation target.** It is only Live ISO media. Do not format, delete, resize or repurpose the Windows EFI, C: or Recovery partitions as part of installing Bootstrap. Use only space that has been deliberately made unallocated and whose previous contents are backed up or no longer needed.
 
-After the installer has generated `/etc/nixos/hardware-configuration.nix` and a working initial NixOS installation exists, make sure the local account `ilumjin` has a password set before using the Ly login screen. The repository deliberately stores no account password; set it locally from an administrative TTY with `passwd ilumjin` when needed.
+## 4. Prepare Windows before booting the installer
 
-1. Clone this repository for the development workflow, for example into `~/Data/Projects/nixos`.
-2. Preserve the generated `/etc/nixos/hardware-configuration.nix`; do not replace it with a repository file.
-3. Copy `hosts/bootstrap/flake.nix` to `/etc/nixos/flake.nix`.
-4. In `/etc/nixos`, create the local lock file and evaluate the machine-local Bootstrap output:
+1. Back up important data from Windows volumes.
+2. Save the BitLocker recovery keys somewhere independent of the laptop. Never put them in Git or send them in chat.
+3. Verify the exact GPT layout in Disk Management and identify the unallocated space intended for NixOS.
+4. Suspend BitLocker protection immediately before partition and bootloader changes; do not decrypt the volumes.
+5. Disable Windows Fast Startup / hibernation if dual-booting:
 
-   ```sh
-   cd /etc/nixos
-   sudo nix flake lock
-   sudo nixos-rebuild build --flake .#bootstrap
+   ```powershell
+   powercfg /h off
    ```
 
-5. If the build succeeds, test activation with `sudo nixos-rebuild test --flake .#bootstrap`. Keep the previous generation available.
-6. After confirming login, Chrome, Kitty, Yazi, audio and VPN operation, activate persistently with `sudo nixos-rebuild switch --flake .#bootstrap`.
+6. Temporarily disable Secure Boot if the chosen NixOS installer cannot boot with it enabled. Do not disable TPM or change the SSD controller mode.
 
-The exact installation and dual-boot partitioning procedure is documented separately and must be performed only after BitLocker recovery material and data backups are verified. Do not use `nixosConfigurations.audit` or `nixosConfigurations.bootstrap-check` for installation or activation.
+For BitLocker, run in an elevated PowerShell immediately before bootloader changes:
 
-The wrapper's `flake.lock` is local to `/etc/nixos`. Do not commit the generated hardware file, local lock file, machine identifiers, VPN profiles, credentials or browser state to the public repository.
+```powershell
+Suspend-BitLocker -MountPoint "C:" -RebootCount 0
+```
 
-## Validation state
+Only suspend D: if it exists and is BitLocker-protected. Re-enable protection after testing both Windows and NixOS boots:
 
-The pinned Home Manager source was inspected to confirm the Sway bar option schema (`workspaceNumbers`, `trayOutput` and `statusCommand`) and that the 26.11 Home Manager state version defaults the status command to null. The pinned Nixpkgs source was inspected to confirm that `programs.amnezia-vpn` is a registered NixOS module and installs the client with D-Bus, systemd and resolved integration. A non-deployable `nixosConfigurations.bootstrap-check` output and synthetic hardware fixture are included so the manual workflow can evaluate Bootstrap without real disk identifiers.
+```powershell
+Resume-BitLocker -MountPoint "C:"
+```
 
-The latest manual CI run [52533618744](https://github.com/eiwosq/nixos/actions/runs/52533618744) on `ca0d6b9` passed Nix parsing, all 8 Bootstrap static tests, Bootstrap evaluation and its build-plan inspection. The only Nix failure was later in the independent Workstation audit, due to a duplicate Kitty opacity setting; commit `2299340` removes that duplicate. The manual workflow now executes the opt-in Bootstrap derivation build immediately after the Bootstrap build-plan check, before evaluating Workstation. Select `full_build=true` to run it. The full Python suite has 21 failures and 2 errors across Workstation components; it is not a prerequisite for Bootstrap evaluation or deployment.
+Check the result with `Get-BitLockerVolume`.
 
-Still pending for Bootstrap: execute and inspect the derivation build, complete safe physical-disk preparation, and generate/verify the machine-specific hardware configuration. Full Workstation audit, full-suite repair, GUI/Swaybar runtime behavior and full Workstation activation can proceed separately. The first physical acceptance pass must confirm that the three startup applications land on their intended workspaces, that Swaybar displays only workspace buttons, and that the system VPN service connects successfully.
+## 5. Write the NixOS ISO to the SD card
+
+Use Rufus in Windows:
+
+1. Select the SD card through the USB adapter as the target device.
+2. Select the official NixOS 26.11 x86-64 graphical ISO.
+3. Verify the ISO SHA-256 against the value published on the NixOS download page.
+4. Write the image in DD mode if Rufus asks.
+5. Confirm that the selected device is the SD card; writing erases it.
+
+Do not format any partition Windows offers to format after the write. Boot the adapter through the firmware's UEFI boot menu. If the adapter does not appear, the laptop firmware may not support booting from that reader; use a conventional USB flash drive instead.
+
+## 6. Boot Live ISO and identify the internal SSD
+
+Connect to the Internet in the Live environment. Open a terminal and verify UEFI mode:
+
+```bash
+test -d /sys/firmware/efi && echo "UEFI OK" || echo "STOP: Legacy mode"
+lsblk -e7 -o NAME,SIZE,MODEL,TYPE,FSTYPE,LABEL,PARTLABEL,PARTTYPE,UUID,MOUNTPOINTS
+sudo fdisk -l
+```
+
+Identify the internal SSD by model and capacity, not by assuming it is `/dev/nvme0n1` or `/dev/sda`. Identify the SD card separately. Do not run formatting commands until all device paths are unambiguous.
+
+Create two new GPT partitions only inside the approved unallocated space on the internal SSD:
+
+1. A 1 GiB XBOOTLDR partition with GPT type `EA00`.
+2. An ext4 Linux root partition using the size chosen for Linux.
+
+The partition editor must leave the existing Windows EFI, C: and Recovery partitions unchanged. If the unallocated space is split by the Recovery partition, place both Linux partitions in one contiguous free extent on the same disk as the Windows ESP.
+
+After partitioning, re-run `lsblk` and verify the new partition numbers and GPT types. Then format only the two new partitions:
+
+```bash
+sudo mkfs.fat -F 32 -n NIXBOOT /dev/REPLACE_WITH_XBOOTLDR_PARTITION
+sudo mkfs.ext4 -L nixos-root /dev/REPLACE_WITH_ROOT_PARTITION
+```
+
+Never run `mkfs` on the existing Windows EFI partition.
+
+## 7. Mount partitions and generate hardware configuration
+
+Use UUIDs from `lsblk -f` rather than relying on partition numbering:
+
+```bash
+sudo mount /dev/disk/by-uuid/ROOT-UUID /mnt
+sudo mkdir -p /mnt/boot /mnt/efi
+sudo mount /dev/disk/by-uuid/XBOOTLDR-UUID /mnt/boot
+sudo mount /dev/disk/by-uuid/WINDOWS-ESP-UUID /mnt/efi
+```
+
+Verify the mounts and Windows Boot Manager before continuing:
+
+```bash
+findmnt /mnt /mnt/boot /mnt/efi
+ls /mnt/efi/EFI/Microsoft/Boot/bootmgfw.efi
+```
+
+The final command must find the Windows EFI executable. If it does not, stop and identify the correct ESP; do not continue with the wrong partition.
+
+Generate the hardware configuration from the actual mounted filesystems:
+
+```bash
+sudo nixos-generate-config --root /mnt
+grep -n 'fileSystems' /mnt/etc/nixos/hardware-configuration.nix
+```
+
+The generated file must include `/`, `/boot` and `/efi` with the actual UUIDs. Preserve this generated file; never replace it with a repository fixture.
+
+## 8. Obtain the private repository and prepare its local Flake input
+
+The repository `eiwosq/nixos` is private. The machine-local wrapper deliberately uses the local checkout instead of a remote GitHub flake URL, so no GitHub token needs to be stored in Nix configuration.
+
+Create the intended repository directory on the mounted root:
+
+```bash
+sudo install -d -m 0755 /mnt/home/ilumjin/Data/Projects
+```
+
+Clone the repository there. Use either an SSH key already available in the Live environment or HTTPS with a short-lived fine-grained GitHub Personal Access Token:
+
+```bash
+git clone https://github.com/eiwosq/nixos.git /mnt/home/ilumjin/Data/Projects/nixos
+```
+
+When Git prompts, enter the GitHub username and use the token as the password; GitHub account passwords are not accepted for Git HTTPS authentication. Grant the token only read access to the `nixos` repository and choose a short expiry. Enter it at the password prompt, not in the command line. Verify that `git remote -v` contains no token.
+
+The NixOS user is created as the first normal user (UID 1000, group `users`, GID 100). Ensure the cloned files are owned by that account:
+
+```bash
+sudo chown -R 1000:100 /mnt/home/ilumjin
+```
+
+Copy the machine-local wrapper template next to the generated hardware file:
+
+```bash
+sudo install -Dm644 \
+  /mnt/home/ilumjin/Data/Projects/nixos/hosts/bootstrap/flake.nix \
+  /mnt/etc/nixos/flake.nix
+```
+
+The wrapper's local input path resolves to `/mnt/home/ilumjin/Data/Projects/nixos` in the Live installation environment and to `/home/ilumjin/Data/Projects/nixos` after reboot. This lets Nix read the private source from disk without a persistent GitHub access token.
+
+Create the local lock file and evaluate the actual machine configuration:
+
+```bash
+sudo nix --extra-experimental-features 'nix-command flakes' flake lock /mnt/etc/nixos
+sudo nix --extra-experimental-features 'nix-command flakes' eval --show-trace \
+  /mnt/etc/nixos#nixosConfigurations.bootstrap.config.system.build.toplevel.drvPath
+sudo nix --extra-experimental-features 'nix-command flakes' build --dry-run \
+  /mnt/etc/nixos#nixosConfigurations.bootstrap.config.system.build.toplevel
+```
+
+Do not proceed if evaluation fails. Keep `hardware-configuration.nix` and `flake.lock` local to `/etc/nixos`; do not copy them into the Git repository.
+
+## 9. Install and set the account password
+
+Only after mount verification, successful evaluation and the dry-run:
+
+```bash
+sudo nixos-install --flake /mnt/etc/nixos#bootstrap
+```
+
+Set the password requested for root. Then set the password for the normal user before the first Ly login:
+
+```bash
+sudo nixos-enter --root /mnt -c 'passwd ilumjin'
+```
+
+Unmount and reboot:
+
+```bash
+sudo umount -R /mnt
+sudo reboot
+```
+
+Remove the SD card when the machine powers off or before the next boot.
+
+## 10. First boot: Windows, network, VPN and ChatGPT
+
+The systemd-boot menu should show NixOS and Windows Boot Manager. Use the arrow keys and Enter. The menu timeout is five seconds. Test both systems before re-enabling BitLocker protection. If XBOOTLDR is not detected by firmware, check the firmware's Fast Boot setting; systemd-boot requires firmware access to the XBOOTLDR partition.
+
+After logging into Ly:
+
+- Chrome starts automatically on workspace 1. `Super+1` returns to it.
+- Kitty is on workspace 2; open another terminal with `Ctrl+Alt+T`.
+- Yazi is on workspace 3.
+- Open ChatGPT at https://chatgpt.com/ and sign in normally.
+- Connect Wi-Fi from a terminal if it is not already connected:
+
+  ```bash
+  nmcli device wifi list
+  nmcli --ask device wifi connect "SSID"
+  ```
+
+- Launch Amnezia VPN through Fuzzel (`Super+Space`) and restore the locally saved VPN profile or subscription. VPN credentials are not in the repository.
+- The repository is already present at `~/Data/Projects/nixos`. It is not necessary to clone it again.
+
+For subsequent Git access, import an SSH private key locally, register its public key with GitHub and switch the origin to SSH:
+
+```bash
+git -C ~/Data/Projects/nixos remote set-url origin git@github.com:eiwosq/nixos.git
+ssh -T git@github.com
+```
+
+Do not put SSH keys, tokens, VPN profiles, browser state, generated hardware files or the machine-local `flake.lock` in Git.
+
+## 11. Validation boundary
+
+The repository exposes `nixosConfigurations.bootstrap-check` only for automated validation. It uses synthetic tmpfs and noauto mount fixtures. **Never boot or activate this output.** The actual machine-local `nixosConfigurations.bootstrap` is defined by `/etc/nixos/flake.nix` together with the installer's real `hardware-configuration.nix`.
+
+The separate Bootstrap CI workflow parses Nix files, runs the focused static tests, evaluates the synthetic target, inspects its build plan and builds its complete system closure. A successful CI build validates the repository's Bootstrap derivation, not the physical SSD layout, actual machine hardware, bootloader installation, Wi-Fi, VPN login or GUI runtime. Those must be checked on the laptop.
+
+The current root filesystem baseline is plain ext4. If LUKS encryption is required, stop before formatting the root partition and update the installation design first.

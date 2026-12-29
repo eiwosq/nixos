@@ -57,8 +57,10 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertIn("systemd-boot = {", source)
         self.assertIn('xbootldrMountPoint = "/boot";', source)
         self.assertIn('efiSysMountPoint = "/efi";', source)
-        self.assertIn("boot.loader.timeout = 5;", source)
         self.assertIn("configurationLimit = 5;", source)
+        self.assertIn("editor = false;", source)
+        self.assertIn("boot.loader.timeout = 5;", source)
+        self.assertIn("hardware.enableRedistributableFirmware = true;", source)
         self.assertIn('system.stateVersion = "26.11";', source)
         self.assertNotIn('fileSystems."/"', source)
 
@@ -79,7 +81,16 @@ class BootstrapNixTests(unittest.TestCase):
             with self.subTest(package=package):
                 self.assertIn(package, source)
 
-        for excluded in ("firefox", "programs.waybar", "pkgs.waybar", "vicinae", "popup_manager", "telegram"):
+        for excluded in (
+            "firefox",
+            "programs.waybar",
+            "pkgs.waybar",
+            "vicinae",
+            "popup_manager",
+            "telegram",
+            "pkgs.gh",
+            "github-cli",
+        ):
             with self.subTest(excluded=excluded):
                 self.assertNotIn(excluded, source.lower())
 
@@ -102,7 +113,14 @@ class BootstrapNixTests(unittest.TestCase):
             with self.subTest(workspace=workspace):
                 self.assertIn(workspace, source)
 
-        for shortcut in ("Mod4+1", "Mod4+2", "Mod4+3", "Mod4+4", "Ctrl+Mod1+t", "Mod4+space"):
+        for shortcut in (
+            "Mod4+1",
+            "Mod4+2",
+            "Mod4+3",
+            "Mod4+4",
+            "Ctrl+Mod1+t",
+            "Mod4+space",
+        ):
             with self.subTest(shortcut=shortcut):
                 self.assertIn(shortcut, source)
 
@@ -133,12 +151,33 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertIn("workstation.nixosModules.bootstrap", source)
         self.assertIn("workstation.homeManagerModules.bootstrap", source)
 
-    def test_optional_bootstrap_build_runs_before_workstation_audit(self):
+    def test_machine_local_flake_uses_the_preinstalled_private_clone(self):
+        source = self.read("hosts/bootstrap/flake.nix")
+
+        self.assertIn(
+            'workstation.url = "path:../../home/ilumjin/Data/Projects/nixos";',
+            source,
+        )
+        self.assertNotIn("github:eiwosq/nixos", source)
+
+    def test_bootstrap_has_an_independent_build_workflow(self):
+        workflow = self.read(".github/workflows/bootstrap.yml")
+
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertIn("push:", workflow)
+        self.assertIn("name: Bootstrap build", workflow)
+        self.assertIn("test_bootstrap_nix.py", workflow)
+        self.assertIn("nixosConfigurations.bootstrap-check", workflow)
+        self.assertIn("nix build --no-link", workflow)
+        self.assertNotIn("nixosConfigurations.audit", workflow)
+        self.assertNotIn("Full repository Python test suite", workflow)
+
+    def test_full_workstation_workflow_remains_manual_and_does_not_gate_bootstrap_build(self):
         workflow = self.read(".github/workflows/check.yml")
-        bootstrap_build = workflow.index("- name: Build Bootstrap validation system")
-        audit_evaluation = workflow.index("- name: Evaluate audit configuration")
-        self.assertLess(bootstrap_build, audit_evaluation)
-        self.assertIn("if: inputs.full_build", workflow[bootstrap_build:audit_evaluation])
+
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertNotIn("- name: Build Bootstrap validation system", workflow)
+        self.assertIn("- name: Build audit system", workflow)
 
     def test_workstation_profile_does_not_install_firefox(self):
         source = self.read("home/internet.nix")
