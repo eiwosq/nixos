@@ -34,23 +34,8 @@ in
   home.username = "ilumjin";
   home.homeDirectory = "/home/ilumjin";
 
-  # Stylix is imported by the NixOS integration. Keep both widget toolkits
-  # explicitly enabled for the central One Dark palette.
-  stylix.targets = {
-    # These applications are styled explicitly by their Home Manager modules
-    # from home/theme.nix. Disable parallel Stylix generators so each config
-    # file and option has exactly one owner.
-    sway.enable = false;
-    dunst.enable = false;
-    waybar.enable = false;
-    kitty.enable = false;
-    vscode.enable = true;
-    gtk.enable = true;
-    qt = {
-      enable = true;
-      platform = "qtct";
-    };
-  };
+  # Use native Home Manager GTK integration; no external theme generator.
+  gtk.enable = true;
 
   # Recolor the Nixpkgs-generated Simp1e Xcursor images reproducibly.
   home.pointerCursor = {
