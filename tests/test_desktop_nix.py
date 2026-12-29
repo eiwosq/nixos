@@ -20,6 +20,7 @@ class DesktopThemeOwnershipTests(unittest.TestCase):
         for target in ("sway", "dunst", "waybar", "kitty"):
             with self.subTest(target=target):
                 self.assertIn(f"{target}.enable = false;", workstation)
+        self.assertIn("sway.enable = true;", workstation)
 
     def test_sway_and_dunst_keep_one_dark_theme_in_their_own_module(self):
         self.assertIn('separator_color = "frame";', SWAY)
