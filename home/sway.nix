@@ -203,6 +203,8 @@ in
     recording
     displayConfig
     wallpaper
+    pkgs.brightnessctl
+    pkgs.wev
   ];
 
   services.dunst = {
