@@ -14,6 +14,15 @@ ZSH = (ROOT / "home" / "zsh.nix").read_text(encoding="utf-8")
 YAZI = (ROOT / "home" / "yazi.nix").read_text(encoding="utf-8")
 
 
+class DunstThemeConfigurationTests(unittest.TestCase):
+    def test_dunst_separator_matches_stylix_base16_base02(self):
+        self.assertIn(
+            'separator_color = "#${lib.toLower theme.base16Scheme.base02}";',
+            SWAY,
+        )
+        self.assertNotIn('separator_color = "frame";', SWAY)
+
+
 class KittyConfigurationTests(unittest.TestCase):
     def test_kitty_is_part_of_the_wayland_profile(self):
         self.assertIn("./kitty.nix", DESKTOP)
