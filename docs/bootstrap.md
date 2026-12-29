@@ -70,6 +70,14 @@ The repository does **not** put a guessed physical disk UUID, EFI partition or i
 
 This keeps machine-specific hardware data out of Git and prevents an accidental install against invented disk identifiers.
 
+For repository-level validation, the root Flake also exposes
+`nixosConfigurations.bootstrap-check`. It uses
+`hosts/bootstrap/check-hardware.nix`, a synthetic tmpfs root and a placeholder
+`/boot` mount marked `noauto`. This target exists only for parsing,
+evaluation and build-plan checks. **Never boot or activate
+`nixosConfigurations.bootstrap-check`**; it is not a substitute for the
+machine-local wrapper or the installer-generated hardware configuration.
+
 ## Applying Bootstrap after the initial NixOS installation
 
 After the installer has generated `/etc/nixos/hardware-configuration.nix` and a working initial NixOS installation exists:
@@ -88,10 +96,10 @@ After the installer has generated `/etc/nixos/hardware-configuration.nix` and a 
 5. If the build succeeds, test activation with `sudo nixos-rebuild test --flake .#bootstrap`. Keep the previous generation available.
 6. After confirming login, Chrome, Kitty, Yazi, audio and VPN operation, activate persistently with `sudo nixos-rebuild switch --flake .#bootstrap`.
 
-The exact installation and dual-boot partitioning procedure is documented separately and must be performed only after BitLocker recovery material and data backups are verified. Do not use `nixosConfigurations.audit` for installation or activation.
+The exact installation and dual-boot partitioning procedure is documented separately and must be performed only after BitLocker recovery material and data backups are verified. Do not use `nixosConfigurations.audit` or `nixosConfigurations.bootstrap-check` for installation or activation.
 
 The wrapper's `flake.lock` is local to `/etc/nixos`. Do not commit the generated hardware file, local lock file, machine identifiers, VPN profiles, credentials or browser state to the public repository.
 
 ## Validation state
 
-The pinned Home Manager source was inspected to confirm the Sway bar option schema (`workspaceNumbers`, `trayOutput` and `statusCommand`) and that the 26.11 Home Manager state version defaults the status command to null. The pinned Nixpkgs source was inspected to confirm that `programs.amnezia-vpn` is a registered NixOS module and installs the client with D-Bus, systemd and resolved integration. These are source-level checks only: Nix parsing, evaluation, derivation builds and GUI/VPN runtime behavior have not been verified. The first physical acceptance pass must confirm that the three startup applications land on their intended workspaces, that Swaybar displays only workspace buttons, and that the system VPN service connects successfully.
+The pinned Home Manager source was inspected to confirm the Sway bar option schema (`workspaceNumbers`, `trayOutput` and `statusCommand`) and that the 26.11 Home Manager state version defaults the status command to null. The pinned Nixpkgs source was inspected to confirm that `programs.amnezia-vpn` is a registered NixOS module and installs the client with D-Bus, systemd and resolved integration. A non-deployable `nixosConfigurations.bootstrap-check` output and synthetic hardware fixture are included so the manual workflow can evaluate Bootstrap without real disk identifiers. These are source-level checks only: the workflow has not been dispatched, so Nix parsing, evaluation, build-plan inspection, derivation builds and Python tests remain unverified. GUI/VPN runtime behavior also remains unverified. The first physical acceptance pass must confirm that the three startup applications land on their intended workspaces, that Swaybar displays only workspace buttons, and that the system VPN service connects successfully.
