@@ -202,11 +202,13 @@ The manual workflow is .github/workflows/check.yml:
 - Unit tests: python3 -m unittest discover -s tests -v
 - Flake input resolution: nix flake metadata --no-update-lock-file
 - Nix parse: all *.nix files via nix-instantiate --parse
-- Evaluation: nix eval --no-update-lock-file --show-trace .#nixosConfigurations.audit.config.system.build.toplevel.drvPath
-- Build plan: nix build --dry-run --no-update-lock-file .#nixosConfigurations.audit.config.system.build.toplevel
-- Full build: opt-in full_build=true → nix build --no-link --no-update-lock-file .#nixosConfigurations.audit.config.system.build.toplevel
+- Audit evaluation: nix eval --no-update-lock-file --show-trace .#nixosConfigurations.audit.config.system.build.toplevel.drvPath
+- Audit build plan: nix build --dry-run --no-update-lock-file .#nixosConfigurations.audit.config.system.build.toplevel
+- Bootstrap evaluation: nix eval --no-update-lock-file --show-trace .#nixosConfigurations.bootstrap-check.config.system.build.toplevel.drvPath
+- Bootstrap build plan: nix build --dry-run --no-update-lock-file .#nixosConfigurations.bootstrap-check.config.system.build.toplevel
+- Full build: opt-in full_build=true builds both the audit and non-bootable Bootstrap-check outputs
 
-The workflow is manual-dispatch-only. The latest available historical run inspected during the 2026-12-27 final audit was for commit `1f241fd6f18d91604e89e9dfca9bdbce07ec26ad`: Python compilation passed, but the unit-test job failed on three obsolete `tests/test_panel.py` assertions; the Nix job passed metadata resolution, Nix parsing, audit evaluation and build-plan inspection, while the opt-in full build was skipped. `tests/test_panel.py` was removed in `36055dd898b48a9d3f6fb59d89132f07d6ae1a6b`; the legacy Polybar-specific `tests/test_audio_menu.py` was removed in `b240b0b`. The new 13-test document-viewer suite passed in an isolated local run, but the complete suite has not been run on this revision. No workflow run or status checks exist for the current revision yet. Do not treat historical CI results as current validation. A successful audit build still does not make audit bootable or deployable.
+The workflow is manual-dispatch-only. The latest available historical run inspected during the 2026-12-27 final audit was for commit `1f241fd6f18d91604e89e9dfca9bdbce07ec26ad`: Python compilation passed, but the unit-test job failed on three obsolete `tests/test_panel.py` assertions; the Nix job passed metadata resolution, Nix parsing, audit evaluation and build-plan inspection, while the opt-in full build was skipped. `tests/test_panel.py` was removed in `36055dd898b48a9d3f6fb59d89132f07d6ae1a6b`; the legacy Polybar-specific `tests/test_audio_menu.py` was removed in `b240b0b`. The new 13-test document-viewer suite passed in an isolated local run, but the complete suite has not been run on this revision. No workflow run or status checks exist for the current revision yet. Do not treat historical CI results as current validation. A successful build of either evaluation-only output does not make it bootable or deployable.
 
 ## 8. Document authority
 
