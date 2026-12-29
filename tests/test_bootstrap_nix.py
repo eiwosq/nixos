@@ -35,6 +35,7 @@ class BootstrapNixTests(unittest.TestCase):
 
         self.assertNotIn("./workstation.nix", source)
         self.assertNotIn("./development.nix", source)
+        self.assertIn("programs.amnezia-vpn.enable = true;", source)
         self.assertIn("systemd-boot.enable = true;", source)
         self.assertIn('system.stateVersion = "26.11";', source)
         self.assertNotIn('fileSystems."/"', source)
@@ -44,7 +45,6 @@ class BootstrapNixTests(unittest.TestCase):
 
         for package in (
             "google-chrome",
-            "amnezia-vpn",
             "fuzzel",
             "python3",
             "nixfmt",
@@ -60,6 +60,13 @@ class BootstrapNixTests(unittest.TestCase):
         for excluded in ("firefox", "waybar", "vicinae", "popup_manager", "telegram"):
             with self.subTest(excluded=excluded):
                 self.assertNotIn(excluded, source.lower())
+
+    def test_amnezia_vpn_uses_nixos_system_integration_not_a_user_package(self):
+        system = self.read("modules/bootstrap.nix")
+        home = self.read("home/bootstrap.nix")
+
+        self.assertIn("programs.amnezia-vpn.enable = true;", system)
+        self.assertNotIn("amnezia-vpn", home)
 
     def test_bootstrap_workspaces_and_shortcuts_are_declared(self):
         source = self.read("home/bootstrap.nix")
