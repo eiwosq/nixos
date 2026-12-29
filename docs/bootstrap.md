@@ -188,37 +188,36 @@ The generated file must include `/`, `/boot` and `/efi` with the actual UUIDs. P
 
 ## 8. Obtain the private repository and prepare its local Flake input
 
-The repository `eiwosq/nixos` is private. The machine-local wrapper deliberately uses the local checkout instead of a remote GitHub flake URL, so no GitHub token needs to be stored in Nix configuration.
+The repository `eiwosq/nixos` is private. The machine-local wrapper uses a local Flake input at `/etc/nixos/workstation`, keeping the source inside the outer Flake directory. This is required by Nix pure evaluation: a local `path:` input cannot escape the source tree. The familiar user path `~/Data/Projects/nixos` is a symlink to this one Git checkout.
 
-Create the intended repository directory on the mounted root:
-
-```bash
-sudo install -d -m 0755 /mnt/home/ilumjin/Data/Projects
-```
-
-Clone the repository there. Use either an SSH key already available in the Live environment or HTTPS with a short-lived fine-grained GitHub Personal Access Token:
+Clone the repository inside the target's `/etc/nixos` directory. Use either an SSH key already available in the Live environment or HTTPS with a short-lived fine-grained GitHub Personal Access Token:
 
 ```bash
-git clone https://github.com/eiwosq/nixos.git /mnt/home/ilumjin/Data/Projects/nixos
+sudo install -d -m 0755 /mnt/etc/nixos
+sudo git clone https://github.com/eiwosq/nixos.git /mnt/etc/nixos/workstation
 ```
 
 When Git prompts, enter the GitHub username and use the token as the password; GitHub account passwords are not accepted for Git HTTPS authentication. Grant the token only read access to the `nixos` repository and choose a short expiry. Enter it at the password prompt, not in the command line. Verify that `git remote -v` contains no token.
 
-The NixOS user is created as the first normal user (UID 1000, group `users`, GID 100). Ensure the cloned files are owned by that account:
+The NixOS user is created as the first normal user (UID 1000, group `users`, GID 100). Give it ownership of the project checkout and create the usual user-facing path as a relative symlink:
 
 ```bash
-sudo chown -R 1000:100 /mnt/home/ilumjin
+sudo chown -R 1000:100 /mnt/etc/nixos/workstation
+sudo install -d -o 1000 -g 100 /mnt/home/ilumjin/Data/Projects
+sudo ln -s ../../../../etc/nixos/workstation /mnt/home/ilumjin/Data/Projects/nixos
 ```
+
+The relative symlink resolves to `/mnt/etc/nixos/workstation` in the Live environment and to `/etc/nixos/workstation` after reboot. There is one physical Git checkout; the familiar `~/Data/Projects/nixos` path is its user-facing alias.
 
 Copy the machine-local wrapper template next to the generated hardware file:
 
 ```bash
 sudo install -Dm644 \
-  /mnt/home/ilumjin/Data/Projects/nixos/hosts/bootstrap/flake.nix \
+  /mnt/etc/nixos/workstation/hosts/bootstrap/flake.nix \
   /mnt/etc/nixos/flake.nix
 ```
 
-The wrapper's local input path resolves to `/mnt/home/ilumjin/Data/Projects/nixos` in the Live installation environment and to `/home/ilumjin/Data/Projects/nixos` after reboot. This lets Nix read the private source from disk without a persistent GitHub access token.
+The wrapper input is `path:./workstation`, which is a child directory of `/etc/nixos` and therefore remains valid in Nix pure evaluation mode. The user's `~/Data/Projects/nixos` alias points to the same checkout through the relative symlink created above. This lets Nix read the private source without a persistent GitHub access token.
 
 Create the local lock file and evaluate the actual machine configuration:
 

@@ -8,7 +8,7 @@
     #
     # The repository is private. A local input avoids embedding a GitHub token
     # in Nix configuration and makes rebuilds use the checked-out worktree.
-    workstation.url = "path:../../home/ilumjin/Data/Projects/nixos";
+    workstation.url = "path:./workstation";
     nixpkgs.follows = "workstation/nixpkgs";
     home-manager.follows = "workstation/home-manager";
   };

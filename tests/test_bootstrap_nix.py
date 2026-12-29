@@ -155,7 +155,7 @@ class BootstrapNixTests(unittest.TestCase):
         source = self.read("hosts/bootstrap/flake.nix")
 
         self.assertIn(
-            'workstation.url = "path:../../home/ilumjin/Data/Projects/nixos";',
+            'workstation.url = "path:./workstation";',
             source,
         )
         self.assertNotIn("github:eiwosq/nixos", source)
@@ -169,6 +169,8 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertIn("test_bootstrap_nix.py", workflow)
         self.assertIn("nixosConfigurations.bootstrap-check", workflow)
         self.assertIn("Prepare a machine-local wrapper fixture", workflow)
+        self.assertIn("Verify the user-facing project path", workflow)
+        self.assertIn("readlink -f", workflow)
         self.assertIn("hardware-configuration.nix", workflow)
         self.assertIn("nixosConfigurations.bootstrap.config.system.build.toplevel", workflow)
         self.assertIn("nix build --no-link", workflow)

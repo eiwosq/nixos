@@ -53,8 +53,8 @@ jobs:
         run: |
           set -euo pipefail
           fixture="$RUNNER_TEMP/bootstrap-machine"
-          repo="$fixture/home/ilumjin/Data/Projects/nixos"
           host="$fixture/etc/nixos"
+          repo="$host/workstation"
 
           mkdir -p "$repo" "$host"
           tar --exclude=.git -C "$GITHUB_WORKSPACE" -cf - . | tar -C "$repo" -xf -
@@ -77,6 +77,15 @@ jobs:
             };
           }
           NIX
+
+      - name: Verify the user-facing project path
+        run: |
+          set -euo pipefail
+          fixture="$RUNNER_TEMP/bootstrap-machine"
+          mkdir -p "$fixture/home/ilumjin/Data/Projects"
+          ln -s ../../../../etc/nixos/workstation "$fixture/home/ilumjin/Data/Projects/nixos"
+          test -f "$fixture/home/ilumjin/Data/Projects/nixos/flake.nix"
+          test "$(readlink -f "$fixture/home/ilumjin/Data/Projects/nixos")" = "$fixture/etc/nixos/workstation"
 
       - name: Lock the machine-local Flake input
         run: nix flake lock "$RUNNER_TEMP/bootstrap-machine/etc/nixos"
