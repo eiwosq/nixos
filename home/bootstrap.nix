@@ -74,7 +74,7 @@
     config = {
       modifier = "Mod4";
       terminal = "kitty --class=bootstrap-terminal";
-      menu = "fuzzel --dmenu";
+      menu = "fuzzel";
       workspaceAutoBackAndForth = false;
 
       fonts = {
