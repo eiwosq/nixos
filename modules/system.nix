@@ -16,6 +16,8 @@
   system.autoUpgrade.enable = false;
 
   programs.zsh.enable = true;
+  # Install brightnessctl udev permissions for unprivileged backlight control.
+  services.udev.packages = [ pkgs.brightnessctl ];
   users.users.ilumjin = {
     isNormalUser = true;
     extraGroups = [ "wheel" "networkmanager" "uinput" "video" ];
