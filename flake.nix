@@ -11,13 +11,9 @@
       url = "github:nix-community/nix-vscode-extensions/14fb3b69a2d05dc4bfe8ba2ef394e9d5170ae62a";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    stylix = {
-      url = "github:nix-community/stylix/release-26.11";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
   };
 
-  outputs = { nixpkgs, home-manager, nix-vscode-extensions, stylix, ... }: {
+  outputs = { nixpkgs, home-manager, nix-vscode-extensions, ... }: {
     # Reusable, hardware-independent Bootstrap building blocks. The physical
     # host wrapper under hosts/bootstrap/flake.nix combines these with the
     # hardware-configuration.nix generated on the target machine.
@@ -25,7 +21,6 @@
     homeManagerModules.bootstrap = import ./home/bootstrap.nix;
     nixosModules.workstation = {
       imports = [
-        stylix.nixosModules.stylix
         (import ./modules/workstation.nix)
         ({ ... }: {
           nixpkgs.overlays = [ nix-vscode-extensions.overlays.default ];
@@ -57,7 +52,6 @@
     nixosConfigurations.audit = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
-        stylix.nixosModules.stylix
         ./hosts/audit/configuration.nix
         ./hosts/audit/placeholder-hardware.nix
         ({ ... }: {
