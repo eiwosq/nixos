@@ -9,7 +9,7 @@
     enable = true;
 
     profiles.default = {
-      extensions.force = true;
+      extensions.settings."FirefoxColor@mozilla.com".force = true;
       id = 0;
       isDefault = true;
 
