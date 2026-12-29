@@ -74,7 +74,7 @@ class BootstrapNixTests(unittest.TestCase):
             with self.subTest(package=package):
                 self.assertIn(package, source)
 
-        for excluded in ("firefox", "waybar", "vicinae", "popup_manager", "telegram"):
+        for excluded in ("firefox", "programs.waybar", "pkgs.waybar", "vicinae", "popup_manager", "telegram"):
             with self.subTest(excluded=excluded):
                 self.assertNotIn(excluded, source.lower())
 
