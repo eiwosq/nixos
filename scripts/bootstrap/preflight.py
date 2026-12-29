@@ -30,6 +30,10 @@ HARDWARE_MOUNT_RE = re.compile(
 )
 DEVICE_RE = re.compile(r'\bdevice\s*=\s*"([^"]+)"\s*;')
 FSTYPE_RE = re.compile(r'\bfsType\s*=\s*"([^"]+)"\s*;')
+LUKS_DEVICE_RE = re.compile(
+    r'boot\.initrd\.luks\.devices\.(?:"cryptroot"|cryptroot)\s*=\s*\{(?P<body>.*?)\};',
+    re.DOTALL,
+)
 
 
 class PreflightError(RuntimeError):
@@ -144,6 +148,17 @@ def parse_hardware_mounts(source: str) -> dict[str, tuple[str, str]]:
     return result
 
 
+def parse_luks_device(source: str) -> str:
+    """Extract the physical LUKS2 partition reference for cryptroot."""
+    match = LUKS_DEVICE_RE.search(source)
+    if not match:
+        raise PreflightError('hardware-configuration.nix has no boot.initrd.luks.devices."cryptroot" entry.')
+    device_match = DEVICE_RE.search(match.group("body"))
+    if not device_match:
+        raise PreflightError('The cryptroot LUKS entry has no device reference.')
+    return device_match.group(1)
+
+
 def device_reference_matches(reference: str, device: DeviceInfo) -> bool:
     """Compare a generated Nix device reference with lsblk's actual partition."""
     if reference.startswith("/dev/disk/by-uuid/"):
@@ -202,21 +217,44 @@ def _parent_disk(device: DeviceInfo, devices: dict[str, DeviceInfo]) -> DeviceIn
     return parent
 
 
+def _luks_partition(root: DeviceInfo, devices: dict[str, DeviceInfo]) -> DeviceInfo:
+    """Return the physical GPT partition backing the opened cryptroot mapper."""
+    if root.device_type != "crypt":
+        raise PreflightError("The / mount must use the opened LUKS mapper device, not a plain partition.")
+    if not root.parent_path:
+        raise PreflightError("Cannot identify the physical LUKS partition backing the cryptroot mapper.")
+    encrypted = devices.get(root.parent_path)
+    if encrypted is None or encrypted.device_type != "part":
+        raise PreflightError("The cryptroot mapper must be backed directly by a physical GPT partition.")
+    if encrypted.fstype.lower() != "crypto_luks":
+        raise PreflightError(
+            f"The root backing partition {encrypted.path} has filesystem type "
+            f"{encrypted.fstype or 'unknown'}, expected crypto_LUKS."
+        )
+    if encrypted.parttype != LINUX_FILESYSTEM_GUID:
+        raise PreflightError(
+            f"The encrypted root partition {encrypted.path} has GPT type "
+            f"{encrypted.parttype or 'unknown'}; expected Linux filesystem."
+        )
+    return encrypted
+
+
 def validate_partition_layout(
     mounts: dict[str, MountInfo],
     devices: dict[str, DeviceInfo],
 ) -> str:
-    """Require two distinct ESPs and an ext4 root on one internal disk."""
+    """Require a LUKS2/ext4 root and two distinct ESPs on one internal GPT disk."""
     if set(mounts) != set(REQUIRED_MOUNTS):
         raise PreflightError("The three required mounts /, /boot and /efi were not all verified.")
 
     root = mounts["/"].device
+    encrypted_root = _luks_partition(root, devices)
     boot = mounts["/boot"].device
     efi = mounts["/efi"].device
-    partitions = (root, boot, efi)
+    partitions = (encrypted_root, boot, efi)
 
     if len({device.path for device in partitions}) != 3:
-        raise PreflightError("Root, the NixOS ESP and the Windows ESP must be three distinct partitions.")
+        raise PreflightError("The LUKS root partition, NixOS ESP and Windows ESP must be three distinct partitions.")
 
     expected_types = {
         "/": LINUX_FILESYSTEM_GUID,
@@ -232,7 +270,7 @@ def validate_partition_layout(
 
     disks = [_parent_disk(device, devices) for device in partitions]
     if len({disk.path for disk in disks}) != 1:
-        raise PreflightError("Root, the NixOS ESP and the Windows ESP must be on the same physical disk.")
+        raise PreflightError("The LUKS root and both EFI System Partitions must be on the same physical disk.")
 
     disk = disks[0]
     if _is_true(disk.removable) or disk.transport == "usb":
@@ -241,8 +279,10 @@ def validate_partition_layout(
             "the SD-card reader must not be used as the installation target."
         )
 
-    if root.fstype != "ext4" or mounts["/"].fstype != "ext4":
-        raise PreflightError("The Bootstrap root filesystem must be ext4 (LUKS is not configured).")
+    if root.fstype.lower() != "ext4" or mounts["/"].fstype != "ext4":
+        raise PreflightError("The filesystem mounted at / inside the LUKS2 container must be ext4.")
+    if mounts["/"].source.split("[", 1)[0] != "/dev/mapper/cryptroot":
+        raise PreflightError("The root filesystem must be mounted from /dev/mapper/cryptroot.")
     if boot.fstype not in {"vfat", "fat", "fat32"} or mounts["/boot"].fstype not in {"vfat", "fat", "fat32"}:
         raise PreflightError("The new NixOS EFI System Partition at /boot must be FAT32.")
     if efi.fstype not in {"vfat", "fat", "fat32"} or mounts["/efi"].fstype not in {"vfat", "fat", "fat32"}:
@@ -253,10 +293,9 @@ def validate_partition_layout(
 
     description = f"{disk.model or disk.path}, {disk.size or 'size unknown'}"
     return (
-        f"Root plus two distinct EFI System Partitions (/boot and /efi) "
+        f"LUKS2 root with ext4 mapper plus two distinct EFI System Partitions (/boot and /efi) "
         f"are on the same non-removable disk: {description}."
     )
-
 
 class BootstrapPreflight:
     """Collect read-only pre-install checks for the mounted target root."""
@@ -400,7 +439,8 @@ class BootstrapPreflight:
 
     def _check_hardware_configuration(self) -> str:
         path = self._hardware_configuration()
-        parsed = parse_hardware_mounts(path.read_text(encoding="utf-8"))
+        source = path.read_text(encoding="utf-8")
+        parsed = parse_hardware_mounts(source)
         for mountpoint in HARDWARE_MOUNTS:
             if mountpoint not in parsed:
                 raise PreflightError(
@@ -413,13 +453,25 @@ class BootstrapPreflight:
                     f"hardware-configuration.nix declares {mountpoint} as {fstype}, "
                     f"but it is mounted as {actual.fstype}."
                 )
+            if mountpoint == "/" and reference != "/dev/mapper/cryptroot":
+                raise PreflightError(
+                    'fileSystems."/" must use /dev/mapper/cryptroot for the systemd-based initrd.'
+                )
             if not device_reference_matches(reference, actual.device):
                 raise PreflightError(
                     f"hardware-configuration.nix points {mountpoint} to {reference}, "
-                    f"but the mounted partition is {actual.device.path} "
+                    f"but the mounted device is {actual.device.path} "
                     f"(UUID={actual.device.uuid or 'missing'})."
                 )
-        return "The generated /, /boot and /efi entries match the actual mounted UUIDs."
+
+        luks_reference = parse_luks_device(source)
+        encrypted_root = _luks_partition(self.mounts["/"].device, self.devices)
+        if not device_reference_matches(luks_reference, encrypted_root):
+            raise PreflightError(
+                f"cryptroot LUKS configuration points to {luks_reference}, but the opened mapper "
+                f"is backed by {encrypted_root.path} (UUID={encrypted_root.uuid or 'missing'})."
+            )
+        return "The generated /, /boot and /efi mounts and cryptroot LUKS UUID match the actual devices."
 
     def _check_repository(self) -> str:
         if not self.repo.is_dir() or not (self.repo / ".git").exists():
