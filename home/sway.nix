@@ -362,6 +362,14 @@ in
 
           "Ctrl+Mod1+t" = "exec kitty";
           "Ctrl+Mod1+m" = "exec workstation-microphone-toggle";
+
+          # Hardware media keys are emitted by firmware after Fn is pressed.
+          "XF86AudioRaiseVolume" = "exec ${pkgs.wireplumber}/bin/wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+";
+          "XF86AudioLowerVolume" = "exec ${pkgs.wireplumber}/bin/wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-";
+          "XF86AudioMute" = "exec ${pkgs.wireplumber}/bin/wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle";
+          "XF86AudioMicMute" = "exec workstation-microphone-toggle";
+          "XF86MonBrightnessUp" = "exec ${pkgs.brightnessctl}/bin/brightnessctl set 5%+";
+          "XF86MonBrightnessDown" = "exec ${pkgs.brightnessctl}/bin/brightnessctl set 5%-";
           "Mod4+space" = "exec vicinae toggle";
           "Mod4+v" = "exec vicinae deeplink vicinae://extensions/vicinae/clipboard/history";
           "Mod4+l" = "exec ${pkgs.systemd}/bin/systemctl --user start workstation-lock.service";
