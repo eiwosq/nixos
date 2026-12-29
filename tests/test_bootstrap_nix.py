@@ -166,7 +166,7 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertIn("workflow_dispatch:", workflow)
         self.assertIn("push:", workflow)
         self.assertIn("name: Bootstrap build", workflow)
-        self.assertIn("test_bootstrap_nix.py", workflow)
+        self.assertIn("test_bootstrap_*.py", workflow)
         self.assertIn("nixosConfigurations.bootstrap-check", workflow)
         self.assertIn("Prepare a machine-local wrapper fixture", workflow)
         self.assertIn('git clone --no-hardlinks "$GITHUB_WORKSPACE" "$repo"', workflow)

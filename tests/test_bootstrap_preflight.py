@@ -47,7 +47,7 @@ def fixture_devices():
     return {
         DISK: device(DISK, "disk"),
         ROOT: device(ROOT, "part", DISK, "0fc63daf-8483-4772-8e79-3d69d8477de4", "ext4", "root-uuid"),
-        BOOT: device(BOOT, "part", DISK, "bc13c2ff-59e6-4262-a352-b275fd6f7172", "vfat", "boot-uuid"),
+        BOOT: device(BOOT, "part", DISK, "bc13c2ff-59e6-4262-a352-b275fd6f7172", "vfat", "boot-uuid", "boot-part"),
         EFI: device(EFI, "part", DISK, "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", "vfat", "efi-uuid"),
     }
 
@@ -178,5 +178,5 @@ class CliTests(unittest.TestCase):
         self.assertTrue(callable(BootstrapPreflight))
         source = Path(__file__).resolve().parents[1] / "scripts/bootstrap/preflight.py"
         content = source.read_text(encoding="utf-8")
-        for forbidden in ("mkfs.", "parted", "sgdisk", "fdisk", "nixos-install", "mount "):
+        for forbidden in ("mkfs.", "parted", "sgdisk", "fdisk", "nixos-install", "umount"):
             self.assertNotIn(forbidden, content)

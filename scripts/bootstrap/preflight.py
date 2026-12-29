@@ -9,7 +9,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 from typing import Any
@@ -176,8 +175,10 @@ def validate_repository_origin(url: str) -> None:
     parsed = urlsplit(value)
     if parsed.scheme not in {"https", "ssh"} or parsed.hostname != "github.com":
         raise PreflightError("Git origin must point to github.com/eiwosq/nixos.")
-    if parsed.username or parsed.password:
+    if parsed.password or (parsed.scheme == "https" and parsed.username):
         raise PreflightError("Git origin contains embedded credentials; remove them before continuing.")
+    if parsed.scheme == "ssh" and parsed.username not in {None, "git"}:
+        raise PreflightError("SSH origin must use the GitHub git account.")
     path = parsed.path.rstrip("/")
     if path.endswith(".git"):
         path = path[:-4]
