@@ -58,6 +58,7 @@ in
     name = "Simp1e-One-Dark";
     size = 24;
     gtk.enable = true;
+    sway.enable = true;
     x11.enable = true;
   };
 
