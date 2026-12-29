@@ -1,4 +1,4 @@
-{ pkgs, config, ... }:
+{ pkgs, config, lib, ... }:
 let
   theme = import ./theme.nix;
   key = on: run: desc: { inherit on run desc; };
@@ -192,7 +192,7 @@ EOF
       };
       indicator.current = {
         fg = theme.background;
-        bg = theme.blue;
+        bg = lib.mkForce theme.blue;
         bold = true;
       };
       tabs = {
