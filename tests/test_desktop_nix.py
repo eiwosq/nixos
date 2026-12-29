@@ -17,8 +17,9 @@ YAZI = (ROOT / "home" / "yazi.nix").read_text(encoding="utf-8")
 class DesktopThemeOwnershipTests(unittest.TestCase):
     def test_workstation_disables_stylix_targets_for_manually_styled_apps(self):
         workstation = (ROOT / "home" / "workstation.nix").read_text(encoding="utf-8")
-        self.assertIn("sway.enable = false;", workstation)
-        self.assertIn("dunst.enable = false;", workstation)
+        for target in ("sway", "dunst", "waybar", "kitty"):
+            with self.subTest(target=target):
+                self.assertIn(f"{target}.enable = false;", workstation)
 
     def test_sway_and_dunst_keep_one_dark_theme_in_their_own_module(self):
         self.assertIn('separator_color = "frame";', SWAY)
@@ -42,11 +43,11 @@ class KittyConfigurationTests(unittest.TestCase):
 
     def test_stylix_does_not_override_explicit_kitty_font_settings(self):
         workstation = (ROOT / "home" / "workstation.nix").read_text(encoding="utf-8")
-        self.assertIn("kitty.fonts.enable = false;", workstation)
+        self.assertIn("kitty.enable = false;", workstation)
         self.assertIn("size = 10;", KITTY)
 
-    def test_kitty_background_opacity_is_owned_by_stylix(self):
-        self.assertNotIn("background_opacity =", KITTY)
+    def test_kitty_background_opacity_is_explicit_and_opaque(self):
+        self.assertIn('background_opacity = "1.000000";', KITTY)
 
     def test_kitty_terminal_behavior_is_configured(self):
         for setting in (
