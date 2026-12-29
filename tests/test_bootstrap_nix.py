@@ -103,6 +103,8 @@ class BootstrapNixTests(unittest.TestCase):
 
         self.assertIn('trayOutput = "none";', source)
         self.assertIn("workspaceNumbers = true;", source)
+        self.assertIn('menu = "fuzzel";', source)
+        self.assertNotIn("fuzzel --dmenu", source)
         self.assertIn('for_window [app_id="google-chrome"]', source)
         self.assertIn('for_window [app_id="bootstrap-terminal"]', source)
         self.assertIn('for_window [app_id="bootstrap-yazi"]', source)
