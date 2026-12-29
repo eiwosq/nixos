@@ -9,22 +9,52 @@
 
   networking.hostName = "nixos";
 
-  # The target machine is UEFI. The installer-generated hardware module owns
-  # the ESP mount, root filesystem, initrd modules and device-specific options.
-  boot.loader.systemd-boot = {
+  # GRUB is installed to the new NixOS ESP mounted at /boot. The existing
+  # Windows ESP remains mounted separately at /efi and is never a GRUB target.
+  boot.loader.grub = {
     enable = true;
-    # Keep the existing Windows ESP mounted at /efi. Store NixOS generations,
-    # kernels and initrds on the separate XBOOTLDR partition mounted at /boot.
-    xbootldrMountPoint = "/boot";
+    device = "nodev";
+    efiSupport = true;
+    useOSProber = true;
+    default = "saved";
+    timeoutStyle = "hidden";
     configurationLimit = 5;
-    editor = false;
+
+    # NixOS 26.11 makes "saved" add savedefault to NixOS and OS Prober entries.
+    # Seed the first saved entry from Windows once; later selections are retained.
+    extraInstallCommands = ''
+      set -eu
+      grub_config=/boot/grub/grub.cfg
+      grub_env=/boot/grub/grubenv
+
+      if [ -s "$grub_env" ] &&
+        ${pkgs.grub2}/bin/grub-editenv "$grub_env" list |
+          ${pkgs.gnugrep}/bin/grep -q '^saved_entry='; then
+        exit 0
+      fi
+
+      windows_entry_id="$(
+        ${pkgs.gnugrep}/bin/grep -m1 '^menuentry .*--class windows ' "$grub_config" |
+          ${pkgs.gnugrep}/bin/grep -oE 'osprober-efi-[[:alnum:]-]+'
+      )"
+
+      if [ -z "$windows_entry_id" ]; then
+        echo "GRUB OS Prober did not create a Windows EFI menu entry; refusing to seed a non-Windows default." >&2
+        exit 1
+      fi
+
+      if [ ! -s "$grub_env" ]; then
+        ${pkgs.grub2}/bin/grub-editenv "$grub_env" create
+      fi
+      ${pkgs.grub2}/bin/grub-editenv "$grub_env" set "saved_entry=$windows_entry_id"
+    '';
   };
   boot.loader.efi = {
     canTouchEfiVariables = true;
-    efiSysMountPoint = "/efi";
+    efiSysMountPoint = "/boot";
   };
-  # Show the Windows / NixOS selection menu at every normal boot.
-  boot.loader.timeout = 5;
+  # A hidden three-second timeout can be interrupted with Esc or held Shift.
+  boot.loader.timeout = 3;
   boot.kernelModules = [ "tun" ];
 
   hardware.graphics.enable = true;

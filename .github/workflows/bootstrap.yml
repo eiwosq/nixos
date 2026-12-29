@@ -69,11 +69,11 @@ jobs:
               fsType = "ext4";
             };
             fileSystems."/boot" = {
-              device = "/dev/disk/by-uuid/BOOTSTRAP-XBOOTLDR";
+              device = "/dev/disk/by-uuid/BOOTSTRAP-NIXOS-ESP";
               fsType = "vfat";
             };
             fileSystems."/efi" = {
-              device = "/dev/disk/by-uuid/BOOTSTRAP-ESP";
+              device = "/dev/disk/by-uuid/WINDOWS-ESP";
               fsType = "vfat";
             };
           }

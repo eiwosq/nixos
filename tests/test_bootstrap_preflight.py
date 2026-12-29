@@ -48,7 +48,7 @@ def fixture_devices():
     return {
         DISK: device(DISK, "disk"),
         ROOT: device(ROOT, "part", DISK, "0fc63daf-8483-4772-8e79-3d69d8477de4", "ext4", "root-uuid"),
-        BOOT: device(BOOT, "part", DISK, "bc13c2ff-59e6-4262-a352-b275fd6f7172", "vfat", "boot-uuid", "boot-part"),
+        BOOT: device(BOOT, "part", DISK, "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", "vfat", "boot-uuid", "boot-part"),
         EFI: device(EFI, "part", DISK, "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", "vfat", "efi-uuid"),
     }
 
@@ -154,18 +154,27 @@ class SafetyTests(unittest.TestCase):
         with self.assertRaisesRegex(PreflightError, "same physical disk"):
             validate_partition_layout(mounts, devices)
 
-    def test_rejects_wrong_xbootldr_partition_type(self):
+    def test_rejects_wrong_nixos_esp_partition_type(self):
         devices = fixture_devices()
-        devices[BOOT] = device(BOOT, "part", DISK, "0fc63daf-8483-4772-8e79-3d69d8477de4", "vfat", "boot-uuid")
+        devices[BOOT] = device(BOOT, "part", DISK, "bc13c2ff-59e6-4262-a352-b275fd6f7172", "vfat", "boot-uuid")
         mounts = fixture_mounts(devices)
         mounts["/boot"] = MountInfo("/mnt/boot", BOOT, "vfat", devices[BOOT])
         with self.assertRaisesRegex(PreflightError, "GPT type"):
+            validate_partition_layout(mounts, devices)
+
+    def test_rejects_duplicate_esp_filesystem_uuids(self):
+        devices = fixture_devices()
+        devices[BOOT] = device(BOOT, "part", DISK, "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", "vfat", "efi-uuid")
+        mounts = fixture_mounts(devices)
+        mounts["/boot"] = MountInfo("/mnt/boot", BOOT, "vfat", devices[BOOT])
+        with self.assertRaisesRegex(PreflightError, "distinct filesystem UUIDs"):
             validate_partition_layout(mounts, devices)
 
     def test_accepts_correct_partition_layout(self):
         devices = fixture_devices()
         detail = validate_partition_layout(fixture_mounts(devices), devices)
         self.assertIn("Test SSD", detail)
+        self.assertIn("two distinct EFI System Partitions", detail)
 
 
 class CliTests(unittest.TestCase):
