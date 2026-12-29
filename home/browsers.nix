@@ -9,6 +9,7 @@
     enable = true;
 
     profiles.default = {
+      extensions.force = true;
       id = 0;
       isDefault = true;
 
