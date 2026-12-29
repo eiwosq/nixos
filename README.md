@@ -33,7 +33,7 @@ The active Home Manager profile imports the Wayland desktop, Yazi, Google Drive,
 
 The legacy home/media.nix remains inactive. The active home/storage.nix is a selective module for Syncthing, VeraCrypt and qBittorrent; it excludes Xarchiver and archive MIME ownership. Document packages and the conversion wrapper are active. The Obsidian destination `~/Data/Notes` is confirmed; the actual vault contents are not present in the supplied backup and must be placed there before registering the folder in Obsidian. Remaining document and storage runtime setup is described in [the migration plan](docs/application-migration-plan.md) and [storage notes](docs/storage.md).
 
-Nix parsing/evaluation, build-plan inspection, derivation builds, the expanded Python test suite and live Wayland/hardware acceptance remain unverified. The manual workflow is [.github/workflows/check.yml](.github/workflows/check.yml); it now includes Bootstrap evaluation and build-plan checks, while full builds remain opt-in. The workflow has not yet been run on the current revision.
+Nix parsing/evaluation, build-plan inspection, derivation builds, the complete repository Python suite and live Wayland/hardware acceptance remain unverified. The 8-test Bootstrap static module passed in an isolated source snapshot, but this is not full-checkout validation. The manual workflow is [.github/workflows/check.yml](.github/workflows/check.yml); it now includes Bootstrap evaluation and build-plan checks, while full builds remain opt-in. The workflow has not yet been run on the current revision.
 
 ## Bootstrap
 
