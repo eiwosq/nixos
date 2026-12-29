@@ -66,7 +66,7 @@ The machine-local configuration uses GRUB in UEFI mode and keeps its files on a 
 |---|---|---|
 | New NixOS EFI System Partition | `/boot` | FAT32, 1 GiB, GPT type GUID `c12a7328-f81f-11d2-ba4b-00a0c93ec93b` (gdisk type `EF00`). GRUB is installed here. |
 | Existing Windows EFI System Partition | `/efi` | FAT32; preserve Windows Boot Manager. Never format it or install GRUB there. |
-| New NixOS root partition | `/` | ext4. Contains the system and `/home/ilumjin/Data`. |
+| New NixOS root partition | `/` | GPT Linux filesystem partition containing a LUKS2 container; ext4 inside `/dev/mapper/cryptroot` is mounted at `/`. Contains the system and `/home/ilumjin/Data`. |
 
 All three partitions must be distinct and reside on the same physical GPT disk. The two ESPs must have different filesystem UUIDs. The installed configuration sets:
 
@@ -82,7 +82,7 @@ NixOS 26.11's GRUB module adds `savedefault` to NixOS entries when `default = "s
 
 During ordinary startup, GRUB stays hidden and boots the saved operating system. Press Esc or hold Shift during the three-second window to display the graphical GRUB menu. After selecting an entry, GRUB stores it as the next default. The initial saved entry is Windows 11; after the first selection, the most recently selected system becomes the default.
 
-**Encryption:** the current Bootstrap baseline uses a regular ext4 root filesystem without LUKS. This does not encrypt Linux user data. Decide whether this is acceptable before formatting the Linux root partition; adding LUKS later requires a deliberate migration and a different generated hardware configuration.
+**Encryption:** the NixOS root partition is a LUKS2 container. The ext4 filesystem lives inside the unlocked mapper device `/dev/mapper/cryptroot`; the initrd prompts for its passphrase at every NixOS boot. The separate NixOS ESP at `/boot` remains unencrypted so UEFI/GRUB can read it. Do not enable discard/TRIM passthrough by default. The existing Windows volumes keep their independent BitLocker protection.
 
 **Do not use the SD card as the installation target.** It is only Live ISO media. Do not format, delete, resize or repurpose the Windows EFI, C: or Recovery partitions as part of installing Bootstrap. Use only space that has been deliberately made unallocated and whose previous contents are backed up or no longer needed.
 
@@ -141,7 +141,7 @@ Identify the internal SSD by model and capacity, not by assuming it is `/dev/nvm
 Create two new GPT partitions only inside the approved unallocated space on the internal SSD:
 
 1. A 1 GiB EFI System Partition for NixOS, GPT type `EF00`.
-2. An ext4 Linux root partition using the size chosen for Linux.
+2. A Linux filesystem partition for the LUKS2 root container, using the size chosen for Linux. The ext4 filesystem will be created inside the unlocked mapper device, not on this physical partition.
 
 The partition editor must leave the existing Windows EFI, C: and Recovery partitions unchanged. If the unallocated space is split by the Recovery partition, place both new NixOS partitions in one contiguous free extent on the same disk as the Windows ESP.
 
@@ -153,21 +153,24 @@ sudo cfdisk /dev/REPLACE_WITH_INTERNAL_GPT_DISK
 
 Inside `cfdisk`, select only the free extent intended for Linux, create the 1 GiB partition and set its type to **EFI System**, then create the Linux root partition with type **Linux filesystem**. Review the full partition table before selecting **Write**. Quit and re-run `lsblk` to identify the new partition paths. If the displayed disk or free-space layout differs from the plan, quit without writing.
 
-After partitioning, re-run `lsblk` and verify the new partition numbers and GPT types. Then format only the two new partitions:
+After partitioning, re-run `lsblk` and verify the new partition numbers and GPT types. Then format only the two new partitions. Substitute the exact verified paths; never guess them:
 
 ```bash
 sudo mkfs.fat -F 32 -n NIXOSBOOT /dev/REPLACE_WITH_NIXOS_ESP_PARTITION
-sudo mkfs.ext4 -L nixos-root /dev/REPLACE_WITH_ROOT_PARTITION
+sudo cryptsetup luksFormat --type luks2 /dev/REPLACE_WITH_ROOT_PARTITION
+sudo cryptsetup open /dev/REPLACE_WITH_ROOT_PARTITION cryptroot
+sudo mkfs.ext4 -L nixos-root /dev/mapper/cryptroot
 ```
 
-Never run `mkfs` on the existing Windows EFI partition.
+`cryptsetup luksFormat` will ask for confirmation and a passphrase interactively. Do not put the passphrase in a command, script, shell history, Git or chat. Choose a strong passphrase that you can type in the initrd keyboard layout; a passphrase made from ordinary US-layout characters avoids US/RU layout ambiguity. Keep the LUKS header intact and store a separate header backup outside this SSD after creation. Never run `mkfs` on the existing Windows EFI partition or on the physical LUKS partition.
 
 ## 7. Mount partitions and generate hardware configuration
 
-Use UUIDs from `lsblk -f` rather than relying on partition numbering:
+Open the LUKS2 container, then mount the decrypted mapper filesystem. Use UUIDs from `lsblk -f` rather than relying on partition numbering:
 
 ```bash
-sudo mount /dev/disk/by-uuid/ROOT-UUID /mnt
+sudo cryptsetup open /dev/disk/by-uuid/LUKS-UUID cryptroot
+sudo mount /dev/mapper/cryptroot /mnt
 sudo mkdir -p /mnt/boot /mnt/efi
 sudo mount /dev/disk/by-uuid/NIXOS-ESP-UUID /mnt/boot
 sudo mount /dev/disk/by-uuid/WINDOWS-ESP-UUID /mnt/efi
@@ -189,7 +192,20 @@ sudo nixos-generate-config --root /mnt
 grep -n 'fileSystems' /mnt/etc/nixos/hardware-configuration.nix
 ```
 
-The generated file must include `/`, `/boot` and `/efi` with the actual UUIDs. Preserve this generated file; never replace it with a repository fixture.
+The generated file must include `/`, `/boot` and `/efi`. Keep `/` as ext4 on `/dev/mapper/cryptroot`; do not point `/` at the encrypted physical partition or only at the inner filesystem UUID. Add the LUKS device declaration to the same machine-local `hardware-configuration.nix`, using the UUID of the physical LUKS2 partition:
+
+```nix
+boot.initrd.luks.devices."cryptroot" = {
+  device = "/dev/disk/by-uuid/LUKS-UUID";
+};
+
+fileSystems."/" = {
+  device = "/dev/mapper/cryptroot";
+  fsType = "ext4";
+};
+```
+
+Replace `LUKS-UUID` with the value printed by `sudo cryptsetup luksUUID /dev/REPLACE_WITH_ROOT_PARTITION`. Merge these attributes into the generated file rather than defining `fileSystems."/"` twice; keep its other generated filesystem options. NixOS 26.11 uses the systemd-based initrd by default, so the root device must be `/dev/mapper/cryptroot` matching the `cryptroot` LUKS mapping name. Preserve this machine-generated file; never replace it with a repository fixture. See the [NixOS release notes](https://nixos.org/manual/nixos/unstable/release-notes.html) and [LUKS device option](https://nixos.org/manual/nixos/stable/options.html#opt-boot.initrd.luks.devices).
 
 ## 8. Obtain the private repository and prepare its local Flake input
 
