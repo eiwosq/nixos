@@ -37,7 +37,7 @@ class BrowserConfigurationTests(unittest.TestCase):
         self.assertIn("programs.firefox = {", HOME_BROWSERS)
         self.assertIn("id = 0;", HOME_BROWSERS)
         self.assertIn("isDefault = true;", HOME_BROWSERS)
-        self.assertIn("extensions.force = true;", HOME_BROWSERS)
+        self.assertIn('extensions.settings."FirefoxColor@mozilla.com".force = true;', HOME_BROWSERS)
         for setting in (
             '"browser.uidensity" = 1;',
             '"browser.startup.page" = 3;',
