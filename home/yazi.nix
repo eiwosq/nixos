@@ -1,4 +1,4 @@
-{ pkgs, config, lib, ... }:
+{ pkgs, config, ... }:
 let
   theme = import ./theme.nix;
   key = on: run: desc: { inherit on run desc; };
@@ -185,14 +185,14 @@ EOF
     theme = {
       mgr = {
         cwd.fg = theme.blue;
-        border_style.fg = lib.mkForce theme.muted;
+        border_style.fg = theme.muted;
         marker_copied = { fg = theme.green; bg = theme.background; };
         marker_cut = { fg = theme.red; bg = theme.background; };
         marker_selected = { fg = theme.yellow; bg = theme.panel; };
       };
       indicator.current = {
         fg = theme.background;
-        bg = lib.mkForce theme.blue;
+        bg = theme.blue;
         bold = true;
       };
       tabs = {
