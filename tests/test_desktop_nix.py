@@ -27,6 +27,11 @@ class KittyConfigurationTests(unittest.TestCase):
         self.assertIn('foreground = theme.foreground;', KITTY)
         self.assertIn('active_border_color = theme.activeBorder;', KITTY)
 
+    def test_stylix_does_not_override_explicit_kitty_font_settings(self):
+        workstation = (ROOT / "home" / "workstation.nix").read_text(encoding="utf-8")
+        self.assertIn("kitty.fonts.enable = false;", workstation)
+        self.assertIn("size = 10;", KITTY)
+
     def test_kitty_terminal_behavior_is_configured(self):
         for setting in (
             'linux_display_server = "wayland";',

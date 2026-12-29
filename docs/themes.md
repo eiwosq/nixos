@@ -23,7 +23,7 @@ Named themes are organized as declarative Nix data, one definition per theme. Th
 3. Semantic color roles for targets that need colors outside the Base16 slots (for example, window borders, status severity or selected-file decorations).
 4. Any target-specific adjustments that cannot be represented by the shared Base16 colors.
 
-The initial profile is `one-dark`. The active VS Code, GTK and Qt targets consume this profile through Stylix; the VS Code adapter also reads the semantic `panel` and `muted` roles from the same file. Other profiles are added only after their contrast, syntax highlighting and desktop appearance have been reviewed.
+The initial profile is `one-dark`. The active VS Code, GTK and Qt targets consume this profile through Stylix; the VS Code adapter also reads the semantic `panel` and `muted` roles from the same file. Kitty keeps its Stylix color target enabled but disables the separate Stylix font subtarget: `home/kitty.nix` explicitly owns FiraCode Nerd Font Mono at 10 pt, so Stylix must not inject its independent 12 pt Kitty font setting. Other profiles are added only after their contrast, syntax highlighting and desktop appearance have been reviewed.
 
 Do not define a separate copy of the same color values in Kitty, Yazi, Waybar, Sway or VS Code. A target may map shared semantic roles to its own syntax, but the actual hex values must come from the selected profile.
 

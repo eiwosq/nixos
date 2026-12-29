@@ -37,6 +37,9 @@ in
   # explicitly enabled for the central One Dark palette.
   stylix.targets = {
     vscode.enable = true;
+    # home/kitty.nix owns FiraCode and the 10 pt size; keep Stylix colors,
+    # but avoid its separate Kitty font-size definition.
+    kitty.fonts.enable = false;
     gtk.enable = true;
     qt = {
       enable = true;
