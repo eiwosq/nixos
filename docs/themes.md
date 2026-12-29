@@ -1,8 +1,10 @@
 # Theme profiles and system-wide switching
 
+> **Temporary implementation status (2026-12-30):** Stylix has been removed from the active Flake and module graph while Workstation installation is stabilized. `home/theme.nix` and the manually themed application adapters remain, but the Stylix targets described below are not currently active. This document records the intended future integration; it is not a description of the current runtime configuration. The approved long-term requirement remains to restore Stylix after a separate compatibility review.
+
 ## Current selection
 
-**Atom One Dark** remains the initial and only approved theme. The profile is implemented in `home/theme.nix`: it retains the existing semantic roles and exposes a Base16 scheme for Stylix. Matching Base16 slots reuse the existing semantic values; the remaining neutral/accent slots follow the published OneDark palette.
+**Atom One Dark** remains the initial and only approved theme. The profile is implemented in `home/theme.nix`: it retains the existing semantic roles and a Base16-compatible scheme intended for future Stylix integration. Matching Base16 slots reuse the existing semantic values; the remaining neutral/accent slots follow the published OneDark palette. The Base16 data is currently dormant because Stylix is not imported.
 
 No second palette is being added yet. The purpose of this document is to establish how additional themes will be integrated without creating independent configuration copies.
 
@@ -23,7 +25,7 @@ Named themes are organized as declarative Nix data, one definition per theme. Th
 3. Semantic color roles for targets that need colors outside the Base16 slots (for example, window borders, status severity or selected-file decorations).
 4. Any target-specific adjustments that cannot be represented by the shared Base16 colors.
 
-The initial profile is `one-dark`. The active VS Code, GTK and Qt targets consume this profile through Stylix; the VS Code adapter also reads the semantic `panel` and `muted` roles from the same file. Kitty keeps its Stylix color target enabled but disables the separate Stylix font subtarget: `home/kitty.nix` explicitly owns FiraCode Nerd Font Mono at 10 pt. Stylix owns Kitty's opaque `background_opacity = "1.000000"`; do not duplicate that setting with a floating-point value in `home/kitty.nix`. Other profiles are added only after their contrast, syntax highlighting and desktop appearance have been reviewed.
+The initial profile is `one-dark`. The current Sway, Dunst, Kitty, Waybar and Yazi modules use explicit adapters that read the semantic roles from this file. VS Code currently uses its built-in Default Dark Modern theme; Firefox no longer has the generated Firefox Color extension. GTK/Qt theme generation through Stylix is inactive. When Stylix is restored, assign clear ownership for each option so generated targets do not collide with explicit adapters. Other profiles are added only after their contrast, syntax highlighting and desktop appearance have been reviewed.
 
 Do not define a separate copy of the same color values in Kitty, Yazi, Waybar, Sway or VS Code. A target may map shared semantic roles to its own syntax, but the actual hex values must come from the selected profile.
 
@@ -68,7 +70,7 @@ This uses the normal NixOS deployment path rather than an imperative collection 
 
 ## Application reload behavior
 
-Stylix supplies a common scheme to supported targets. For targets that Stylix does not cover adequately, use small templates/adapters which read the selected profile's normalized colors. Do not maintain independent palettes in application modules.
+After Stylix is restored, it should supply a common scheme to supported targets. For targets that Stylix does not cover adequately, use small templates/adapters which read the selected profile's normalized colors. Do not maintain independent palettes in application modules.
 
 After a switch:
 
@@ -84,7 +86,7 @@ The command should provide a clear result indicating whether each relevant targe
 
 Wallpapers are selected through a separate command/workflow and stored outside the Nix store in the user's data directory. Choosing a photograph or a solid background must not alter the active color theme.
 
-Keep `stylix.base16Scheme` explicitly set for every theme profile. Stylix can generate a palette from an image when no explicit scheme is configured; that behavior is not desired for this workstation because it would make application colors depend on the wallpaper.
+When Stylix is restored, keep `stylix.base16Scheme` explicitly set for every theme profile. Stylix can generate a palette from an image when no explicit scheme is configured; that behavior is not desired for this workstation because it would make application colors depend on the wallpaper.
 
 This does not prevent Stylix or Sway from applying the selected wallpaper. It only keeps wallpaper selection and theme selection independent.
 
