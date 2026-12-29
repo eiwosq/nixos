@@ -9,7 +9,6 @@
     enable = true;
 
     profiles.default = {
-      extensions.settings."FirefoxColor@mozilla.com".force = true;
       id = 0;
       isDefault = true;
 
@@ -40,10 +39,4 @@
     };
   };
 
-  # Stylix generates a Firefox Color theme from the central Base16 scheme.
-  stylix.targets.firefox = {
-    enable = true;
-    colorTheme.enable = true;
-    profileNames = [ "default" ];
-  };
 }
