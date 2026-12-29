@@ -120,6 +120,13 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertIn("workstation.nixosModules.bootstrap", source)
         self.assertIn("workstation.homeManagerModules.bootstrap", source)
 
+    def test_optional_bootstrap_build_runs_before_workstation_audit(self):
+        workflow = self.read(".github/workflows/check.yml")
+        bootstrap_build = workflow.index("- name: Build Bootstrap validation system")
+        audit_evaluation = workflow.index("- name: Evaluate audit configuration")
+        self.assertLess(bootstrap_build, audit_evaluation)
+        self.assertIn("if: inputs.full_build", workflow[bootstrap_build:audit_evaluation])
+
     def test_workstation_profile_does_not_install_firefox(self):
         source = self.read("home/internet.nix")
         self.assertNotIn("programs.firefox", source)

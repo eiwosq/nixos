@@ -20,7 +20,6 @@ jobs:
         run: python3 -m unittest discover -s tests -p 'test_bootstrap_nix.py' -v
       - name: Full repository Python test suite
         run: python3 -m unittest discover -s tests -v
-      - run: python3 -m unittest discover -s tests -v
   nix:
     runs-on: ubuntu-latest
     steps:
@@ -36,13 +35,13 @@ jobs:
         run: nix eval --no-update-lock-file --show-trace .#nixosConfigurations.bootstrap-check.config.system.build.toplevel.drvPath
       - name: Inspect Bootstrap build plan
         run: nix build --dry-run --no-update-lock-file .#nixosConfigurations.bootstrap-check.config.system.build.toplevel
+      - name: Build Bootstrap validation system
+        if: inputs.full_build
+        run: nix build --no-link --no-update-lock-file .#nixosConfigurations.bootstrap-check.config.system.build.toplevel
       - name: Evaluate audit configuration
         run: nix eval --no-update-lock-file --show-trace .#nixosConfigurations.audit.config.system.build.toplevel.drvPath
       - name: Inspect audit build plan
         run: nix build --dry-run --no-update-lock-file .#nixosConfigurations.audit.config.system.build.toplevel
-      - name: Build Bootstrap validation system
-        if: inputs.full_build
-        run: nix build --no-link --no-update-lock-file .#nixosConfigurations.bootstrap-check.config.system.build.toplevel
       - name: Build audit system
         if: inputs.full_build
         run: nix build --no-link --no-update-lock-file .#nixosConfigurations.audit.config.system.build.toplevel
