@@ -27,20 +27,20 @@
       grub_config=/boot/grub/grub.cfg
       grub_env=/boot/grub/grubenv
 
+      if [ -s "$grub_env" ] &&
+        ${pkgs.grub2}/bin/grub-editenv "$grub_env" list |
+          ${pkgs.gnugrep}/bin/grep -q '^saved_entry='; then
+        exit 0
+      fi
+
       windows_entry_id="$(
         ${pkgs.gnugrep}/bin/grep -m1 '^menuentry .*--class windows ' "$grub_config" |
-          ${pkgs.gnused}/bin/sed -n "s/.*['\\"]\\(osprober-efi-[^'\\"]*\\)['\\"] .*/\\1/p"
+          ${pkgs.gnused}/bin/sed -n 's/.*\\(osprober-efi-[[:alnum:]-]*\\).*/\\1/p'
       )"
 
       if [ -z "$windows_entry_id" ]; then
         echo "GRUB OS Prober did not create a Windows EFI menu entry; refusing to seed a non-Windows default." >&2
         exit 1
-      fi
-
-      if [ -s "$grub_env" ] &&
-        ${pkgs.grub2}/bin/grub-editenv "$grub_env" list |
-          ${pkgs.gnugrep}/bin/grep -q '^saved_entry='; then
-        exit 0
       fi
 
       if [ ! -s "$grub_env" ]; then
