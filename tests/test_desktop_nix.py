@@ -14,15 +14,28 @@ ZSH = (ROOT / "home" / "zsh.nix").read_text(encoding="utf-8")
 YAZI = (ROOT / "home" / "yazi.nix").read_text(encoding="utf-8")
 
 
-class DesktopThemeOwnershipTests(unittest.TestCase):
-    def test_workstation_disables_stylix_targets_for_manually_styled_apps(self):
-        workstation = (ROOT / "home" / "workstation.nix").read_text(encoding="utf-8")
-        for target in ("sway", "dunst", "waybar", "kitty"):
-            with self.subTest(target=target):
-                self.assertIn(f"{target}.enable = false;", workstation)
-        self.assertIn("sway.enable = true;", workstation)
+class ThemeFrameworkRemovalTests(unittest.TestCase):
+    def test_stylix_is_not_an_active_dependency_or_module_reference(self):
+        paths = (
+            ROOT / "flake.nix",
+            ROOT / "modules" / "workstation.nix",
+            ROOT / "modules" / "theme.nix",
+            ROOT / "home" / "workstation.nix",
+            ROOT / "home" / "browsers.nix",
+            ROOT / "home" / "editor.nix",
+            ROOT / "home" / "vscode" / "settings.json",
+        )
+        for path in paths:
+            with self.subTest(path=path.name):
+                self.assertNotIn("stylix", path.read_text(encoding="utf-8").lower())
 
-    def test_sway_and_dunst_keep_one_dark_theme_in_their_own_module(self):
+    def test_system_theme_resources_remain_available_without_stylix(self):
+        theme = (ROOT / "modules" / "theme.nix").read_text(encoding="utf-8")
+        self.assertIn("nerd-fonts.fira-code", theme)
+        self.assertIn("noto-fonts-color-emoji", theme)
+        self.assertIn('environment.etc."workstation/theme".text', theme)
+
+    def test_sway_and_dunst_keep_their_local_configuration(self):
         self.assertIn('separator_color = "frame";', SWAY)
         self.assertIn("colors = {", SWAY)
         self.assertNotIn("colors = lib.mkForce {", SWAY)
@@ -42,9 +55,9 @@ class KittyConfigurationTests(unittest.TestCase):
         self.assertIn('foreground = theme.foreground;', KITTY)
         self.assertIn('active_border_color = theme.activeBorder;', KITTY)
 
-    def test_stylix_does_not_override_explicit_kitty_font_settings(self):
+    def test_kitty_uses_explicit_font_size_without_a_theme_framework(self):
         workstation = (ROOT / "home" / "workstation.nix").read_text(encoding="utf-8")
-        self.assertIn("kitty.enable = false;", workstation)
+        self.assertNotIn("stylix", workstation.lower())
         self.assertIn("size = 10;", KITTY)
 
     def test_kitty_background_opacity_is_explicit_and_opaque(self):
