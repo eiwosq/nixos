@@ -13,6 +13,7 @@ It deliberately does not import `modules/workstation.nix` or `home/workstation.n
 - NetworkManager and firewall.
 - PipeWire, WirePlumber and PulseAudio compatibility.
 - BlueZ and Blueman.
+- Amnezia VPN through the NixOS module, including its D-Bus package, systemd service and system DNS integration.
 - Sway, Ly, keyd, Polkit and the NixOS Sway session integration.
 - Nix flakes, weekly garbage collection and store optimisation.
 - Noto Sans and Noto Color Emoji.
@@ -23,7 +24,7 @@ The Bootstrap module reuses `modules/system.nix`, `modules/networking.nix`, `mod
 ### Applications
 
 - Google Chrome — the only browser.
-- Amnezia VPN — launched from Fuzzel; VPN profiles and credentials remain local.
+- Amnezia VPN — installed and integrated system-wide; launch it from Fuzzel. VPN profiles and credentials remain local.
 - Kitty — terminal.
 - Yazi — file manager.
 - Fuzzel — application launcher.
@@ -35,7 +36,7 @@ Firefox, Waybar, Vicinae, Popup Manager, Telegram, VS Code, Docker and the full 
 
 ## Bootstrap workspaces
 
-At login, Bootstrap starts Chrome, Kitty and Kitty running Yazi. Chrome is matched by its native Wayland app ID (`google-chrome`); Kitty receives separate Wayland app IDs for the terminal and Yazi windows. The lightweight Swaybar shows workspace buttons only. It has no tray, application buttons, window titles or Alt+Tab switcher.
+At login, Bootstrap starts Chrome, Kitty and Kitty running Yazi. Chrome is matched by its native Wayland app ID (`google-chrome`); Kitty receives separate Wayland app IDs for the terminal and Yazi windows. The lightweight Swaybar shows workspace buttons only. No status command is configured, and the bar has no tray, application buttons, window titles or Alt+Tab switcher.
 
 | Workspace | Contents | Shortcut |
 |---|---|---|
@@ -93,4 +94,4 @@ The wrapper's `flake.lock` is local to `/etc/nixos`. Do not commit the generated
 
 ## Validation state
 
-This is a source-level configuration checkpoint. Nix parsing, evaluation, derivation builds, GUI startup, Chrome app-id matching, workspace placement and Amnezia VPN runtime behavior have not yet been verified on the target machine. The first physical acceptance pass must confirm that the three startup applications land on their intended workspaces and that swaybar displays only the workspace buttons.
+The pinned Home Manager source was inspected to confirm the Sway bar option schema (`workspaceNumbers`, `trayOutput` and `statusCommand`) and that the 26.11 Home Manager state version defaults the status command to null. The pinned Nixpkgs source was inspected to confirm that `programs.amnezia-vpn` is a registered NixOS module and installs the client with D-Bus, systemd and resolved integration. These are source-level checks only: Nix parsing, evaluation, derivation builds and GUI/VPN runtime behavior have not been verified. The first physical acceptance pass must confirm that the three startup applications land on their intended workspaces, that Swaybar displays only workspace buttons, and that the system VPN service connects successfully.
