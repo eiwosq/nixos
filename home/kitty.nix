@@ -30,7 +30,8 @@ in
       cursor_blink_interval = 0;
 
       disable_ligatures = "always";
-      background_opacity = 1.0;
+      # Stylix supplies background_opacity = "1.000000" (fully opaque).
+      # Do not redefine it here with a different Nix value type.
 
       color0 = "#1E2127";
       color1 = theme.red;

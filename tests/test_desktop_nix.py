@@ -32,6 +32,9 @@ class KittyConfigurationTests(unittest.TestCase):
         self.assertIn("kitty.fonts.enable = false;", workstation)
         self.assertIn("size = 10;", KITTY)
 
+    def test_kitty_background_opacity_is_owned_by_stylix(self):
+        self.assertNotIn("background_opacity =", KITTY)
+
     def test_kitty_terminal_behavior_is_configured(self):
         for setting in (
             'linux_display_server = "wayland";',
