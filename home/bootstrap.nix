@@ -103,12 +103,12 @@ in
         print -u2 'Usage: reveal PATH'
         return 2
       fi
-      local target="${1:a}"
+      local target="''${1:a}"
       local directory
       if [[ -d "$target" ]]; then
         directory="$target"
       else
-        directory="${target:h}"
+        directory="''${target:h}"
       fi
       thunar "$directory" >/dev/null 2>&1 &!
     }
