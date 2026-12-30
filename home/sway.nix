@@ -2,28 +2,6 @@
 let
   theme = import ./theme.nix;
 
-  gtkPython = pkgs.python3.withPackages (pythonPackages: with pythonPackages; [
-    pygobject3
-    pycairo
-  ]);
-
-  selectionOverlay = pkgs.writeShellApplication {
-    name = "workstation-selection-overlay";
-    runtimeInputs = [
-      gtkPython
-      pkgs.gtk4
-      pkgs.gtk4-layer-shell
-      pkgs.sway
-    ];
-    text = ''
-      export GDK_BACKEND=wayland
-      export GTK4_LAYER_SHELL_LIB="${pkgs.gtk4-layer-shell}/lib"
-      export GI_TYPELIB_PATH="${pkgs.gtk4}/lib/girepository-1.0:${pkgs.gtk4-layer-shell}/lib/girepository-1.0''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
-      export LD_LIBRARY_PATH="${pkgs.gtk4-layer-shell}/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-      exec ${gtkPython}/bin/python3 ${../scripts/wayland/selection_overlay.py} "$@"
-    '';
-  };
-
   microphoneToggle = pkgs.writeShellApplication {
     name = "workstation-microphone-toggle";
     runtimeInputs = [ pkgs.wireplumber ];
@@ -120,16 +98,6 @@ let
     text = "exec python3 ${../scripts/wayland/capture.py} \"$@\"";
   };
 
-  recording = pkgs.writeShellApplication {
-    name = "workstation-recording";
-    runtimeInputs = [
-      pkgs.python3 pkgs.wf-recorder pkgs.sway
-      pkgs.systemd pkgs.ffmpeg pkgs.yad pkgs.libnotify
-      selectionOverlay
-    ];
-    text = "exec python3 ${../scripts/wayland/recording.py} \"$@\"";
-  };
-
   # Home Manager supplies these by default. Disable shortcuts that are not
   # part of the approved Alt-based workflow rather than leaving hidden
   # i3-compatible bindings active.
@@ -200,7 +168,6 @@ in
     windowSwitcher
     scrollAction
     capture
-    recording
     displayConfig
     wallpaper
     pkgs.brightnessctl

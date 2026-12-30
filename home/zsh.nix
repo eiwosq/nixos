@@ -9,7 +9,7 @@ let
   };
 in
 {
-  home.packages = with pkgs; [ eza bat delta xdg-utils oh-my-posh python3 openssh _7zz wl-clipboard gitKey ];
+  home.packages = with pkgs; [ eza bat delta xdg-utils oh-my-posh openssh _7zz wl-clipboard gitKey ];
 
   programs.zsh = {
     enable = true;

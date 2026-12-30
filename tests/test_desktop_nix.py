@@ -110,6 +110,7 @@ class KittyConfigurationTests(unittest.TestCase):
         package_block = SWAY.split("home.packages = with pkgs; [", 1)[1].split("];", 1)[0]
         self.assertNotIn("kitty", package_block)
         self.assertNotIn("yazi", package_block)
+        self.assertNotIn("workstation-recording", package_block)
 
 
     def test_kitty_yields_yazi_native_keybindings(self):
