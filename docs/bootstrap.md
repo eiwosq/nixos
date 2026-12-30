@@ -22,7 +22,7 @@ Bootstrap reuses `modules/base/default.nix` and `modules/desktop/wayland.nix`. T
 
 ### Applications
 
-- Google Chrome — the only browser; launched automatically on workspace 1.
+- Google Chrome — the only browser; launched automatically on workspace 1. Managed policies restore the previous session, ask for every download destination, disable Chrome password saving and apply the One Dark browser-frame color.
 - Kitty — terminal, using the final Workstation Kitty configuration.
 - Thunar — lightweight graphical file manager for Bootstrap only. Workstation continues to use Yazi.
 - Vicinae — application launcher and clipboard history.
