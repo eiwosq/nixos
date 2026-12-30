@@ -56,7 +56,7 @@ Additional shortcuts:
 - `Alt+F4` — close the focused window.
 - `Super+Shift+C` — reload the Bootstrap Sway configuration.
 - `Super+arrows` — move focus; `Super+Shift+arrows` moves the focused window.
-- `Super+T` — toggle floating; `Super+H/V` — split horizontally/vertically; `Super+W` — tabbed layout; `Super+Shift+W` — toggle split direction.
+- `Super+T` — toggle floating; `Super+H` — split horizontally; `Super+Shift+V` — split vertically; `Super+W` — tabbed layout; `Super+Shift+W` — toggle split direction.
 - `Super+U/P` — shrink/grow the focused window width.
 - `Super+L` — lock the session.
 - `Ctrl+Alt+M` — toggle mute on the current default microphone.
