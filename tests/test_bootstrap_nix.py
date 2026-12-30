@@ -315,6 +315,8 @@ class BootstrapNixTests(unittest.TestCase):
             "Mod4+Shift+e",
             "Mod4+r",
             "Mod4+Shift+space",
+            "Mod4+s",
+            "Mod4+Shift+minus",
             "Mod4+minus",
             "Mod4+Shift+minus",
         ):
