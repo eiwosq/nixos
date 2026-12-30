@@ -1,6 +1,6 @@
 ---
 last_source_review: 2026-12-30
-branch_reviewed: main
+branch_reviewed: architecture/modular-profiles
 verified_code_revision: 81cd40eeb19e6b608c12fbf665e6084c08f21834
 bootstrap_verified_revision: 455823ea30d3c2d1212d2d5047a1c4bcffab4780
 bootstrap_validation_run: 52560792728
@@ -17,7 +17,25 @@ repository: eiwosq/nixos
 
 The system module graph has shared `modules/base/` and `modules/desktop/` layers, `modules/host.nix` for host identity and `system.stateVersion`, and a separately exported `modules/boot.nix` for this machine's GRUB/UEFI policy. Bootstrap and Workstation import only their reusable Base/Desktop and profile-specific modules. The machine-local wrapper composes generated hardware + host identity + boot policy + exactly one system/Home Manager profile for each physical target. The root `audit` and `bootstrap-check` outputs remain evaluation-only and intentionally omit physical boot policy.
 
-The old top-level `modules/system.nix`, `modules/networking.nix`, `modules/services.nix`, `modules/common.nix` and `modules/desktop-wayland.nix` were moved into the new layer structure and removed. User-facing Home Manager settings and application behavior were intentionally left unchanged.
+The old top-level `modules/system.nix`, `modules/networking.nix`, `modules/services.nix`, `modules/common.nix` and `modules/desktop-wayland.nix` were moved into the new layer structure and removed. Physical boot policy is now composed only by the machine-local wrapper. The Bootstrap v2 work below is a separate Home Manager redesign; Workstation's active Home Manager import graph remains independent.
+
+## Current change — Bootstrap v2 desktop foundation
+
+**Implementation branch:** `architecture/modular-profiles`. The first Bootstrap v2 desktop block is source-integrated; Python tests, Nix parsing/evaluation, machine-local closure build and physical runtime acceptance are pending. Do not update `verified_code_revision` based on source edits alone.
+
+The Bootstrap Home Manager profile now imports its own `home/bootstrap-sway.nix` and `home/bootstrap-waybar.nix`, plus the existing final Kitty and Zsh modules. It does not import `home/workstation.nix`, `home/sway.nix` or the full `home/waybar.nix` Popup Manager.
+
+Implemented in source:
+- Four neutral Sway workspaces named `1`–`4`, with no app_id/class workspace-routing rules. Win/Mod4 is the window-management modifier; Alt+F4 closes the focused window.
+- Tiling/floating, directional focus/move, split and tabbed layouts, fullscreen, Kitty/Chrome/Thunar/Vicinae launchers, manual lock, keyboard layout and character-entry shortcuts.
+- Volume, mute, microphone, brightness, touchpad tap/natural-scroll/disable-while-typing, pointer acceleration and scroll-factor settings.
+- Existing held-scroll backend for Win+A/Z, speed toggle and mouse side buttons; the separate per-action input control panel is still pending.
+- A small top Waybar with workspace, tray, audio, battery, keyboard-layout and clock modules. NetworkManager applet supplies the standard Wi-Fi selection/password menu; no Workstation Popup Manager is loaded.
+- Chrome, final Kitty configuration, Zsh/Oh My Posh, Vicinae, Thunar, Dunst, PolicyKit agent, CLI tools and FiraCode Nerd Font. Thunar is a Bootstrap-only exception; Workstation continues to use Yazi.
+- Shared reproducible Simp1e One Dark cursor package: Bootstrap selects 48 px; Workstation remains at 24 px.
+- `bootstrap-apply build|test|switch|rollback` helper, with `test` as the default action. It targets only `/etc/nixos#bootstrap` and does not fetch source or activate Workstation.
+
+The implementation updates `docs/bootstrap.md`, the Bootstrap-specific file-manager exception in `docs/requirements.md`, static regression tests and the Bootstrap workflow path filters. The installed system has not been switched; the currently active generation remains unchanged. No test, evaluation or build result is claimed for this source revision.
 
 ## Previous change — temporary Stylix removal (2026-12-30)
 
