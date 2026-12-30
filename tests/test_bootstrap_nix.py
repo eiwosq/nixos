@@ -198,9 +198,18 @@ class BootstrapNixTests(unittest.TestCase):
             with self.subTest(shortcut=shortcut):
                 self.assertIn(shortcut, source)
 
-        # No app_id/class routing: a window remains in the workspace where
-        # the user launched it.
-        self.assertNotIn("for_window", source)
+        # No application-to-workspace routing: ordinary applications stay
+        # in the active workspace. Only the utility control panel floats.
+        self.assertIn(
+            'for_window [app_id="org.workstation.BootstrapInputControls"] floating enable',
+            source,
+        )
+        self.assertIsNone(
+            re.search(
+                r"for_window\\s+\\[[^\\]]+\\]\\s+(?:move|workspace)",
+                source,
+            )
+        )
         self.assertNotIn("CHATGPT", source)
         self.assertNotIn("EXPERIMENT", source)
 
@@ -306,6 +315,180 @@ class BootstrapNixTests(unittest.TestCase):
         ):
             with self.subTest(key=key):
                 self.assertIn(f'"{key}" = null;', source)
+
+    def test_bootstrap_input_controls_cover_every_independent_system_action(self):
+        ui = self.read("scripts/sway/input_controls.py")
+        backend = self.read("scripts/sway/scroll_action.py")
+        system = self.read("modules/desktop/wayland.nix")
+        sway = self.read("home/bootstrap-sway.nix")
+        waybar = self.read("home/bootstrap-waybar.nix")
+
+        ui_actions = set(re.findall(r'\("([a-z0-9-]+)",\s*"', ui))
+        backend_actions = set(
+            re.findall(
+                r'^\s*"([a-z0-9-]+)",?\s*
+        cursor = self.read("home/cursor-package.nix")
+        bootstrap = self.read("home/bootstrap.nix")
+        workstation = self.read("home/workstation.nix")
+
+        self.assertIn("simp1e-cursors", cursor)
+        self.assertIn("recolor_xcursor.py", cursor)
+        self.assertIn("cursorPackage = import ./cursor-package.nix", bootstrap)
+        self.assertIn("size = 48;", bootstrap)
+        self.assertIn("simp1eOneDark = import ./cursor-package.nix", workstation)
+        self.assertIn("size = 24;", workstation)
+
+    def test_bootstrap_apply_helper_builds_tests_switches_and_rolls_back_only_bootstrap(self):
+        helper = self.read("scripts/bootstrap/apply.sh")
+        home = self.read("home/bootstrap.nix")
+        docs = self.read("docs/bootstrap.md")
+
+        self.assertIn('action="${1:-test}"', helper)
+        self.assertIn('nixos-rebuild build --flake "${flake}#bootstrap"', helper)
+        self.assertIn('nixos-rebuild test --flake "${flake}#bootstrap"', helper)
+        self.assertIn('nixos-rebuild switch --flake "${flake}#bootstrap"', helper)
+        self.assertIn("nixos-rebuild switch --rollback", helper)
+        self.assertIn("bootstrapApply", home)
+        self.assertIn("bootstrap-apply test", docs)
+        self.assertIn("bootstrap-apply rollback", docs)
+
+    def test_bootstrap_keeps_network_selection_in_the_standard_networkmanager_applet(self):
+        sway = self.read("home/bootstrap-sway.nix")
+        waybar = self.read("home/bootstrap-waybar.nix")
+
+        self.assertIn("nm-applet --indicator", sway)
+        self.assertIn("pkgs.networkmanagerapplet", waybar)
+        self.assertIn('"tray"', waybar)
+        self.assertNotIn('"network" = {', waybar)
+
+    def test_bootstrap_keeps_windows_efi_separate_from_the_grub_target(self):
+        source = self.read("modules/boot.nix")
+        self.assertIn('efiSysMountPoint = "/boot";', source)
+        self.assertIn('device = "nodev";', source)
+        self.assertNotIn('fileSystems."/efi"', source)
+        self.assertNotIn('fileSystems."/boot"', source)
+        self.assertNotIn("systemd-boot", source)
+
+    def test_bootstrap_installation_uses_luks2_root(self):
+        guide = self.read("docs/bootstrap.md")
+        preflight = self.read("scripts/bootstrap/preflight.py")
+
+        self.assertIn("cryptsetup luksFormat --type luks2", guide)
+        self.assertIn('/dev/mapper/cryptroot', guide)
+        self.assertIn('boot.initrd.luks.devices."cryptroot"', guide)
+        self.assertIn('root.device_type != "crypt"', preflight)
+        self.assertIn('"crypto_luks"', preflight)
+        self.assertIn('"/dev/mapper/cryptroot"', preflight)
+        self.assertIn("The current Bootstrap installation design uses LUKS2", guide)
+        self.assertNotIn("The current root filesystem baseline is plain ext4", guide)
+
+    def test_machine_local_flake_includes_installer_generated_hardware(self):
+        source = self.read("hosts/bootstrap/flake.nix")
+
+        self.assertIn("./hardware-configuration.nix", source)
+        self.assertIn("nixosConfigurations.bootstrap", source)
+        self.assertIn("workstation.nixosModules.host", source)
+        self.assertIn("workstation.nixosModules.boot", source)
+        self.assertIn("workstation.nixosModules.bootstrap", source)
+        self.assertIn("workstation.homeManagerModules.bootstrap", source)
+
+    def test_machine_local_flake_uses_the_preinstalled_private_clone(self):
+        source = self.read("hosts/bootstrap/flake.nix")
+
+        self.assertIn(
+            'workstation.url = "path:./workstation";',
+            source,
+        )
+        self.assertNotIn("github:eiwosq/nixos", source)
+
+    def test_bootstrap_has_an_independent_build_workflow(self):
+        workflow = self.read(".github/workflows/bootstrap.yml")
+
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertIn("push:", workflow)
+        self.assertIn("name: Bootstrap build", workflow)
+        self.assertIn("test_bootstrap_*.py", workflow)
+        self.assertIn("nixosConfigurations.bootstrap-check", workflow)
+        self.assertIn("Prepare a machine-local wrapper fixture", workflow)
+        self.assertIn('git clone --no-hardlinks "$GITHUB_WORKSPACE" "$repo"', workflow)
+        self.assertIn("Verify the user-facing project path", workflow)
+        self.assertIn("readlink -f", workflow)
+        self.assertIn("hardware-configuration.nix", workflow)
+        self.assertIn("nixosConfigurations.bootstrap.config.system.build.toplevel", workflow)
+        self.assertIn("nix build --no-link", workflow)
+        self.assertNotIn("nixosConfigurations.audit", workflow)
+        self.assertNotIn("Full repository Python test suite", workflow)
+
+    def test_full_workstation_workflow_remains_manual_and_does_not_gate_bootstrap_build(self):
+        workflow = self.read(".github/workflows/check.yml")
+
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertNotIn("- name: Build Bootstrap validation system", workflow)
+        self.assertIn("- name: Build audit system", workflow)
+
+    def test_workstation_is_available_as_a_hardware_backed_profile(self):
+        flake = self.read("flake.nix")
+        wrapper = self.read("hosts/bootstrap/flake.nix")
+        sway = self.read("home/sway.nix")
+
+        self.assertIn("nixosModules.host", flake)
+        self.assertIn("nixosModules.boot", flake)
+        self.assertIn("nixosModules.workstation", flake)
+        self.assertIn("homeManagerModules.workstation", flake)
+        self.assertIn("nixosConfigurations.workstation", wrapper)
+        self.assertIn("workstation.nixosModules.host", wrapper)
+        self.assertIn("workstation.nixosModules.workstation", wrapper)
+        self.assertIn("workstation.homeManagerModules.workstation", wrapper)
+        workstation_profile = wrapper.split("nixosConfigurations.workstation =", 1)[1]
+        self.assertNotIn("workstation.nixosModules.bootstrap", workstation_profile)
+        self.assertIn('"Mod1+F4" = "kill";', sway)
+        self.assertIn('"Mod4+space" = "exec vicinae toggle";', sway)
+        self.assertIn('"Mod4+z" = "exec workstation-scroll start super-z";', sway)
+        self.assertIn('"XF86MonBrightnessUp"', sway)
+        self.assertIn('"XF86MonBrightnessDown"', sway)
+        self.assertIn('"XF86AudioRaiseVolume"', sway)
+        self.assertIn('"XF86AudioLowerVolume"', sway)
+
+    def test_workstation_profile_does_not_install_firefox(self):
+        source = self.read("home/internet.nix")
+        self.assertNotIn("programs.firefox", source)
+,
+                re.search(r"ACTIONS = \((.*?)\n\)", backend, re.DOTALL).group(1),
+                re.MULTILINE,
+            )
+        )
+        expected = {
+            "right-alt-control",
+            "menu-nav",
+            "help-nav",
+            "super-a",
+            "super-z",
+            "speed-toggle",
+            "xbutton2",
+            "xbutton1",
+        }
+        self.assertEqual(ui_actions, expected)
+        self.assertTrue(expected.issubset(backend_actions))
+
+        self.assertIn("KEYD_CONTROL = \\"/run/current-system/sw/bin/workstation-keyd-control\\"", backend)
+        self.assertIn("sudo", backend)
+        self.assertIn("KEYD_ACTIONS", backend)
+        self.assertIn("apply_keyd_action(name, state[name])", backend)
+        self.assertIn("users.groups.keyd = { };", system)
+        self.assertIn("security.sudo.extraRules", system)
+        self.assertIn('command = "/run/current-system/sw/bin/workstation-keyd-control";', system)
+        self.assertIn('options = [ "NOPASSWD" ];', system)
+        self.assertIn("Unsupported keyd action/state", system)
+        self.assertNotIn('extraGroups = [ "keyd" ]', system)
+
+        self.assertIn("pythonPackages.pygobject3", sway)
+        self.assertIn("pkgs.gtk4", sway)
+        self.assertIn('\"Mod4+i\" = \"exec bootstrap-input-controls\";', sway)
+        self.assertIn('for_window [app_id="org.workstation.BootstrapInputControls"] floating enable', sway)
+        self.assertIn('"custom/input-controls"', waybar)
+        self.assertIn('"on-click" = "bootstrap-input-controls";', waybar)
+        self.assertIn("Changes apply immediately", ui)
+        self.assertIn("input-actions.json", backend)
 
     def test_bootstrap_cursor_package_is_shared_but_uses_larger_cursor_size(self):
         cursor = self.read("home/cursor-package.nix")
