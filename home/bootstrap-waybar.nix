@@ -28,7 +28,7 @@ let
       "all-outputs" = false;
       "disable-scroll" = true;
       "persistent-workspaces" = {
-        "*" = [ 1 2 3 4 ];
+        "*" = [ "1" "2" "3" "4" ];
       };
     };
 
