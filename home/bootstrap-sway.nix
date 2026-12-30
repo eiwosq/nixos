@@ -40,7 +40,7 @@ let
 
   inputControls = pkgs.writeShellApplication {
     name = "bootstrap-input-controls";
-    runtimeInputs = [ inputControlsPython ] ++ gtkRuntime;
+    runtimeInputs = [ inputControlsPython scrollAction ] ++ gtkRuntime;
     text = ''
       export GI_TYPELIB_PATH="${lib.makeSearchPath "lib/girepository-1.0" gtkRuntime}''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
       export LD_LIBRARY_PATH="${lib.makeLibraryPath gtkRuntime}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
