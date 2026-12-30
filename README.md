@@ -38,7 +38,7 @@ The earlier Bootstrap baseline validation [52556824137](https://github.com/eiwos
 
 ## Bootstrap
 
-The Bootstrap profile is exported as reusable Flake modules:
+The Bootstrap profile is exported as reusable Flake modules. Bootstrap v2 source is being developed on `architecture/modular-profiles`; it has not yet been evaluated, built or activated:
 
 - `nixosModules.host` — shared host identity and `system.stateVersion`.
 - `nixosModules.bootstrap` — Base modules and the minimal Wayland Desktop; it does not contain physical bootloader settings.
@@ -51,7 +51,7 @@ The machine-local wrapper template is [hosts/bootstrap/flake.nix](hosts/bootstra
 
 See [docs/bootstrap.md](docs/bootstrap.md) for the package list, workspaces, keybindings, installation workflow and validation boundaries.
 
-Bootstrap v2 deliberately does not import the full Workstation Home Manager profile or its complex Waybar Popup Manager. It has its own lightweight Waybar and NetworkManager tray menu; Chrome is its only browser. Thunar is scoped to Bootstrap, while Workstation retains Yazi as its only file manager. Firefox, Docker and development applications remain Workstation-only. Amnezia VPN is part of the shared Base system. Bootstrap changes are applied with `bootstrap-apply build|test|switch|rollback`.
+Bootstrap v2 deliberately does not import the full Workstation Home Manager profile or its complex Waybar Popup Manager. It has its own lightweight Waybar and NetworkManager tray menu; Chrome is its only browser. Thunar is scoped to Bootstrap, while Workstation retains Yazi as its only file manager. Firefox, Docker and development applications remain Workstation-only. Amnezia VPN is part of the shared Base system. After Bootstrap v2 is built and activated, its changes can be applied with `bootstrap-apply build|test|switch|rollback`.
 
 ## Pre-install audit
 
