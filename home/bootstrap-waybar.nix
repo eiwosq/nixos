@@ -8,6 +8,7 @@ let
     text = ''
       export PYTHONPATH="${../scripts/waybar}''${PYTHONPATH:+:$PYTHONPATH}"
       export WORKSTATION_WAYBAR_SKIP_TRAY_STATE=1
+      export WORKSTATION_WAYBAR_PREFER_INTERNAL=1
       exec python3 ${../scripts/waybar/runner.py}
     '';
   };
