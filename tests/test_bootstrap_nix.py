@@ -43,18 +43,21 @@ class BootstrapNixTests(unittest.TestCase):
         source = self.read("modules/bootstrap.nix")
 
         for module in (
-            "./system.nix",
-            "./networking.nix",
-            "./services.nix",
-            "./desktop-wayland.nix",
+            "./boot.nix",
+            "./base/default.nix",
+            "./desktop/wayland.nix",
         ):
             with self.subTest(module=module):
                 self.assertIn(module, source)
 
         self.assertNotIn("./workstation.nix", source)
         self.assertNotIn("./development.nix", source)
-        self.assertIn("programs.amnezia-vpn.enable = true;", source)
-        self.assertIn("boot.loader.grub = {", source)
+        base_services = self.read("modules/base/services.nix")
+        boot = self.read("modules/boot.nix")
+        host = self.read("modules/host.nix")
+        self.assertIn("programs.amnezia-vpn.enable = true;", base_services)
+        self.assertIn("hardware.enableRedistributableFirmware = true;", base_services)
+        self.assertIn("boot.loader.grub = {", boot)
         self.assertIn('device = "nodev";', source)
         self.assertIn("efiSupport = true;", source)
         self.assertIn("useOSProber = false;", source)
@@ -105,7 +108,7 @@ class BootstrapNixTests(unittest.TestCase):
                 self.assertNotIn(excluded, source.lower())
 
     def test_amnezia_vpn_uses_nixos_system_integration_not_a_user_package(self):
-        system = self.read("modules/bootstrap.nix")
+        system = self.read("modules/base/services.nix")
         home = self.read("home/bootstrap.nix")
 
         self.assertIn("programs.amnezia-vpn.enable = true;", system)
@@ -146,7 +149,7 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertNotIn("Mod1+Tab", source)
 
     def test_bootstrap_keeps_windows_efi_separate_from_the_grub_target(self):
-        source = self.read("modules/bootstrap.nix")
+        source = self.read("modules/boot.nix")
         self.assertIn('efiSysMountPoint = "/boot";', source)
         self.assertIn('device = "nodev";', source)
         self.assertNotIn('fileSystems."/efi"', source)
@@ -213,12 +216,15 @@ class BootstrapNixTests(unittest.TestCase):
         wrapper = self.read("hosts/bootstrap/flake.nix")
         sway = self.read("home/sway.nix")
 
+        self.assertIn("nixosModules.host", flake)
         self.assertIn("nixosModules.workstation", flake)
         self.assertIn("homeManagerModules.workstation", flake)
         self.assertIn("nixosConfigurations.workstation", wrapper)
-        self.assertIn("workstation.nixosModules.bootstrap", wrapper)
+        self.assertIn("workstation.nixosModules.host", wrapper)
         self.assertIn("workstation.nixosModules.workstation", wrapper)
         self.assertIn("workstation.homeManagerModules.workstation", wrapper)
+        workstation_profile = wrapper.split("nixosConfigurations.workstation =", 1)[1]
+        self.assertNotIn("workstation.nixosModules.bootstrap", workstation_profile)
         self.assertIn('"Mod1+F4" = "kill";', sway)
         self.assertIn('"Mod4+space" = "exec vicinae toggle";', sway)
         self.assertIn('"Mod4+z" = "exec workstation-scroll start super-z";', sway)
