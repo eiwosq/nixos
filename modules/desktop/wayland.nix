@@ -1,5 +1,9 @@
 { pkgs, ... }:
 {
+  hardware.graphics.enable = true;
+  security.polkit.enable = true;
+  programs.dconf.enable = true;
+
   programs.sway = {
     enable = true;
     wrapperFeatures.gtk = true;
