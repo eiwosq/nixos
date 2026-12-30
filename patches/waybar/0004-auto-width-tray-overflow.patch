@@ -106,12 +106,13 @@ diff --git a/include/modules/sni/tray.hpp b/include/modules/sni/tray.hpp
 diff --git a/src/modules/sni/tray.cpp b/src/modules/sni/tray.cpp
 --- a/src/modules/sni/tray.cpp
 +++ b/src/modules/sni/tray.cpp
-@@ -1,13 +1,133 @@
+@@ -1,14 +1,134 @@
  #include "modules/sni/tray.hpp"
  
  #include <spdlog/spdlog.h>
  
  #include <algorithm>
+ 
 +#include <cerrno>
 +#include <cstdio>
 +#include <cstdlib>
