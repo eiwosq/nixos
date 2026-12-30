@@ -251,13 +251,20 @@ class BootstrapNixTests(unittest.TestCase):
 
     def test_bootstrap_sway_has_no_duplicate_keybinding_attributes(self):
         source = self.read("home/bootstrap-sway.nix")
+        patterns = {
+            "disabledDefaultBindings": (
+                r"disabledDefaultBindings\s*=\s*\{(?P<body>.*?)\n\s*\};"
+            ),
+            "keybindings": (
+                r"keybindings\s*=\s*disabledDefaultBindings\s*//\s*\{(?P<body>.*?)\n\s*\};"
+            ),
+            "keycodebindings": (
+                r"keycodebindings\s*=\s*\{(?P<body>.*?)\n\s*\};"
+            ),
+        }
 
-        for section in ("keybindings", "keycodebindings"):
-            match = re.search(
-                rf"{section}\s*=\s*\{{(?P<body>.*?)\n\s*\}};",
-                source,
-                flags=re.DOTALL,
-            )
+        for section, pattern in patterns.items():
+            match = re.search(pattern, source, flags=re.DOTALL)
             self.assertIsNotNone(match, f"Missing Sway {section} block")
             bindings = re.findall(
                 r'^\s*"([^"]+)"\s*=',
