@@ -158,16 +158,19 @@ def main() -> int:
                 temporary_output = output_state.with_suffix(".tmp")
                 temporary_output.write_text(json.dumps(output_payload), encoding="utf-8")
                 os.replace(temporary_output, output_state)
-                hidden_items = sorted(load_hidden())
-                ordered_items = load_order()
-                orders = {
-                    item: -10000 + index
-                    for index, item in enumerate(ordered_items)
-                    if item
-                }
                 for bar in bars:
                     bar["output"] = selected
-                    if isinstance(bar.get("tray"), dict):
+                    if (
+                        isinstance(bar.get("tray"), dict)
+                        and os.environ.get("WORKSTATION_WAYBAR_SKIP_TRAY_STATE") != "1"
+                    ):
+                        hidden_items = sorted(load_hidden())
+                        ordered_items = load_order()
+                        orders = {
+                            item: -10000 + index
+                            for index, item in enumerate(ordered_items)
+                            if item
+                        }
                         bar["tray"]["ignore-list"] = hidden_items
                         bar["tray"]["orders"] = orders
                 temporary = runtime_config.with_suffix(".tmp")
