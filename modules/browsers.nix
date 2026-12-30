@@ -4,14 +4,14 @@ let
   theme = import ../home/theme.nix;
 in
 {
-  # These preferences are enforced so existing profile settings or account
-  # sync cannot silently override the declarative Workstation configuration.
+  # These preferences are enforced in both Bootstrap and Workstation so
+  # existing profile settings or account sync cannot silently override them.
   # Chrome will indicate that its settings are managed by the system.
   #
   # ClearBrowsingDataOnExitList is intentionally not configured: Chromium
   # disables exit-time data clearing when RestoreOnStartup=1 is selected.
   # The previous session is the higher-priority requirement here.
-  environment.etc."opt/chrome/policies/managed/10-workstation.json".text =
+  environment.etc."opt/chrome/policies/managed/10-chrome.json".text =
     builtins.toJSON {
       BrowserThemeColor = theme.panel;
       PromptForDownloadLocation = true;
