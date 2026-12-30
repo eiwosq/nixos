@@ -254,13 +254,13 @@ class BootstrapNixTests(unittest.TestCase):
 
         for section in ("keybindings", "keycodebindings"):
             match = re.search(
-                rf"{section}\\s*=\\s*\\{{(?P<body>.*?)\\n\\s*\\}};",
+                rf"{section}\s*=\s*\{{(?P<body>.*?)\n\s*\}};",
                 source,
                 flags=re.DOTALL,
             )
             self.assertIsNotNone(match, f"Missing Sway {section} block")
             bindings = re.findall(
-                r'^\\s*"([^"]+)"\\s*=',
+                r'^\s*"([^"]+)"\s*=',
                 match.group("body"),
                 flags=re.MULTILINE,
             )
@@ -272,6 +272,33 @@ class BootstrapNixTests(unittest.TestCase):
                 [],
                 f"Duplicate {section} keys would make the generated Nix attrset invalid",
             )
+
+    def test_bootstrap_disables_unrequested_home_manager_default_bindings(self):
+        source = self.read("home/bootstrap-sway.nix")
+        for key in (
+            "Mod4+Return",
+            "Mod4+Shift+q",
+            "Mod4+d",
+            "Mod4+5",
+            "Mod4+6",
+            "Mod4+7",
+            "Mod4+8",
+            "Mod4+9",
+            "Mod4+0",
+            "Mod4+Shift+5",
+            "Mod4+Shift+6",
+            "Mod4+Shift+7",
+            "Mod4+Shift+8",
+            "Mod4+Shift+9",
+            "Mod4+Shift+0",
+            "Mod4+Shift+e",
+            "Mod4+r",
+            "Mod4+Shift+space",
+            "Mod4+minus",
+            "Mod4+Shift+minus",
+        ):
+            with self.subTest(key=key):
+                self.assertIn(f'"{key}" = null;', source)
 
     def test_bootstrap_cursor_package_is_shared_but_uses_larger_cursor_size(self):
         cursor = self.read("home/cursor-package.nix")
