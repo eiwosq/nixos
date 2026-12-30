@@ -29,7 +29,7 @@ Implemented in source:
 - Four neutral Sway workspaces named `1`–`4`, with no app_id/class workspace-routing rules. Win/Mod4 is the window-management modifier; Alt+F4 closes the focused window.
 - Tiling/floating, directional focus/move, split and tabbed layouts, fullscreen, Kitty/Chrome/Thunar/Vicinae launchers, manual lock, keyboard layout and character-entry shortcuts.
 - Volume, mute, microphone, brightness, touchpad tap/natural-scroll/disable-while-typing, pointer acceleration and scroll-factor settings.
-- Existing held-scroll backend for Win+A/Z, speed toggle and mouse side buttons; the separate per-action input control panel is still pending.
+- Existing held-scroll backend plus a GTK4 input-control panel with eight independent switches for Right Alt, Menu/Help, Win+A/Z, speed toggle and mouse side buttons. A bounded root helper invokes only fixed keyd operations; the ordinary user is not added to the privileged keyd socket group. State is persisted under `$XDG_STATE_HOME/workstation/input-actions.json` and restored on Sway startup.
 - A small top Waybar with workspace, tray, audio, battery, keyboard-layout and clock modules. NetworkManager applet supplies the standard Wi-Fi selection/password menu; no Workstation Popup Manager is loaded.
 - Chrome, final Kitty configuration, Zsh/Oh My Posh, Vicinae, Thunar, Dunst, PolicyKit agent, CLI tools and FiraCode Nerd Font. Thunar is a Bootstrap-only exception; Workstation continues to use Yazi.
 - Shared reproducible Simp1e One Dark cursor package: Bootstrap selects 48 px; Workstation remains at 24 px.
