@@ -118,6 +118,7 @@ class InputControlsApplication(Gtk.Application):
         heading = Gtk.Label()
         heading.set_markup("<span size='large' weight='bold'>System input controls</span>")
         heading.set_halign(Gtk.Align.START)
+        heading.add_css_class("heading")
         outer.append(heading)
 
         description = Gtk.Label(
