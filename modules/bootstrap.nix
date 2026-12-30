@@ -5,5 +5,6 @@
   imports = [
     ./base/default.nix
     ./desktop/wayland.nix
+    ./browsers.nix
   ];
 }
