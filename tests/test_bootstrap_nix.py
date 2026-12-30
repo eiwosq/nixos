@@ -93,7 +93,7 @@ class BootstrapNixTests(unittest.TestCase):
 
         self.assertNotIn("./bootstrap.nix", workstation)
         self.assertIn("nixosModules.boot = import ./modules/boot.nix;", self.read("flake.nix"))
-        self.assertEqual(wrapper.count("workstation.nixosModules.boot"), 2)
+        self.assertEqual(wrapper.splitlines().count("        workstation.nixosModules.boot"), 2)
         self.assertIn("workstation.nixosModules.boot", wrapper.split("nixosConfigurations.bootstrap =", 1)[1].split("nixosConfigurations.workstation =", 1)[0])
         self.assertIn("workstation.nixosModules.boot", wrapper.split("nixosConfigurations.workstation =", 1)[1])
         self.assertNotIn("./development.nix", bootstrap)
