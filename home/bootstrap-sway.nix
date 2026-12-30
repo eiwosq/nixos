@@ -115,7 +115,7 @@ in
       bindsym --release button8 exec workstation-scroll stop xbutton1
       bindsym button9 exec workstation-scroll start xbutton2
       bindsym --release button9 exec workstation-scroll stop xbutton2
-      for_window [app_id="org.workstation.BootstrapInputControls"] floating enable
+      for_window [app_id="org.workstation.bootstrap-input-controls"] floating enable
     '';
 
     config = {
