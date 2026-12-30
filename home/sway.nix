@@ -81,7 +81,7 @@ let
 
   scrollAction = pkgs.writeShellApplication {
     name = "workstation-scroll";
-    runtimeInputs = [ pkgs.python3 ];
+    runtimeInputs = [ pkgs.python3 pkgs.sudo ];
     text = "exec python3 ${../scripts/sway/scroll_action.py} \"$@\"";
   };
 
