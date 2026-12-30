@@ -11,7 +11,7 @@ let
     "modules-left" = [ "sway/workspaces" ];
     "modules-center" = [ ];
     # nm-applet owns the Wi-Fi menu and is hosted through the SNI tray.
-    "modules-right" = [ "tray" "pulseaudio" "battery" "sway/language" "clock" ];
+    "modules-right" = [ "tray" "pulseaudio" "custom/input-controls" "battery" "sway/language" "clock" ];
 
     "sway/workspaces" = {
       format = "{name}";
@@ -32,6 +32,15 @@ let
       "format-muted" = "MUTE";
       "tooltip-format" = "{desc}";
       "scroll-step" = 0;
+    };
+
+    "custom/input-controls" = {
+      exec = "${pkgs.coreutils}/bin/printf '⌨'";
+      interval = "once";
+      format = "{}";
+      tooltip = true;
+      "tooltip-format" = "System input controls";
+      "on-click" = "bootstrap-input-controls";
     };
 
     battery = {
@@ -99,8 +108,17 @@ in
     #pulseaudio,
     #battery,
     #language,
-    #clock {
+    #clock,
+    #custom-input-controls {
       padding: 0 8px;
+    }
+
+    #custom-input-controls {
+      color: ${theme.foreground};
+    }
+
+    #custom-input-controls:hover {
+      color: ${theme.blue};
     }
 
     #pulseaudio.muted {
