@@ -41,8 +41,9 @@ The earlier Bootstrap baseline validation [52556824137](https://github.com/eiwos
 The Bootstrap profile is exported as reusable Flake modules:
 
 - `nixosModules.host` — shared host identity and `system.stateVersion`.
-- `nixosModules.bootstrap` — GRUB boot policy, Base modules and the minimal Wayland Desktop.
-- `homeManagerModules.bootstrap` — Chrome, Kitty, Yazi, Fuzzel and the workspace-only Sway session.
+- `nixosModules.bootstrap` — Base modules and the minimal Wayland Desktop; it does not contain physical bootloader settings.
+- `nixosModules.boot` — this machine's GRUB/UEFI policy, imported by the machine-local host wrapper for both physical profiles.
+- `homeManagerModules.bootstrap` — the current Bootstrap baseline; its applications and Sway session are being replaced by Bootstrap v2.
 
 Workstation is independently exported as `nixosModules.workstation` and `homeManagerModules.workstation`. Both system profiles compose the same `modules/base/` and `modules/desktop/` foundations; Workstation adds development, theme, browser-policy and configuration-management modules without importing Bootstrap.
 
