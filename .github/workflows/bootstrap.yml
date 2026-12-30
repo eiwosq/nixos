@@ -21,6 +21,8 @@ on:
       - "home/theme.nix"
       - "scripts/sway/scroll_action.py"
       - "scripts/sway/input_controls.py"
+      - "scripts/waybar/runner.py"
+      - "scripts/waybar/tray_state.py"
       - "tests/test_input_actions.py"
       - "scripts/theme/recolor_xcursor.py"
       - "hosts/bootstrap/**"
