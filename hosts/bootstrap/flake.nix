@@ -18,6 +18,7 @@
       modules = [
         ./hardware-configuration.nix
         workstation.nixosModules.host
+        workstation.nixosModules.boot
         workstation.nixosModules.bootstrap
         home-manager.nixosModules.home-manager
         {
@@ -35,6 +36,7 @@
       modules = [
         ./hardware-configuration.nix
         workstation.nixosModules.host
+        workstation.nixosModules.boot
         workstation.nixosModules.workstation
         home-manager.nixosModules.home-manager
         {
