@@ -31,7 +31,7 @@ Implemented in source:
 - Volume, mute, microphone, brightness, touchpad tap/natural-scroll/disable-while-typing, pointer acceleration and scroll-factor settings.
 - Existing held-scroll backend plus a GTK4 input-control panel with eight independent switches for Right Alt, Menu/Help, Win+A/Z, speed toggle and mouse side buttons. A bounded root helper invokes only fixed keyd operations; the ordinary user is not added to the privileged keyd socket group. State is persisted under `$XDG_STATE_HOME/workstation/input-actions.json` and restored on Sway startup.
 - A small top Waybar with workspace, tray, audio, battery, keyboard-layout and clock modules. A single-output runner selects the saved main output, prefers the internal laptop panel before the first saved selection, and retargets on hotplug. NetworkManager applet supplies the standard Wi-Fi selection/password menu; Workstation tray-state filtering and Popup Manager are not loaded.
-- Chrome, final Kitty configuration, Zsh/Oh My Posh, Vicinae, Thunar, Dunst, PolicyKit agent, CLI tools and FiraCode Nerd Font. Thunar is a Bootstrap-only exception; Workstation continues to use Yazi.
+- Chrome, final Kitty configuration, Zsh/Oh My Posh, Vicinae, Thunar, Dunst, PolicyKit agent, CLI tools and FiraCode Nerd Font. GTK3/GTK4 consume the One Dark palette through Bootstrap-owned CSS without re-enabling Stylix. Thunar is a Bootstrap-only exception; Workstation continues to use Yazi.
 - Shared reproducible Simp1e One Dark cursor package: Bootstrap selects 48 px; Workstation remains at 24 px.
 - `bootstrap-apply build|test|switch|rollback` helper, with `test` as the default action. It targets only `/etc/nixos#bootstrap` and does not fetch source or activate Workstation.
 
