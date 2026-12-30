@@ -377,6 +377,8 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertIn('"custom/input-controls"', waybar)
         self.assertIn('"on-click" = "bootstrap-input-controls";', waybar)
         self.assertIn("Changes apply immediately", ui)
+        self.assertIn("Gtk.Switch()", ui)
+        self.assertNotIn("Gtk.CheckButton", ui)
 
     def test_bootstrap_cursor_package_is_shared_but_uses_larger_cursor_size(self):
         cursor = self.read("home/cursor-package.nix")
