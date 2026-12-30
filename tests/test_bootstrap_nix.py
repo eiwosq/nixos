@@ -214,7 +214,7 @@ class BootstrapNixTests(unittest.TestCase):
         # No application-to-workspace routing: ordinary applications stay
         # in the active workspace. Only the utility control panel floats.
         self.assertIn(
-            'for_window [app_id="org.workstation.BootstrapInputControls"] floating enable',
+            'for_window [app_id="org.workstation.bootstrap-input-controls"] floating enable',
             source,
         )
         floating_rules = [
@@ -224,7 +224,7 @@ class BootstrapNixTests(unittest.TestCase):
         ]
         self.assertEqual(
             floating_rules,
-            ['for_window [app_id="org.workstation.BootstrapInputControls"] floating enable'],
+            ['for_window [app_id="org.workstation.bootstrap-input-controls"] floating enable'],
         )
         self.assertNotIn("CHATGPT", source)
         self.assertNotIn("EXPERIMENT", source)
@@ -374,7 +374,7 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertIn("pythonPackages.pygobject3", sway)
         self.assertIn("pkgs.gtk4", sway)
         self.assertIn('"Mod4+i" = "exec bootstrap-input-controls";', sway)
-        self.assertIn('for_window [app_id="org.workstation.BootstrapInputControls"] floating enable', sway)
+        self.assertIn('for_window [app_id="org.workstation.bootstrap-input-controls"] floating enable', sway)
         self.assertIn('"custom/input-controls"', waybar)
         self.assertIn('"on-click" = "bootstrap-input-controls";', waybar)
         self.assertIn("Changes apply immediately", ui)
