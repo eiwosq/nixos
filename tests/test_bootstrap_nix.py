@@ -362,9 +362,9 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertIn("apply_keyd_action(name, state[name])", backend)
         self.assertIn("input-actions.json", backend)
 
-        self.assertIn("users.groups.keyd = { };", system)
-        self.assertIn('lib.mkAfter [ "CAP_SETGID" ]', system)
-        self.assertIn("systemd.services.keyd.serviceConfig.CapabilityBoundingSet", system)
+        self.assertNotIn("users.groups.keyd", system)
+        self.assertNotIn("CAP_SETGID", system)
+        self.assertIn("Keep keyd's IPC socket root-only.", system)
         self.assertIn("security.sudo.extraRules", system)
         self.assertIn('command = "/run/current-system/sw/bin/workstation-keyd-control";', system)
         self.assertIn('options = [ "NOPASSWD" ];', system)
