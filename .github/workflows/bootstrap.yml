@@ -8,6 +8,10 @@ on:
       - "flake.nix"
       - "flake.lock"
       - "modules/bootstrap.nix"
+      - "modules/boot.nix"
+      - "modules/host.nix"
+      - "modules/browsers.nix"
+      - "modules/base/**"
       - "modules/system.nix"
       - "modules/networking.nix"
       - "modules/services.nix"
@@ -28,6 +32,7 @@ on:
       - "scripts/theme/recolor_xcursor.py"
       - "hosts/bootstrap/**"
       - "tests/test_bootstrap_*.py"
+      - "tests/test_browsers.py"
       - "scripts/bootstrap/**"
   workflow_dispatch:
 
@@ -58,6 +63,9 @@ jobs:
 
       - name: Run input-control backend unit tests
         run: python3 -m unittest discover -s tests -p 'test_input_actions.py' -v
+
+      - name: Run Chrome/Firefox regression tests
+        run: python3 -m unittest discover -s tests -p 'test_browsers.py' -v
 
       - name: Evaluate Bootstrap validation configuration
         run: nix eval --no-update-lock-file --show-trace .#nixosConfigurations.bootstrap-check.config.system.build.toplevel.drvPath
