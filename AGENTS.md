@@ -6,7 +6,7 @@ Before planning, estimating completion, or changing files:
 
 1. Read `PROJECT_STATUS.md` first. It is the authoritative current-state summary.
 2. Check the repository, branch and current HEAD. Compare HEAD with `verified_code_revision` in `PROJECT_STATUS.md`. If newer commits exist, inspect the commit range and refresh any affected status before relying on the summary.
-3. Trace the active configuration from `flake.nix` through `hosts/audit`, `modules/workstation.nix`, and `home/workstation.nix`. A file existing in the repository does not mean it is imported or active.
+3. Trace the active configuration from `flake.nix` through `hosts/audit`, `modules/host.nix`, `modules/workstation.nix`, `modules/base/`, `modules/desktop/`, and `home/workstation.nix`. For the physical machine, also inspect `hosts/bootstrap/flake.nix` and its selected profile. A file existing in the repository does not mean it is imported or active.
 4. Read `docs/requirements.md` for approved user intent and `docs/application-migration-plan.md` for the current work order. Read detailed implementation documents only for the component being changed.
 5. For workstation configuration-management changes, read `docs/workstation-cli.md` for operator behavior and `docs/deferred-configuration-management.md` for implementation history and validation limits.
 6. Treat old audit snapshots and chronological implementation notes as evidence, not as current status. In particular, `docs/windows-coverage-audit.md` is a dated inventory snapshot; `PROJECT_STATUS.md` overrides its status claims.
