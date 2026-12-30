@@ -45,10 +45,10 @@ in
       bindkey '^[OA' history-beginning-search-backward
       bindkey '^[OB' history-beginning-search-forward
 
-      # Start in the user's data directory when a terminal inherits HOME.
+      # Start in the native Linux data directory when a terminal inherits HOME.
       # Keep the inherited directory when launching a terminal from a project or another path.
-      if [[ "$PWD" == "$HOME" && -d "/data/$USER" ]]; then
-        cd -- "/data/$USER"
+      if [[ "$PWD" == "$HOME" && -d "$HOME/Data" ]]; then
+        cd -- "$HOME/Data"
       fi
 
       # Backup helpers and their scanner are versioned with this configuration.
