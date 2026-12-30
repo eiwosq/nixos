@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 import unittest
 
 
@@ -190,7 +191,7 @@ class BootstrapNixTests(unittest.TestCase):
             '"Mod1+F4" = "kill";',
             '"Mod4+t" = "floating toggle";',
             '"Mod4+h" = "splith";',
-            '"Mod4+v" = "splitv";',
+            '"Mod4+Shift+v" = "splitv";',
             '"Mod4+w" = "layout tabbed";',
             '"Mod4+Shift+c" = "reload";',
         ):
@@ -247,6 +248,30 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertIn('"clock"', waybar)
         self.assertNotIn("popup_manager", waybar.lower())
         self.assertNotIn("workstation-popup", waybar)
+
+    def test_bootstrap_sway_has_no_duplicate_keybinding_attributes(self):
+        source = self.read("home/bootstrap-sway.nix")
+
+        for section in ("keybindings", "keycodebindings"):
+            match = re.search(
+                rf"{section}\\s*=\\s*\\{{(?P<body>.*?)\\n\\s*\\}};",
+                source,
+                flags=re.DOTALL,
+            )
+            self.assertIsNotNone(match, f"Missing Sway {section} block")
+            bindings = re.findall(
+                r'^\\s*"([^"]+)"\\s*=',
+                match.group("body"),
+                flags=re.MULTILINE,
+            )
+            duplicates = sorted(
+                key for key in set(bindings) if bindings.count(key) > 1
+            )
+            self.assertEqual(
+                duplicates,
+                [],
+                f"Duplicate {section} keys would make the generated Nix attrset invalid",
+            )
 
     def test_bootstrap_cursor_package_is_shared_but_uses_larger_cursor_size(self):
         cursor = self.read("home/cursor-package.nix")
