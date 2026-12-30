@@ -73,7 +73,7 @@ def read_status() -> dict:
 class InputControlsApplication(Gtk.Application):
     def __init__(self) -> None:
         super().__init__(
-            application_id="org.workstation.BootstrapInputControls",
+            application_id="org.workstation.bootstrap-input-controls",
         )
         self.window: Gtk.ApplicationWindow | None = None
         self.status_label: Gtk.Label | None = None
