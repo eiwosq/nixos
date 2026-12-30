@@ -11,7 +11,15 @@ repository: eiwosq/nixos
 
 > **Read this file before every new task.** It describes the checked-in repository; it does not claim that the system was successfully built or run.
 
-## Current change — temporary Stylix removal (2026-12-30)
+## Current change — independent profile composition
+
+**Implementation branch:** `architecture/modular-profiles`. The profile-composition refactor is source-integrated on this branch but has not yet been evaluated, built or runtime-tested. Do not advance `verified_code_revision` until the repository-level checks pass.
+
+The system module graph now has shared `modules/base/` and `modules/desktop/` layers, a shared `modules/boot.nix`, and `modules/host.nix` for host identity and `system.stateVersion`. Bootstrap and Workstation compose these shared modules independently. The machine-local Workstation target no longer imports `nixosModules.bootstrap`; each physical target selects exactly one NixOS profile and one Home Manager profile. The root `audit` and `bootstrap-check` outputs remain evaluation-only.
+
+The old top-level `modules/system.nix`, `modules/networking.nix`, `modules/services.nix`, `modules/common.nix` and `modules/desktop-wayland.nix` were moved into the new layer structure and removed. User-facing Home Manager settings and application behavior were intentionally left unchanged.
+
+## Previous change — temporary Stylix removal (2026-12-30)
 
 Stylix has been removed from the active Flake inputs, NixOS module imports, and Home Manager configuration. Its transitive lock inputs were pruned from `flake.lock`. The existing local palette data in `home/theme.nix`, application-level adapters, cursor recoloring, Papirus icons, Dconf, and required font packages remain. Firefox and VS Code no longer require Stylix-generated themes. This is a temporary installation-stabilization measure, not a change to the approved long-term theme requirement in `docs/requirements.md`.
 
@@ -52,27 +60,33 @@ Flake outputs:
 
 ```text
 flake.nix
-├── nixosConfigurations.audit
-│   └── hosts/audit/configuration.nix
-│       └── modules/workstation.nix
-│           └── Home Manager → home/workstation.nix
-├── nixosConfigurations.bootstrap-check
-│   ├── modules/bootstrap.nix
-│   ├── hosts/bootstrap/check-hardware.nix (synthetic, non-bootable)
+├── nixosModules.host → modules/host.nix
+├── nixosModules.bootstrap → modules/bootstrap.nix
+├── nixosModules.workstation → modules/workstation.nix
+├── homeManagerModules.bootstrap → home/bootstrap.nix
+├── homeManagerModules.workstation → home/workstation.nix
+├── nixosConfigurations.bootstrap-check (evaluation-only)
+│   ├── modules/host.nix + modules/bootstrap.nix
+│   ├── synthetic hardware
 │   └── Home Manager → home/bootstrap.nix
-├── nixosModules.bootstrap
-│   └── modules/bootstrap.nix
-└── homeManagerModules.bootstrap
-    └── home/bootstrap.nix
+└── nixosConfigurations.audit (evaluation-only)
+    ├── hosts/audit/configuration.nix
+    │   └── modules/host.nix + modules/workstation.nix
+    ├── placeholder hardware
+    └── Home Manager → home/workstation.nix
 
-hosts/bootstrap/flake.nix
-└── machine-local nixosConfigurations.bootstrap
-    ├── installer-generated hardware-configuration.nix
-    ├── workstation.nixosModules.bootstrap
-    └── Home Manager → workstation.homeManagerModules.bootstrap
+hosts/bootstrap/flake.nix (machine-local /etc/nixos wrapper)
+├── nixosConfigurations.bootstrap
+│   ├── generated hardware + nixosModules.host
+│   ├── nixosModules.bootstrap
+│   └── Home Manager → homeManagerModules.bootstrap
+└── nixosConfigurations.workstation
+    ├── generated hardware + nixosModules.host
+    ├── nixosModules.workstation (no Bootstrap import)
+    └── Home Manager → homeManagerModules.workstation
 ```
 
-The root repository exposes two evaluation-only outputs: `nixosConfigurations.audit` and `nixosConfigurations.bootstrap-check`. Both are non-deployable and must never be booted or activated. The Bootstrap check uses synthetic tmpfs/ESP mount definitions and validates the reusable Bootstrap modules without real disk identifiers. The machine-local wrapper creates both `nixosConfigurations.bootstrap` and `nixosConfigurations.workstation` alongside the installer-generated hardware configuration. Bootstrap is installed on the physical laptop; Workstation has not yet been activated successfully.
+The root repository exposes two evaluation-only outputs: `nixosConfigurations.audit` and `nixosConfigurations.bootstrap-check`. Both are non-deployable and must never be booted or activated. The Bootstrap check uses synthetic tmpfs/ESP mount definitions; the audit target uses placeholder hardware. The machine-local wrapper creates both physical profiles alongside the installer-generated hardware configuration. Bootstrap is installed on the physical laptop; Workstation has not yet been activated successfully.
 
 ## 3. Current implementation matrix
 
@@ -117,7 +131,9 @@ The `verified_code_revision` field above is intentionally unchanged. The evaluat
 
 ### Bootstrap profile — GRUB baseline validated; LUKS2 installation support added after baseline validation; physical acceptance pending
 
-The repository exports `nixosModules.bootstrap` and `homeManagerModules.bootstrap`. The system module reuses the minimal system, networking, PipeWire/Bluetooth and Sway/Ly/keyd modules, adds GRUB UEFI dual-boot settings, redistributable firmware and system-level Amnezia VPN integration. It excludes the Workstation profile, GitHub CLI and Docker. The Home Manager profile installs Chrome, Kitty, Yazi, Fuzzel, Dunst, clipboard tools, LXQt PolicyKit and a small CLI toolset.
+The repository exports `nixosModules.bootstrap`, `nixosModules.workstation`, `nixosModules.host` and matching Home Manager profiles. Bootstrap composes shared boot policy, Base and the minimal Wayland Desktop; it excludes Workstation-only configuration management, theme resources, browser policy and development services. Base includes system/network settings, PipeWire/Bluetooth, firmware and system-level Amnezia VPN integration. The Home Manager Bootstrap profile installs Chrome, Kitty, Yazi, Fuzzel, Dunst, clipboard tools, LXQt PolicyKit and a small CLI toolset.
+
+Workstation independently composes the same host, boot, Base and Desktop foundations, then adds configuration management, theme resources, managed browser policy and development system services. It does not import Bootstrap. Its Home Manager profile remains the full user environment.
 
 Bootstrap keeps the existing Windows EFI System Partition mounted at `/efi`, uses a separate 1 GiB FAT32 NixOS ESP mounted at `/boot`, and stores the Linux root as ext4 inside a LUKS2 container mapped at `/dev/mapper/cryptroot`. The LUKS passphrase is requested by the initrd at each NixOS boot. GRUB is installed only to the NixOS ESP. It uses a hidden three-second timeout, reveals its graphical menu with Esc or Shift, saves the last selected entry, and retains up to five NixOS generations. The explicit Windows EFI menu entry uses UUID `BDF5-6166`, observed on the mounted `/efi`; OS Prober is disabled. On first installation, an idempotent post-install hook sets `windows` as the initial saved default. Physical firmware behavior and saved-entry persistence still require acceptance.
 
@@ -258,7 +274,7 @@ The active NixOS profile imports `modules/configuration-management.nix` and enab
 
 Phase 5 adds 44 CLI regression tests and updates the 5 static Nix integration tests. A temporary isolated harness populated from the reviewed source snapshot passed all 49 tests; Python compilation passed for the isolated workstation package. This is partial validation only. The complete repository Python suite, repository-wide compilation, Nix parsing/evaluation and builds have not been executed against a fresh checkout. No GitHub Actions run exists for the current HEAD; the workflow remains manual-dispatch-only. Do not advance `verified_code_revision` based on isolated validation.
 
-The repository still exposes only the evaluation-only NixOS configuration `nixosConfigurations.audit`; it must never be activated. The Bootstrap reusable modules and machine-local wrapper are source-integrated but not yet validated on the target. Phase 7 physical acceptance remains blocked until the real `hosts/workstation` and `nixosConfigurations.workstation` are created from actual hardware and boot configuration. The CLI is declared in active Home Manager source but is not yet installed or runtime-accepted on a physical workstation.
+The root repository exposes the evaluation-only `nixosConfigurations.audit`; it must never be activated. The machine-local wrapper exposes both hardware-backed `nixosConfigurations.bootstrap` and `nixosConfigurations.workstation` using the installer-generated hardware configuration. The profile-composition refactor is on branch `architecture/modular-profiles` and still requires Nix parsing, evaluation, build and physical runtime acceptance. The CLI is declared in active Home Manager source but is not yet installed or runtime-accepted on a physical workstation.
 
 
 ## 10. System settings coverage audit
