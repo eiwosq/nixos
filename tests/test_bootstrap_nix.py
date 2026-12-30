@@ -146,6 +146,10 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertIn("size = 48;", home)
         self.assertIn("reveal()", home)
         self.assertIn('thunar "$directory"', home)
+        self.assertIn("gtk.gtk3.extraCss", home)
+        self.assertIn("gtk.gtk4.extraCss", home)
+        self.assertIn("@define-color theme_bg_color", home)
+        self.assertIn("@define-color accent_color", home)
 
         for excluded in (
             "firefox",
