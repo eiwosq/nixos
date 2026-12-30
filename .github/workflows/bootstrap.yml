@@ -24,6 +24,7 @@ on:
       - "scripts/waybar/runner.py"
       - "scripts/waybar/tray_state.py"
       - "tests/test_input_actions.py"
+      - "tests/test_bootstrap_waybar.py"
       - "scripts/theme/recolor_xcursor.py"
       - "hosts/bootstrap/**"
       - "tests/test_bootstrap_*.py"
