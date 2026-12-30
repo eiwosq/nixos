@@ -142,6 +142,8 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertIn("pkgs.networkmanagerapplet", waybar)
         self.assertIn("programs.kitty", kitty)
         self.assertIn("programs.zsh", zsh)
+        self.assertIn('[[ "$PWD" == "$HOME" && -d "$HOME/Data" ]]', zsh)
+        self.assertNotIn("/data/$USER", zsh)
         self.assertIn('name = "Simp1e-One-Dark";', home)
         self.assertIn("size = 48;", home)
         self.assertIn("reveal()", home)
