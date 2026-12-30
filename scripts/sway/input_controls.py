@@ -10,7 +10,7 @@ import sys
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gdk, Gio, Gtk  # noqa: E402
+from gi.repository import Gdk, Gtk  # noqa: E402
 
 
 GROUPS = (
@@ -74,7 +74,6 @@ class InputControlsApplication(Gtk.Application):
     def __init__(self) -> None:
         super().__init__(
             application_id="org.workstation.BootstrapInputControls",
-            flags=Gio.ApplicationFlags.FLAGS_NONE,
         )
         self.window: Gtk.ApplicationWindow | None = None
         self.status_label: Gtk.Label | None = None
