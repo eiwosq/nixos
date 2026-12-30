@@ -35,7 +35,7 @@ let
     };
 
     "custom/input-controls" = {
-      exec = "${pkgs.coreutils}/bin/printf '⌨'";
+      exec = "${pkgs.coreutils}/bin/echo '⌨'";
       interval = "once";
       format = "{}";
       tooltip = true;
