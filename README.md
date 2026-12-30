@@ -27,7 +27,7 @@ Approved target: NixOS 26.11 stable, x86-64, Wayland/Sway, Waybar, Kitty, Yazi a
 
 **Start with [PROJECT_STATUS.md](PROJECT_STATUS.md).** It is the single current-state summary for new chats and contributors. Follow [AGENTS.md](AGENTS.md) before making changes. The implementation and audit documents contain detailed and sometimes historical notes; they are not substitutes for the current status file.
 
-The active system is NixOS 26.11 x86-64 with Sway, Waybar, Kitty, Yazi and Home Manager. Stylix has been removed temporarily from the active Flake and Home Manager graph while Workstation installation is stabilized; the local application palette and other manual settings remain. Bootstrap is physically installed. The machine-local wrapper under `/etc/nixos` provides both `nixosConfigurations.bootstrap` and `nixosConfigurations.workstation`; the Workstation profile has not yet completed a successful activation. GRUB uses UEFI dual boot: the existing Windows ESP stays at `/efi`, a separate 1 GiB NixOS ESP is mounted at `/boot`, and GRUB uses a hidden three-second timeout with Esc/Shift menu access and saved OS selection. The Windows entry is an explicit manual EFI menuentry. Dedicated GRUB validation [52560792728](https://github.com/eiwosq/nixos/actions/runs/52560792728) passed its focused tests, evaluations, dry-runs and the machine-local Bootstrap closure build. The latest Bootstrap validation [52621337109](https://github.com/eiwosq/nixos/actions/runs/52621337109) also passed after the Flake/lock changes. Neither run validates the full Workstation target. The read-only utility is [scripts/bootstrap/preflight.py](scripts/bootstrap/preflight.py). `nixosConfigurations.audit` and `nixosConfigurations.bootstrap-check` remain evaluation-only; never boot or activate them.
+The active system is NixOS 26.11 x86-64 with Sway, Waybar, Kitty, Yazi and Home Manager. Stylix has been removed temporarily from the active Flake and Home Manager graph while Workstation installation is stabilized; the local application palette and other manual settings remain. Bootstrap is physically installed. The machine-local wrapper under `/etc/nixos` provides both `nixosConfigurations.bootstrap` and `nixosConfigurations.workstation`. These are now independent profiles: each composes shared host settings, while Workstation no longer imports the Bootstrap profile. Workstation has not yet completed a successful activation. GRUB uses UEFI dual boot: the existing Windows ESP stays at `/efi`, a separate 1 GiB NixOS ESP is mounted at `/boot`, and GRUB uses a hidden three-second timeout with Esc/Shift menu access and saved OS selection. The Windows entry is an explicit manual EFI menuentry. Dedicated GRUB validation [52560792728](https://github.com/eiwosq/nixos/actions/runs/52560792728) passed its focused tests, evaluations, dry-runs and the machine-local Bootstrap closure build. The latest Bootstrap validation [52621337109](https://github.com/eiwosq/nixos/actions/runs/52621337109) also passed after the Flake/lock changes. Neither run validates the full Workstation target. The read-only utility is [scripts/bootstrap/preflight.py](scripts/bootstrap/preflight.py). `nixosConfigurations.audit` and `nixosConfigurations.bootstrap-check` remain evaluation-only; never boot or activate them.
 
 The active Home Manager profile imports the Wayland desktop, Yazi, Google Drive, Waybar, Zsh, VS Code, development tools, Chrome and Firefox browser configuration plus internet/communication apps, KDE Connect, selected multimedia packages, documents and selective storage services. Git Key is included through the active Zsh/Git configuration. Google Drive's rclone/FUSE service is declared, but its personal OAuth remote still requires local setup. Git profiles require local SSH keys and profile registration.
 
@@ -37,16 +37,19 @@ The earlier Bootstrap baseline validation [52556824137](https://github.com/eiwos
 
 ## Bootstrap
 
-The minimal Bootstrap profile is now exported as reusable Flake modules:
+The Bootstrap profile is exported as reusable Flake modules:
 
-- `nixosModules.bootstrap` — system services, Sway/Ly, system-level Amnezia VPN integration and the minimal base.
+- `nixosModules.host` — shared host identity and `system.stateVersion`.
+- `nixosModules.bootstrap` — GRUB boot policy, Base modules and the minimal Wayland Desktop.
 - `homeManagerModules.bootstrap` — Chrome, Kitty, Yazi, Fuzzel and the workspace-only Sway session.
+
+Workstation is independently exported as `nixosModules.workstation` and `homeManagerModules.workstation`. Both system profiles compose the same `modules/base/` and `modules/desktop/` foundations; Workstation adds development, theme, browser-policy and configuration-management modules without importing Bootstrap.
 
 The machine-local wrapper template is [hosts/bootstrap/flake.nix](hosts/bootstrap/flake.nix). It consumes the installer-generated hardware configuration and the private repo checkout under `/etc/nixos/workstation`; `~/Data/Projects/nixos` is a symlink to this same checkout. The wrapper produces `nixosConfigurations.bootstrap`. The local input stays within the machine Flake tree and avoids a persistent GitHub token in Nix configuration. The read-only `bootstrap-preflight` checker is in [scripts/bootstrap/preflight.py](scripts/bootstrap/preflight.py); its installation gate is documented in [docs/bootstrap.md](docs/bootstrap.md). Do not put a guessed disk UUID or EFI configuration in the shared repository.
 
 See [docs/bootstrap.md](docs/bootstrap.md) for the package list, workspaces, keybindings, installation workflow and validation boundaries.
 
-The Bootstrap profile deliberately does not import the full Workstation Home Manager profile, Waybar, Popup Manager, Docker or development applications. Chrome is the only browser in Bootstrap; Firefox is installed only in the full Workstation profile. Amnezia VPN is included.
+The Bootstrap profile deliberately does not import the full Workstation Home Manager profile, Waybar, Popup Manager, Docker or development applications. Chrome is the only browser in Bootstrap; Firefox is installed only in the full Workstation profile. Amnezia VPN is part of the shared Base system.
 
 ## Pre-install audit
 
@@ -60,4 +63,4 @@ nix --extra-experimental-features 'nix-command flakes' build --dry-run .#nixosCo
 python3 -m compileall -q scripts
 ```
 
-Create a dedicated `hosts/workstation` profile and `nixosConfigurations.workstation` output only after reviewing the installer-generated hardware and boot settings. See [audit checklist](docs/audit.md).
+The physical `nixosConfigurations.workstation` output is provided by the machine-local wrapper and uses the same installer-generated hardware configuration as Bootstrap. The root `audit` output remains evaluation-only and uses placeholder hardware. See [audit checklist](docs/audit.md) and [profile architecture](docs/profile-architecture.md).
