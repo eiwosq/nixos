@@ -43,7 +43,7 @@ The Bootstrap profile is exported as reusable Flake modules:
 - `nixosModules.host` — shared host identity and `system.stateVersion`.
 - `nixosModules.bootstrap` — Base modules and the minimal Wayland Desktop; it does not contain physical bootloader settings.
 - `nixosModules.boot` — this machine's GRUB/UEFI policy, imported by the machine-local host wrapper for both physical profiles.
-- `homeManagerModules.bootstrap` — the current Bootstrap baseline; its applications and Sway session are being replaced by Bootstrap v2.
+- `homeManagerModules.bootstrap` — the Bootstrap v2 recovery desktop: independent Sway, lightweight Waybar, NetworkManager applet, Kitty, Zsh, Vicinae and Thunar.
 
 Workstation is independently exported as `nixosModules.workstation` and `homeManagerModules.workstation`. Both system profiles compose the same `modules/base/` and `modules/desktop/` foundations; Workstation adds development, theme, browser-policy and configuration-management modules without importing Bootstrap.
 
@@ -51,7 +51,7 @@ The machine-local wrapper template is [hosts/bootstrap/flake.nix](hosts/bootstra
 
 See [docs/bootstrap.md](docs/bootstrap.md) for the package list, workspaces, keybindings, installation workflow and validation boundaries.
 
-The Bootstrap profile deliberately does not import the full Workstation Home Manager profile, Waybar, Popup Manager, Docker or development applications. Chrome is the only browser in Bootstrap; Firefox is installed only in the full Workstation profile. Amnezia VPN is part of the shared Base system.
+Bootstrap v2 deliberately does not import the full Workstation Home Manager profile or its complex Waybar Popup Manager. It has its own lightweight Waybar and NetworkManager tray menu; Chrome is its only browser. Thunar is scoped to Bootstrap, while Workstation retains Yazi as its only file manager. Firefox, Docker and development applications remain Workstation-only. Amnezia VPN is part of the shared Base system. Bootstrap changes are applied with `bootstrap-apply build|test|switch|rollback`.
 
 ## Pre-install audit
 
