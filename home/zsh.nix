@@ -59,7 +59,7 @@ in
       export FILE_CLIPBOARD_SCRIPT="${../scripts/clipboard/files.py}"
       source ${./zsh/file-clipboard.zsh}
 
-      # Wayland-native helpers. Yazi is the only file manager.
+      # Wayland-native helpers. Workstation uses Yazi; Bootstrap overrides reveal for Thunar.
       opn() {
         if (( $# != 1 )); then
           print -u2 'Usage: opn FILE_OR_URL'
