@@ -180,7 +180,7 @@ in
         "Mod4+f" = "fullscreen toggle";
         "Mod4+t" = "floating toggle";
         "Mod4+h" = "splith";
-        "Mod4+v" = "splitv";
+        "Mod4+Shift+v" = "splitv";
         "Mod4+w" = "layout tabbed";
         "Mod4+Shift+w" = "layout toggle split";
         "Mod4+u" = "resize shrink width 5 ppt or 5 px";
