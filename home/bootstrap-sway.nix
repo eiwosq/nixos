@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ pkgs, lib, ... }:
 let
   theme = import ./theme.nix;
 
@@ -24,6 +24,28 @@ let
     name = "workstation-scroll";
     runtimeInputs = [ pkgs.python3 ];
     text = "exec python3 ${../scripts/sway/scroll_action.py} \"$@\"";
+  };
+
+  inputControlsPython = pkgs.python3.withPackages (pythonPackages: [
+    pythonPackages.pygobject3
+  ]);
+
+  gtkRuntime = [
+    pkgs.gtk4
+    pkgs.glib
+    pkgs.gdk-pixbuf
+    pkgs.pango
+    pkgs.cairo
+  ];
+
+  inputControls = pkgs.writeShellApplication {
+    name = "bootstrap-input-controls";
+    runtimeInputs = [ inputControlsPython ] ++ gtkRuntime;
+    text = ''
+      export GI_TYPELIB_PATH="${lib.makeSearchPath "lib/girepository-1.0" gtkRuntime}''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
+      export LD_LIBRARY_PATH="${lib.makeLibraryPath gtkRuntime}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      exec ${inputControlsPython}/bin/python3 ${../scripts/sway/input_controls.py} "$@"
+    '';
   };
 
   # Home Manager contributes the standard i3-compatible Mod4 bindings as
@@ -67,6 +89,7 @@ in
     typeBacktick
     typeTilde
     scrollAction
+    inputControls
     pkgs.brightnessctl
     pkgs.wtype
   ];
@@ -92,6 +115,7 @@ in
       bindsym --release button8 exec workstation-scroll stop xbutton1
       bindsym button9 exec workstation-scroll start xbutton2
       bindsym --release button9 exec workstation-scroll stop xbutton2
+      for_window [app_id="org.workstation.BootstrapInputControls"] floating enable
     '';
 
     config = {
@@ -229,6 +253,7 @@ in
         "Mod4+e" = "exec thunar";
         "Mod4+space" = "exec vicinae toggle";
         "Mod4+v" = "exec vicinae deeplink vicinae://extensions/vicinae/clipboard/history";
+        "Mod4+i" = "exec bootstrap-input-controls";
         "Mod4+l" = "exec swaylock";
         "Mod4+Shift+c" = "reload";
 
