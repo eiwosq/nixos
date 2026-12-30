@@ -346,6 +346,8 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertIn("input-actions.json", backend)
 
         self.assertIn("users.groups.keyd = { };", system)
+        self.assertIn('lib.mkAfter [ "CAP_SETGID" ]', system)
+        self.assertIn("systemd.services.keyd.serviceConfig.CapabilityBoundingSet", system)
         self.assertIn("security.sudo.extraRules", system)
         self.assertIn('command = "/run/current-system/sw/bin/workstation-keyd-control";', system)
         self.assertIn('options = [ "NOPASSWD" ];', system)
