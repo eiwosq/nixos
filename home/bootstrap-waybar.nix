@@ -2,6 +2,16 @@
 let
   theme = import ./theme.nix;
 
+  runner = pkgs.writeShellApplication {
+    name = "bootstrap-waybar";
+    runtimeInputs = [ pkgs.python3 pkgs.sway pkgs.waybar ];
+    text = ''
+      export PYTHONPATH="${../scripts/waybar}''${PYTHONPATH:+:$PYTHONPATH}"
+      export WORKSTATION_WAYBAR_SKIP_TRAY_STATE=1
+      exec python3 ${../scripts/waybar/runner.py}
+    '';
+  };
+
   settings = {
     layer = "top";
     position = "top";
@@ -69,6 +79,7 @@ in
   home.packages = [
     pkgs.waybar
     pkgs.networkmanagerapplet
+    runner
   ];
 
   xdg.configFile."waybar/config".text = builtins.toJSON settings;
