@@ -281,7 +281,7 @@ in
         { command = "nm-applet --indicator"; }
         { command = "lxqt-policykit-agent"; }
         { command = "workstation-scroll session-start"; }
-        { command = "waybar"; }
+        { command = "bootstrap-waybar"; }
         # Sway's initial workspace is 1, so Chrome starts there without an
         # application-assignment rule. Later launches stay on the current one.
         { command = "google-chrome-stable --ozone-platform=wayland"; }
