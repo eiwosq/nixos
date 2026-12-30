@@ -104,36 +104,62 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertIn("workstation.nixosModules.workstation", workstation_target)
         self.assertNotIn("workstation.nixosModules.bootstrap", workstation_target)
 
+
     def test_bootstrap_home_profile_contains_only_the_required_gui_apps(self):
-        source = self.read("home/bootstrap.nix")
+        home = self.read("home/bootstrap.nix")
+        sway = self.read("home/bootstrap-sway.nix")
+        waybar = self.read("home/bootstrap-waybar.nix")
+        kitty = self.read("home/kitty.nix")
+        zsh = self.read("home/zsh.nix")
+
+        for module in (
+            "./bootstrap-sway.nix",
+            "./bootstrap-waybar.nix",
+            "./kitty.nix",
+            "./zsh.nix",
+        ):
+            with self.subTest(module=module):
+                self.assertIn(module, home)
 
         for package in (
             "google-chrome",
-            "fuzzel",
+            "vicinae",
+            "thunar",
             "python3",
             "nixfmt",
             "jq",
             "ripgrep",
+            "curl",
+            "wget",
             "rsync",
-            "programs.kitty",
-            "programs.yazi",
+            "nerd-fonts.fira-code",
         ):
             with self.subTest(package=package):
-                self.assertIn(package, source)
+                self.assertIn(package, home)
+
+        self.assertIn("pkgs.waybar", waybar)
+        self.assertIn("pkgs.networkmanagerapplet", waybar)
+        self.assertIn("programs.kitty", kitty)
+        self.assertIn("programs.zsh", zsh)
+        self.assertIn('name = "Simp1e-One-Dark";', home)
+        self.assertIn("size = 48;", home)
+        self.assertIn("reveal()", home)
+        self.assertIn('thunar "$directory"', home)
 
         for excluded in (
             "firefox",
-            "programs.waybar",
-            "pkgs.waybar",
-            "vicinae",
+            "fuzzel",
+            "programs.yazi",
+            "pkgs.yazi",
+            "pkgs.vim",
+            "vim",
+            "docker",
+            "gcc",
             "popup_manager",
-            "telegram",
-            "pkgs.gh",
-            "github-cli",
+            "home/waybar.nix",
         ):
             with self.subTest(excluded=excluded):
-                self.assertNotIn(excluded, source.lower())
-
+                self.assertNotIn(excluded, (home + sway + waybar).lower())
     def test_amnezia_vpn_uses_nixos_system_integration_not_a_user_package(self):
         system = self.read("modules/base/services.nix")
         home = self.read("home/bootstrap.nix")
@@ -141,39 +167,121 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertIn("programs.amnezia-vpn.enable = true;", system)
         self.assertNotIn("amnezia-vpn", home)
 
-    def test_bootstrap_workspaces_and_shortcuts_are_declared(self):
-        source = self.read("home/bootstrap.nix")
 
-        for workspace in (
-            "1: CHATGPT",
-            "2: TERMINAL",
-            "3: FILES",
-            "4: EXPERIMENT",
-        ):
+    def test_bootstrap_workspaces_and_shortcuts_are_declared(self):
+        source = self.read("home/bootstrap-sway.nix")
+        waybar = self.read("home/bootstrap-waybar.nix")
+
+        for workspace in ('workspace "1"', 'workspace "2"', 'workspace "3"', 'workspace "4"'):
             with self.subTest(workspace=workspace):
                 self.assertIn(workspace, source)
 
         for shortcut in (
-            "Mod4+1",
-            "Mod4+2",
-            "Mod4+3",
-            "Mod4+4",
-            "Ctrl+Mod1+t",
-            "Mod4+space",
+            '"Mod4+1"',
+            '"Mod4+2"',
+            '"Mod4+3"',
+            '"Mod4+4"',
+            '"Mod4+Shift+1"',
+            '"Mod4+Shift+4"',
+            '"Ctrl+Mod1+t"',
+            '"Mod4+b"',
+            '"Mod4+e"',
+            '"Mod4+space"',
+            '"Mod1+F4" = "kill";',
+            '"Mod4+t" = "floating toggle";',
+            '"Mod4+h" = "splith";',
+            '"Mod4+v" = "splitv";',
+            '"Mod4+w" = "layout tabbed";',
+            '"Mod4+Shift+c" = "reload";',
         ):
             with self.subTest(shortcut=shortcut):
                 self.assertIn(shortcut, source)
 
-        self.assertIn('trayOutput = "none";', source)
-        self.assertIn("size = 10.0;", source)
-        self.assertIn("workspaceNumbers = true;", source)
-        self.assertIn('menu = "fuzzel";', source)
-        self.assertNotIn("fuzzel --dmenu", source)
-        self.assertIn('for_window [app_id="google-chrome"]', source)
-        self.assertIn('for_window [app_id="bootstrap-terminal"]', source)
-        self.assertIn('for_window [app_id="bootstrap-yazi"]', source)
-        self.assertNotIn("statusCommand", source)
-        self.assertNotIn("Mod1+Tab", source)
+        # No app_id/class routing: a window remains in the workspace where
+        # the user launched it.
+        self.assertNotIn("for_window", source)
+        self.assertNotIn("CHATGPT", source)
+        self.assertNotIn("EXPERIMENT", source)
+
+        self.assertIn('"49" = "input type:keyboard xkb_switch_layout next";', source)
+        self.assertIn('"Mod4+49" = "fullscreen toggle";', source)
+        self.assertIn('"type:touchpad"', source)
+        self.assertIn('tap = "enabled";', source)
+        self.assertIn('natural_scroll = "enabled";', source)
+        self.assertIn('dwt = "enabled";', source)
+        self.assertIn('scroll_factor = "2.0";', source)
+
+        for binding in (
+            '"XF86AudioRaiseVolume"',
+            '"XF86AudioLowerVolume"',
+            '"XF86AudioMute"',
+            '"XF86AudioMicMute"',
+            '"XF86MonBrightnessUp"',
+            '"XF86MonBrightnessDown"',
+            '"Ctrl+Mod1+m"',
+            '"Mod4+a"',
+            '"Mod4+z"',
+            '"Mod4+Mod1+a"',
+        ):
+            with self.subTest(binding=binding):
+                self.assertIn(binding, source)
+
+        for command in (
+            "workstation-scroll stop super-a",
+            "workstation-scroll stop super-z",
+            "workstation-scroll start xbutton1",
+            "workstation-scroll start xbutton2",
+            "nm-applet --indicator",
+            "vicinae server",
+            "waybar",
+        ):
+            with self.subTest(command=command):
+                self.assertIn(command, source)
+
+        self.assertIn('"position" = "top";', waybar)
+        self.assertIn('"persistent-workspaces"', waybar)
+        self.assertIn('"tray"', waybar)
+        self.assertIn('"pulseaudio"', waybar)
+        self.assertIn('"battery"', waybar)
+        self.assertIn('"sway/language"', waybar)
+        self.assertIn('"clock"', waybar)
+        self.assertNotIn("popup_manager", waybar.lower())
+        self.assertNotIn("workstation-popup", waybar)
+
+    def test_bootstrap_cursor_package_is_shared_but_uses_larger_cursor_size(self):
+        cursor = self.read("home/cursor-package.nix")
+        bootstrap = self.read("home/bootstrap.nix")
+        workstation = self.read("home/workstation.nix")
+
+        self.assertIn("simp1e-cursors", cursor)
+        self.assertIn("recolor_xcursor.py", cursor)
+        self.assertIn("cursorPackage = import ./cursor-package.nix", bootstrap)
+        self.assertIn("size = 48;", bootstrap)
+        self.assertIn("simp1eOneDark = import ./cursor-package.nix", workstation)
+        self.assertIn("size = 24;", workstation)
+
+    def test_bootstrap_apply_helper_builds_tests_switches_and_rolls_back_only_bootstrap(self):
+        helper = self.read("scripts/bootstrap/apply.sh")
+        home = self.read("home/bootstrap.nix")
+        docs = self.read("docs/bootstrap.md")
+
+        self.assertIn('action="${1:-test}"', helper)
+        self.assertIn('nixos-rebuild build --flake "${flake}#bootstrap"', helper)
+        self.assertIn('nixos-rebuild test --flake "${flake}#bootstrap"', helper)
+        self.assertIn('nixos-rebuild switch --flake "${flake}#bootstrap"', helper)
+        self.assertIn("nixos-rebuild switch --rollback", helper)
+        self.assertIn("bootstrap-apply", home)
+        self.assertIn("bootstrap-apply test", docs)
+        self.assertIn("bootstrap-apply rollback", docs)
+
+    def test_bootstrap_keeps_network_selection_in_the_standard_networkmanager_applet(self):
+        sway = self.read("home/bootstrap-sway.nix")
+        waybar = self.read("home/bootstrap-waybar.nix")
+
+        self.assertIn("nm-applet --indicator", sway)
+        self.assertIn("pkgs.networkmanagerapplet", waybar)
+        self.assertIn('"tray"', waybar)
+        self.assertNotIn('"network" = {', waybar)
 
     def test_bootstrap_keeps_windows_efi_separate_from_the_grub_target(self):
         source = self.read("modules/boot.nix")
