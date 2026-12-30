@@ -20,6 +20,7 @@ Approved target: NixOS 26.11 stable, x86-64, Wayland/Sway, Waybar, Kitty, Yazi a
 - [Remaining application migration plan](docs/application-migration-plan.md)
 - [Documents and storage setup](docs/storage.md)
 - [Technical audit](docs/audit.md)
+- [Profile architecture](docs/profile-architecture.md) — shared system layers and independent Bootstrap/Workstation composition
 - [Workstation CLI operating guide](docs/workstation-cli.md) — commands, safe workflows, bootstrap and recovery
 - [Configuration-management implementation record](docs/deferred-configuration-management.md) — source changes, tests and validation status
 
