@@ -141,7 +141,7 @@ class BootstrapNixTests(unittest.TestCase):
 
         self.assertIn("pkgs.waybar", waybar)
         self.assertIn("pkgs.networkmanagerapplet", waybar)
-        self.assertIn('["1", "2", "3", "4"]', waybar)
+        self.assertIn('[ "1" "2" "3" "4" ]', waybar)
         self.assertIn("programs.kitty", kitty)
         self.assertIn("programs.zsh", zsh)
         self.assertIn('[[ "$PWD" == "$HOME" && -d "$HOME/Data" ]]', zsh)
