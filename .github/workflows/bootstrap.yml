@@ -12,6 +12,7 @@ on:
       - "modules/networking.nix"
       - "modules/services.nix"
       - "modules/desktop-wayland.nix"
+      - "modules/desktop/wayland.nix"
       - "home/bootstrap.nix"
       - "home/bootstrap-*.nix"
       - "home/kitty.nix"
@@ -19,6 +20,8 @@ on:
       - "home/cursor-package.nix"
       - "home/theme.nix"
       - "scripts/sway/scroll_action.py"
+      - "scripts/sway/input_controls.py"
+      - "tests/test_input_actions.py"
       - "scripts/theme/recolor_xcursor.py"
       - "hosts/bootstrap/**"
       - "tests/test_bootstrap_*.py"
@@ -49,6 +52,9 @@ jobs:
 
       - name: Run Bootstrap static regression tests
         run: python3 -m unittest discover -s tests -p 'test_bootstrap_*.py' -v
+
+      - name: Run input-control backend unit tests
+        run: python3 -m unittest discover -s tests -p 'test_input_actions.py' -v
 
       - name: Evaluate Bootstrap validation configuration
         run: nix eval --no-update-lock-file --show-trace .#nixosConfigurations.bootstrap-check.config.system.build.toplevel.drvPath
