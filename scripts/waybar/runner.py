@@ -32,7 +32,11 @@ def config_home() -> Path:
     return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
 
 
-def choose_output(outputs: list[dict[str, Any]]) -> str | None:
+def choose_output(
+    outputs: list[dict[str, Any]],
+    *,
+    prefer_internal: bool = False,
+) -> str | None:
     active = [item for item in outputs if item.get("active") and item.get("name")]
     if not active:
         return None
@@ -86,13 +90,17 @@ def choose_output(outputs: list[dict[str, Any]]) -> str | None:
         )
         return None
 
-    # Before the first explicit selection, prefer the built-in laptop panel.
-    # External outputs are used only when no internal panel is exposed by Sway.
-    internal = [
-        item for item in active
-        if str(item["name"]).upper().startswith(("EDP", "LVDS", "DSI"))
-    ]
-    candidates = internal if internal else active
+    # Bootstrap prefers the built-in laptop panel on its first run. The
+    # Workstation profile retains the original deterministic alphabetical
+    # fallback unless a main output has been explicitly selected.
+    candidates = active
+    if prefer_internal:
+        internal = [
+            item for item in active
+            if str(item["name"]).upper().startswith(("EDP", "LVDS", "DSI"))
+        ]
+        if internal:
+            candidates = internal
     return str(sorted(candidates, key=lambda item: str(item["name"]))[0]["name"])
 
 
@@ -125,7 +133,10 @@ def main() -> int:
     try:
         while True:
             outputs = sway_outputs()
-            selected = choose_output(outputs)
+            selected = choose_output(
+                outputs,
+                prefer_internal=os.environ.get("WORKSTATION_WAYBAR_PREFER_INTERNAL") == "1",
+            )
             if selected is None:
                 if child is not None and child.poll() is None:
                     child.terminate()
