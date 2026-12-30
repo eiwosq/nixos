@@ -15,7 +15,7 @@ repository: eiwosq/nixos
 
 **Implementation branch:** `architecture/modular-profiles`. The profile-composition refactor is source-integrated on this branch but has not yet been evaluated, built or runtime-tested. No Python test suite, Nix parsing/evaluation, closure build or activation has been run for this refactor. Do not advance `verified_code_revision` until repository-level checks pass.
 
-The system module graph now has shared `modules/base/` and `modules/desktop/` layers, a shared `modules/boot.nix`, and `modules/host.nix` for host identity and `system.stateVersion`. Bootstrap and Workstation compose these shared modules independently. The machine-local Workstation target no longer imports `nixosModules.bootstrap`; each physical target selects exactly one NixOS profile and one Home Manager profile. The root `audit` and `bootstrap-check` outputs remain evaluation-only.
+The system module graph has shared `modules/base/` and `modules/desktop/` layers, `modules/host.nix` for host identity and `system.stateVersion`, and a separately exported `modules/boot.nix` for this machine's GRUB/UEFI policy. Bootstrap and Workstation import only their reusable Base/Desktop and profile-specific modules. The machine-local wrapper composes generated hardware + host identity + boot policy + exactly one system/Home Manager profile for each physical target. The root `audit` and `bootstrap-check` outputs remain evaluation-only and intentionally omit physical boot policy.
 
 The old top-level `modules/system.nix`, `modules/networking.nix`, `modules/services.nix`, `modules/common.nix` and `modules/desktop-wayland.nix` were moved into the new layer structure and removed. User-facing Home Manager settings and application behavior were intentionally left unchanged.
 
@@ -61,6 +61,7 @@ Flake outputs:
 ```text
 flake.nix
 ├── nixosModules.host → modules/host.nix
+├── nixosModules.boot → modules/boot.nix (physical host only)
 ├── nixosModules.bootstrap → modules/bootstrap.nix
 ├── nixosModules.workstation → modules/workstation.nix
 ├── homeManagerModules.bootstrap → home/bootstrap.nix
@@ -77,11 +78,11 @@ flake.nix
 
 hosts/bootstrap/flake.nix (machine-local /etc/nixos wrapper)
 ├── nixosConfigurations.bootstrap
-│   ├── generated hardware + nixosModules.host
+│   ├── generated hardware + nixosModules.host + nixosModules.boot
 │   ├── nixosModules.bootstrap
 │   └── Home Manager → homeManagerModules.bootstrap
 └── nixosConfigurations.workstation
-    ├── generated hardware + nixosModules.host
+    ├── generated hardware + nixosModules.host + nixosModules.boot
     ├── nixosModules.workstation (no Bootstrap import)
     └── Home Manager → homeManagerModules.workstation
 ```
@@ -131,9 +132,9 @@ The `verified_code_revision` field above is intentionally unchanged. The evaluat
 
 ### Bootstrap profile — GRUB baseline validated; LUKS2 installation support added after baseline validation; physical acceptance pending
 
-The repository exports `nixosModules.bootstrap`, `nixosModules.workstation`, `nixosModules.host` and matching Home Manager profiles. Bootstrap composes shared boot policy, Base and the minimal Wayland Desktop; it excludes Workstation-only configuration management, theme resources, browser policy and development services. Base includes system/network settings, PipeWire/Bluetooth, firmware and system-level Amnezia VPN integration. The Home Manager Bootstrap profile installs Chrome, Kitty, Yazi, Fuzzel, Dunst, clipboard tools, LXQt PolicyKit and a small CLI toolset.
+The repository exports `nixosModules.bootstrap`, `nixosModules.workstation`, `nixosModules.host`, the host-only `nixosModules.boot` module and matching Home Manager profiles. Bootstrap composes Base and the minimal Wayland Desktop; it excludes Workstation-only configuration management, theme resources, browser policy and development services. Base includes system/network settings, PipeWire/Bluetooth, firmware and system-level Amnezia VPN integration. The current Home Manager Bootstrap profile is a legacy baseline and is the next target for the Bootstrap v2 redesign.
 
-Workstation independently composes the same host, boot, Base and Desktop foundations, then adds configuration management, theme resources, managed browser policy and development system services. It does not import Bootstrap. Its Home Manager profile remains the full user environment.
+Workstation independently composes Base and Desktop, then adds configuration management, theme resources, managed browser policy and development system services. The machine-local wrapper adds the same host identity, physical boot policy and generated hardware used by Bootstrap. Workstation does not import Bootstrap. Its Home Manager profile remains the full user environment.
 
 Bootstrap keeps the existing Windows EFI System Partition mounted at `/efi`, uses a separate 1 GiB FAT32 NixOS ESP mounted at `/boot`, and stores the Linux root as ext4 inside a LUKS2 container mapped at `/dev/mapper/cryptroot`. The LUKS passphrase is requested by the initrd at each NixOS boot. GRUB is installed only to the NixOS ESP. It uses a hidden three-second timeout, reveals its graphical menu with Esc or Shift, saves the last selected entry, and retains up to five NixOS generations. The explicit Windows EFI menu entry uses UUID `BDF5-6166`, observed on the mounted `/efi`; OS Prober is disabled. On first installation, an idempotent post-install hook sets `windows` as the initial saved default. Physical firmware behavior and saved-entry persistence still require acceptance.
 
