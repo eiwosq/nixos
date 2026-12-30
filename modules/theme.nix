@@ -3,14 +3,10 @@ let
   theme = import ../home/theme.nix;
 in
 {
-  # Keep the system resources used by the Workstation profile independent
-  # from any automatic theming framework.
-  programs.dconf.enable = true;
-
+  # Desktop owns the shared session integration and base fonts. This module
+  # adds only the Workstation-specific font and selected palette identifier.
   fonts.packages = with pkgs; [
     nerd-fonts.fira-code
-    noto-fonts
-    noto-fonts-color-emoji
   ];
 
   # Expose the selected local theme ID to workstation management tools.
