@@ -321,18 +321,18 @@ On the first startup, GRUB should boot Windows 11 by default. To display the men
 
 After logging into Ly:
 
-- Chrome starts automatically on workspace 1. `Super+1` returns to it.
-- Kitty is on workspace 2; open another terminal with `Ctrl+Alt+T`.
-- Yazi is on workspace 3.
-- Open ChatGPT at https://chatgpt.com/ and sign in normally.
-- Connect Wi-Fi from a terminal if it is not already connected:
+- Chrome starts automatically on workspace 1. The four workspaces are neutral; no application is pinned to a dedicated workspace.
+- Open Kitty in the current workspace with `Ctrl+Alt+T`.
+- Open Thunar in the current workspace with `Super+E`.
+- Open Vicinae with `Super+Space`; search for Amnezia VPN to launch it, then restore the locally saved VPN profile or subscription. VPN credentials are not in the repository.
+- Connect to Wi-Fi from the NetworkManager tray icon in the top Waybar panel: select the network and enter its password. If the graphical menu is unavailable, use the terminal fallback:
 
   ```bash
   nmcli device wifi list
   nmcli --ask device wifi connect "SSID"
   ```
 
-- Launch Amnezia VPN through Fuzzel (`Super+Space`) and restore the locally saved VPN profile or subscription. VPN credentials are not in the repository.
+- Open ChatGPT in Chrome at https://chatgpt.com/ and sign in normally.
 - The repository is already present at `~/Data/Projects/nixos`. It is not necessary to clone it again.
 
 For subsequent Git access, import an SSH private key locally, register its public key with GitHub and switch the origin to SSH:
