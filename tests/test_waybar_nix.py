@@ -116,7 +116,7 @@ class WaybarPopupIntegrationTests(unittest.TestCase):
             SOURCE,
         )
         runner_start = SOURCE.index('  runner = pkgs.writeShellApplication {')
-        runner_end = SOURCE.index('\n  # GTK4 is used for popup windows and the SNI model', runner_start)
+        runner_end = SOURCE.index('\n  popupManager =', runner_start)
         runner = SOURCE[runner_start:runner_end]
         self.assertIn("waybarWithPopupContext", runner)
         self.assertNotIn("      waybar\n", runner)

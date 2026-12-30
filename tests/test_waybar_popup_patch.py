@@ -9,6 +9,9 @@ ROOT = Path(__file__).resolve().parents[1]
 PATCH = (
     ROOT / "patches" / "waybar" / "0001-export-module-geometry-to-event-commands.patch"
 ).read_text(encoding="utf-8")
+TRAY_DND_PATCH = (
+    ROOT / "patches" / "waybar" / "0003-tray-drag-and-drop.patch"
+).read_text(encoding="utf-8")
 
 
 class WaybarPopupPatchTests(unittest.TestCase):
@@ -59,6 +62,10 @@ class WaybarPopupPatchTests(unittest.TestCase):
 
     def test_falls_back_to_unmodified_execution_without_bar_context(self):
         self.assertIn("return util::command::forkExec(command);", PATCH)
+
+    def test_tray_drag_uses_the_pinned_gtkmm_action_enum(self):
+        self.assertEqual(TRAY_DND_PATCH.count("Gdk::ACTION_MOVE"), 2)
+        self.assertNotIn("Gdk::DragAction::MOVE", TRAY_DND_PATCH)
 
     def test_gtk4_probe_uses_glistmodel_monitor_enumeration(self):
         probe = (

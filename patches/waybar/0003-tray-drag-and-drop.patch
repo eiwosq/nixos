@@ -6,10 +6,10 @@ diff --git a/src/modules/sni/item.cpp b/src/modules/sni/item.cpp
    event_box.add_events(Gdk::BUTTON_PRESS_MASK | Gdk::SCROLL_MASK | Gdk::SMOOTH_SCROLL_MASK);
 +  event_box.drag_source_set(
 +      {Gtk::TargetEntry("text/plain")}, Gdk::ModifierType::BUTTON1_MASK,
-+      Gdk::DragAction::MOVE);
++      Gdk::ACTION_MOVE);
 +  event_box.drag_dest_set(
 +      {Gtk::TargetEntry("text/plain")}, Gtk::DestDefaults::DEST_DEFAULT_ALL,
-+      Gdk::DragAction::MOVE);
++      Gdk::ACTION_MOVE);
 +  event_box.signal_drag_data_get().connect(
 +      [this](const Glib::RefPtr<Gdk::DragContext>&, Gtk::SelectionData& selection_data,
 +             guint, guint) {

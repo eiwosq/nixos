@@ -106,13 +106,10 @@ diff --git a/include/modules/sni/tray.hpp b/include/modules/sni/tray.hpp
 diff --git a/src/modules/sni/tray.cpp b/src/modules/sni/tray.cpp
 --- a/src/modules/sni/tray.cpp
 +++ b/src/modules/sni/tray.cpp
-@@ -1,14 +1,134 @@
- #include "modules/sni/tray.hpp"
- 
- #include <spdlog/spdlog.h>
+@@ -4,8 +4,130 @@
  
  #include <algorithm>
- 
++
 +#include <cerrno>
 +#include <cstdio>
 +#include <cstdlib>
@@ -122,16 +119,14 @@ diff --git a/src/modules/sni/tray.cpp b/src/modules/sni/tray.cpp
 +#include <string>
 +#include <system_error>
 +#include <vector>
-+
 +#include <glib.h>
 +#include <sys/stat.h>
 +#include <unistd.h>
- 
++
  #include "modules/sni/icon_manager.hpp"
  
  namespace waybar::modules::SNI {
- 
- 
++
 +namespace {
 +
 +Json::Value readTrayState() {
@@ -241,7 +236,8 @@ diff --git a/src/modules/sni/tray.cpp b/src/modules/sni/tray.cpp
 +}  // namespace
  
  static void initIconsConfig(const Json::Value& config) {
-@@ -49,6 +169,14 @@ Tray::Tray(const std::string& id, const Bar& bar, const Json::Value& config)
+   if (config["icons"].isObject()) {
+@@ -49,6 +170,14 @@ Tray::Tray(const std::string& id, const Bar& bar, const Json::Value& config)
      box_.set_spacing(config_["spacing"].asUInt());
    }
    nb_hosts_ += 1;
@@ -256,7 +252,7 @@ diff --git a/src/modules/sni/tray.cpp b/src/modules/sni/tray.cpp
 +Tray::~Tray() { overflow_timer_.disconnect(); }
 +
  void Tray::checkIgnoreList(std::unique_ptr<Item>* item_ptr) {
-@@ -119,12 +247,97 @@ void Tray::reorderBox() {
+@@ -119,12 +248,97 @@ void Tray::reorderBox() {
    const bool reverse =
        config_["reverse-direction"].isBool() && config_["reverse-direction"].asBool();
 -  // Stable sort keeps insertion order among items sharing the same order value.
@@ -357,7 +353,7 @@ diff --git a/src/modules/sni/tray.cpp b/src/modules/sni/tray.cpp
 +}
 +
  auto Tray::update() -> void {
-@@ -134,6 +347,10 @@ auto Tray::update() -> void {
+@@ -134,6 +348,10 @@ auto Tray::update() -> void {
      host_.checkIgnoreList(ignore_list_, std::bind(&Tray::onRemove, this, std::placeholders::_1));
    }
  
