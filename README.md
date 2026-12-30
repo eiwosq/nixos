@@ -43,7 +43,7 @@ The Bootstrap profile is exported as reusable Flake modules. Bootstrap v2 source
 - `nixosModules.host` — shared host identity and `system.stateVersion`.
 - `nixosModules.bootstrap` — Base modules and the minimal Wayland Desktop; it does not contain physical bootloader settings.
 - `nixosModules.boot` — this machine's GRUB/UEFI policy, imported by the machine-local host wrapper for both physical profiles.
-- `homeManagerModules.bootstrap` — the Bootstrap v2 recovery desktop: independent Sway, lightweight Waybar, NetworkManager applet, Kitty, Zsh, Vicinae and Thunar.
+- `homeManagerModules.bootstrap` — the Bootstrap v2 recovery desktop: independent Sway, single-output lightweight Waybar, NetworkManager applet, input-controls panel, Kitty, Zsh, Vicinae and Thunar.
 
 Workstation is independently exported as `nixosModules.workstation` and `homeManagerModules.workstation`. Both system profiles compose the same `modules/base/` and `modules/desktop/` foundations; Workstation adds development, theme, browser-policy and configuration-management modules without importing Bootstrap.
 
