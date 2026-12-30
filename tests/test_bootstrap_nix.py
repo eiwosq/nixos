@@ -52,6 +52,7 @@ class BootstrapNixTests(unittest.TestCase):
 
         self.assertNotIn("./boot.nix", source)
         self.assertNotIn("./workstation.nix", source)
+        self.assertIn("./browsers.nix", source)
         self.assertNotIn("./development.nix", source)
         base_services = self.read("modules/base/services.nix")
         boot = self.read("modules/boot.nix")
@@ -140,6 +141,7 @@ class BootstrapNixTests(unittest.TestCase):
 
         self.assertIn("pkgs.waybar", waybar)
         self.assertIn("pkgs.networkmanagerapplet", waybar)
+        self.assertIn('["1", "2", "3", "4"]', waybar)
         self.assertIn("programs.kitty", kitty)
         self.assertIn("programs.zsh", zsh)
         self.assertIn('[[ "$PWD" == "$HOME" && -d "$HOME/Data" ]]', zsh)
@@ -173,6 +175,11 @@ class BootstrapNixTests(unittest.TestCase):
 
         self.assertIn("programs.amnezia-vpn.enable = true;", system)
         self.assertNotIn("amnezia-vpn", home)
+        browsers = self.read("modules/browsers.nix")
+        self.assertIn('10-chrome.json', browsers)
+        self.assertIn("PromptForDownloadLocation = true;", browsers)
+        self.assertIn("PasswordManagerEnabled = false;", browsers)
+        self.assertIn("RestoreOnStartup = 1;", browsers)
 
 
     def test_bootstrap_workspaces_and_shortcuts_are_declared(self):
@@ -324,7 +331,6 @@ class BootstrapNixTests(unittest.TestCase):
             "Mod4+s",
             "Mod4+Shift+minus",
             "Mod4+minus",
-            "Mod4+Shift+minus",
         ):
             with self.subTest(key=key):
                 self.assertIn(f'"{key}" = null;', source)
