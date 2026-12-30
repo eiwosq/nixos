@@ -74,7 +74,7 @@ class InputControlsApplication(Gtk.Application):
     def __init__(self) -> None:
         super().__init__(
             application_id="org.workstation.BootstrapInputControls",
-            flags=Gio.ApplicationFlags.DEFAULT_FLAGS,
+            flags=Gio.ApplicationFlags.FLAGS_NONE,
         )
         self.window: Gtk.ApplicationWindow | None = None
         self.status_label: Gtk.Label | None = None
