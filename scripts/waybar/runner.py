@@ -86,8 +86,14 @@ def choose_output(outputs: list[dict[str, Any]]) -> str | None:
         )
         return None
 
-    # Before the first explicit selection, use a deterministic first-run default.
-    return str(sorted(active, key=lambda item: str(item["name"]))[0]["name"])
+    # Before the first explicit selection, prefer the built-in laptop panel.
+    # External outputs are used only when no internal panel is exposed by Sway.
+    internal = [
+        item for item in active
+        if str(item["name"]).upper().startswith(("EDP", "LVDS", "DSI"))
+    ]
+    candidates = internal if internal else active
+    return str(sorted(candidates, key=lambda item: str(item["name"]))[0]["name"])
 
 
 def main() -> int:
