@@ -43,13 +43,13 @@ class BootstrapNixTests(unittest.TestCase):
         source = self.read("modules/bootstrap.nix")
 
         for module in (
-            "./boot.nix",
             "./base/default.nix",
             "./desktop/wayland.nix",
         ):
             with self.subTest(module=module):
                 self.assertIn(module, source)
 
+        self.assertNotIn("./boot.nix", source)
         self.assertNotIn("./workstation.nix", source)
         self.assertNotIn("./development.nix", source)
         base_services = self.read("modules/base/services.nix")
@@ -83,12 +83,19 @@ class BootstrapNixTests(unittest.TestCase):
         workstation = self.read("modules/workstation.nix")
         wrapper = self.read("hosts/bootstrap/flake.nix")
 
-        for module in ("./boot.nix", "./base/default.nix", "./desktop/wayland.nix"):
+        for module in ("./base/default.nix", "./desktop/wayland.nix"):
             with self.subTest(module=module):
                 self.assertIn(module, bootstrap)
                 self.assertIn(module, workstation)
 
+        self.assertNotIn("./boot.nix", bootstrap)
+        self.assertNotIn("./boot.nix", workstation)
+
         self.assertNotIn("./bootstrap.nix", workstation)
+        self.assertIn("nixosModules.boot = import ./modules/boot.nix;", self.read("flake.nix"))
+        self.assertEqual(wrapper.count("workstation.nixosModules.boot"), 2)
+        self.assertIn("workstation.nixosModules.boot", wrapper.split("nixosConfigurations.bootstrap =", 1)[1].split("nixosConfigurations.workstation =", 1)[0])
+        self.assertIn("workstation.nixosModules.boot", wrapper.split("nixosConfigurations.workstation =", 1)[1])
         self.assertNotIn("./development.nix", bootstrap)
         self.assertIn("./development.nix", workstation)
 
@@ -195,6 +202,7 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertIn("./hardware-configuration.nix", source)
         self.assertIn("nixosConfigurations.bootstrap", source)
         self.assertIn("workstation.nixosModules.host", source)
+        self.assertIn("workstation.nixosModules.boot", source)
         self.assertIn("workstation.nixosModules.bootstrap", source)
         self.assertIn("workstation.homeManagerModules.bootstrap", source)
 
@@ -238,6 +246,7 @@ class BootstrapNixTests(unittest.TestCase):
         sway = self.read("home/sway.nix")
 
         self.assertIn("nixosModules.host", flake)
+        self.assertIn("nixosModules.boot", flake)
         self.assertIn("nixosModules.workstation", flake)
         self.assertIn("homeManagerModules.workstation", flake)
         self.assertIn("nixosConfigurations.workstation", wrapper)
