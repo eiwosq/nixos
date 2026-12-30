@@ -17,6 +17,9 @@
     # Shared host identity is composed by both physical profiles and the
     # evaluation-only targets; hardware-specific files remain host-local.
     nixosModules.host = import ./modules/host.nix;
+    # Physical-machine GRUB/UEFI policy; compose in the machine-local Flake,
+    # never implicitly through a reusable Bootstrap or Workstation profile.
+    nixosModules.boot = import ./modules/boot.nix;
 
     # Reusable, hardware-independent profile modules.
     nixosModules.bootstrap = import ./modules/bootstrap.nix;
