@@ -146,13 +146,21 @@ class InputControlsApplication(Gtk.Application):
             group.append(group_heading)
 
             for action, label in rows:
-                button = Gtk.CheckButton.new_with_label(label)
+                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+                description = Gtk.Label(label=label)
+                description.set_halign(Gtk.Align.START)
+                description.set_hexpand(True)
+
+                button = Gtk.Switch()
                 button.set_active(self.state["enabled"].get(action, True))
-                button.set_halign(Gtk.Align.START)
-                handler = button.connect("toggled", self.on_toggled, action)
+                button.set_valign(Gtk.Align.CENTER)
+                handler = button.connect("notify::active", self.on_toggled, action)
                 self.buttons[action] = button
                 self.handlers[action] = handler
-                group.append(button)
+
+                row.append(description)
+                row.append(button)
+                group.append(row)
 
             rows_box.append(group)
             rows_box.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL))
@@ -219,7 +227,7 @@ class InputControlsApplication(Gtk.Application):
         speed = str(self.state.get("speed", "slow")).capitalize()
         self.status_label.set_text(f"Current scroll speed: {speed}")
 
-    def on_toggled(self, button: Gtk.CheckButton, action: str) -> None:
+    def on_toggled(self, button: Gtk.Switch, _property: object, action: str) -> None:
         previous = self.state["enabled"].get(action, True)
         desired = button.get_active()
         if desired == previous:
