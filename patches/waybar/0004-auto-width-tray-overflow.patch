@@ -106,7 +106,7 @@ diff --git a/include/modules/sni/tray.hpp b/include/modules/sni/tray.hpp
 diff --git a/src/modules/sni/tray.cpp b/src/modules/sni/tray.cpp
 --- a/src/modules/sni/tray.cpp
 +++ b/src/modules/sni/tray.cpp
-@@ -1,11 +1,131 @@
+@@ -1,12 +1,132 @@
  #include "modules/sni/tray.hpp"
  
  #include <spdlog/spdlog.h>
@@ -129,6 +129,7 @@ diff --git a/src/modules/sni/tray.cpp b/src/modules/sni/tray.cpp
  #include "modules/sni/icon_manager.hpp"
  
  namespace waybar::modules::SNI {
+ 
  
 +namespace {
 +
