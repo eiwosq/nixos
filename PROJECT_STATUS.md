@@ -1,6 +1,6 @@
 ---
 last_source_review: 2026-12-30
-branch_reviewed: main
+branch_reviewed: workstation/decouple-shared-system
 verified_code_revision: 81cd40eeb19e6b608c12fbf665e6084c08f21834
 bootstrap_verified_revision: 455823ea30d3c2d1212d2d5047a1c4bcffab4780
 bootstrap_validation_run: 52560792728
@@ -18,6 +18,14 @@ Stylix has been removed from the active Flake inputs, NixOS module imports, and 
 The machine-local wrapper under `/etc/nixos` exposes both `nixosConfigurations.bootstrap` and `nixosConfigurations.workstation`. Bootstrap is the currently active profile; Workstation has not been activated. Bootstrap validation run [52621337109](https://github.com/eiwosq/nixos/actions/runs/52621337109) passed after the Flake and lock-file changes. During a local install attempt on 2026-12-30, the Workstation system closure built successfully from the dirty working tree; patched Waybar 0.16.0 compiled and its three Meson tests passed. The full repository Python suite ran 399 tests and failed with 23 failures and 2 errors. No CI run exists for current HEAD. The current Codex execution environment has `no new privileges`, so `sudo` cannot activate the built generation; generation 2 (Bootstrap) remains active. Keep `verified_code_revision` unchanged until repository-level validation passes.
 
 The install attempt corrected the explicit Windows EFI UUID to the mounted `/efi` UUID `BDF5-6166`, taught the cursor recolorer to accept transparent cursor frames, repaired the pinned GTK drag action and tray overflow patch hunks, moved GCC to the system package set to keep it alongside Clang without Home Manager linker collisions, and removed duplicate Python and recording wrappers from Home Manager.
+
+## Current change — shared system support extraction (2026-12-30)
+
+On branch `workstation/decouple-shared-system`, system-wide settings previously owned only by `modules/bootstrap.nix` have been extracted into `modules/hardware-support.nix` and are now imported by both Bootstrap and Workstation. This includes the `tun` kernel module, graphics, redistributable firmware, Polkit, Dconf, Amnezia VPN integration and Noto fonts. Workstation no longer relies on Bootstrap for these settings.
+
+The GRUB/Windows EFI policy has been copied into the new host-specific `hosts/workstation/boot.nix`. The machine-local Flake template now composes Workstation from its own profile plus this host boot module, without importing `nixosModules.bootstrap`. The temporary Bootstrap output remains available as a rollback generation. The Bootstrap module still retains its own GRUB configuration for that fallback.
+
+This is source-level refactoring only. No Nix parsing, evaluation, test suite, closure build, activation or physical boot test has been run for this branch. The machine-local `/etc/nixos/flake.nix` and generated `hardware-configuration.nix` have not been modified. Do not switch the machine to this branch until it has been pulled locally, the local wrapper path has been checked, and Workstation evaluation/build succeed.
 
 ## 1. How to trust this status
 
@@ -60,10 +68,18 @@ flake.nix
 │   ├── modules/bootstrap.nix
 │   ├── hosts/bootstrap/check-hardware.nix (synthetic, non-bootable)
 │   └── Home Manager → home/bootstrap.nix
-├── nixosModules.bootstrap
+├── nixosModules.bootstrap (temporary rollback profile)
 │   └── modules/bootstrap.nix
-└── homeManagerModules.bootstrap
-    └── home/bootstrap.nix
+├── nixosModules.workstation
+│   └── modules/workstation.nix
+└── homeManagerModules.workstation
+    └── home/workstation.nix
+
+Shared system support:
+└── modules/hardware-support.nix
+
+Physical-host boot policy:
+└── hosts/workstation/boot.nix
 
 hosts/bootstrap/flake.nix
 └── machine-local nixosConfigurations.bootstrap
@@ -72,7 +88,7 @@ hosts/bootstrap/flake.nix
     └── Home Manager → workstation.homeManagerModules.bootstrap
 ```
 
-The root repository exposes two evaluation-only outputs: `nixosConfigurations.audit` and `nixosConfigurations.bootstrap-check`. Both are non-deployable and must never be booted or activated. The Bootstrap check uses synthetic tmpfs/ESP mount definitions and validates the reusable Bootstrap modules without real disk identifiers. The machine-local wrapper creates both `nixosConfigurations.bootstrap` and `nixosConfigurations.workstation` alongside the installer-generated hardware configuration. Bootstrap is installed on the physical laptop; Workstation has not yet been activated successfully.
+The root repository exposes two evaluation-only outputs: `nixosConfigurations.audit` and `nixosConfigurations.bootstrap-check`. Both are non-deployable and must never be booted or activated. The Bootstrap check uses synthetic tmpfs/ESP mount definitions and validates the reusable Bootstrap modules without real disk identifiers. The machine-local wrapper template creates both `nixosConfigurations.bootstrap` and `nixosConfigurations.workstation` alongside the installer-generated hardware configuration. On the refactoring branch, Workstation imports `hosts/workstation/boot.nix` directly and no longer imports the Bootstrap system module. Bootstrap remains available as a temporary rollback output. Bootstrap is installed on the physical laptop; Workstation has not yet been activated successfully.
 
 ## 3. Current implementation matrix
 
