@@ -15,7 +15,8 @@
     wireplumber.enable = true;
   };
 
-  # VPN support is part of the shared system foundation, not Bootstrap itself.
+  # Shared networking/device support required by the VPN integration.
   boot.kernelModules = [ "tun" ];
+  hardware.enableRedistributableFirmware = true;
   programs.amnezia-vpn.enable = true;
 }
