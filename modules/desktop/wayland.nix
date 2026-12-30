@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ pkgs, lib, ... }:
 let
   # Expose only three fixed keyd operations to the desktop user. The helper
   # validates every action/state pair before invoking keyd's privileged IPC.
@@ -60,9 +60,13 @@ in
   # The held-scroll backend creates a narrowly scoped virtual wheel with uinput.
   hardware.uinput.enable = true;
 
-  # keyd drops its IPC socket into the dedicated group. Do not add the desktop
-  # user to this group: socket access can alter arbitrary system key mappings.
+  # keyd changes its effective group to "keyd" before creating its IPC socket.
+  # The NixOS module normally drops CAP_SETGID from its bounding set, so add
+  # only that capability back to this daemon. The desktop user is deliberately
+  # not added to the group; only the fixed root helper can access the socket.
   users.groups.keyd = { };
+  systemd.services.keyd.serviceConfig.CapabilityBoundingSet =
+    lib.mkAfter [ "CAP_SETGID" ];
 
   services.keyd = {
     enable = true;
