@@ -84,7 +84,7 @@ All three partitions must be distinct and reside on the same physical GPT disk. 
 - `boot.loader.grub.device = "nodev"`
 - `boot.loader.grub.efiSupport = true`
 - `boot.loader.efi.efiSysMountPoint = "/boot"`
-- `boot.loader.grub.useOSProber = true`
+- `boot.loader.grub.useOSProber = false`
 - `boot.loader.grub.default = "saved"`
 - `boot.loader.grub.timeoutStyle = "hidden"`
 - `boot.loader.timeout = 3`
