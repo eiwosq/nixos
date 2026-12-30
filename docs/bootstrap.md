@@ -67,7 +67,7 @@ Additional shortcuts:
 
 ### Top panel and Wi-Fi
 
-The small Waybar panel sits at the top. It displays the active workspace, NetworkManager tray icon, volume, battery, keyboard layout and date/time. Volume and battery are informational. Click the NetworkManager tray icon to open its standard menu, choose a Wi-Fi network and enter its password. No custom GTK4 Popup Manager is loaded in Bootstrap.
+The small Waybar panel sits at the top. It displays the active workspace, NetworkManager tray icon, volume, a keyboard-glyph shortcut for system input controls, battery, keyboard layout and date/time. Click the keyboard glyph or press `Super+I` to open the GTK4 input-control panel. It has eight independent switches: Right Alt→Left Ctrl, Menu/Help navigation layers, held-scroll with Super+A/Z, speed toggle with Super+Alt+A, and held-scroll with mouse XButton2/XButton1. The choices are persisted outside the Nix store and reapplied at session start. Click the NetworkManager tray icon to open its standard menu, choose a Wi-Fi network and enter its password. No custom Workstation GTK4 Popup Manager is loaded in Bootstrap.
 
 ## 3. Windows 11 dual-boot disk layout
 
