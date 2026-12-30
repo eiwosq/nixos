@@ -14,11 +14,6 @@
   };
 
   outputs = { nixpkgs, home-manager, nix-vscode-extensions, ... }: {
-    # Reusable, hardware-independent Bootstrap building blocks. The physical
-    # host wrapper under hosts/bootstrap/flake.nix combines these with the
-    # hardware-configuration.nix generated on the target machine.
-    nixosModules.bootstrap = import ./modules/bootstrap.nix;
-    homeManagerModules.bootstrap = import ./home/bootstrap.nix;
     nixosModules.workstation = {
       imports = [
         (import ./modules/workstation.nix)
@@ -29,26 +24,7 @@
     };
     homeManagerModules.workstation = import ./home/workstation.nix;
 
-    # Evaluation-only Bootstrap target. The synthetic hardware fixture has no
-    # real disk identifiers and exists only to validate module evaluation.
-    # Never boot or activate nixosConfigurations.bootstrap-check.
-    nixosConfigurations.bootstrap-check = nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux";
-      modules = [
-        ./modules/bootstrap.nix
-        ./hosts/bootstrap/check-hardware.nix
-        home-manager.nixosModules.home-manager
-        {
-          home-manager.useGlobalPkgs = true;
-          home-manager.useUserPackages = true;
-          home-manager.users.ilumjin = import ./home/bootstrap.nix;
-        }
-      ];
-    };
-
-    # Evaluation-only target. Its system and Home Manager profiles are shared
-    # with the future physical workstation; only the placeholder hardware
-    # module differs. This output must never be booted or activated.
+    # Evaluation-only target with placeholder hardware. Never boot or activate.
     nixosConfigurations.audit = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
