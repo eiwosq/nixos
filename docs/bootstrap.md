@@ -28,7 +28,7 @@ Bootstrap reuses `modules/base/default.nix` and `modules/desktop/wayland.nix`. T
 - Vicinae — application launcher and clipboard history.
 - Waybar — lightweight top panel; it does not use the Workstation Popup Manager.
 - NetworkManager applet — standard tray menu for nearby Wi-Fi networks, signal strength, password entry and connection.
-- Dunst — notifications.
+- Dunst — notifications. GTK3 (Thunar and the NetworkManager applet) and GTK4 (the input-controls panel) use the shared Atom One Dark palette through profile-owned CSS; Stylix is not enabled.
 - LXQt PolicyKit agent.
 - Git, OpenSSH client and the final Zsh/Oh My Posh configuration.
 - Python, nixfmt, jq, ripgrep, curl, wget, rsync and the FiraCode Nerd Font.
