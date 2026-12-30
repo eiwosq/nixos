@@ -62,14 +62,28 @@ The repository-root Flake exposes `nixosConfigurations.bootstrap-check` and `nix
 ## Development and activation workflow
 
 1. Keep Bootstrap installed as the working and recovery environment.
-2. Change one small module or coherent feature group.
-3. Evaluate and build the target profile.
-4. Apply it temporarily with `nixos-rebuild test`.
-5. Verify runtime behavior.
-6. Commit the working change.
-7. Use `nixos-rebuild switch` only after the target is accepted.
+2. Update the private source checkout under `/etc/nixos/workstation` to the reviewed revision.
+3. Make a small, coherent change.
+4. Build the physical Bootstrap output, then temporarily activate it with `test`.
+5. Verify the affected behavior. Use `switch` only after it is accepted.
+6. Keep the previous NixOS generation available as the rollback path.
 
-Use the machine-local wrapper when targeting the physical machine:
+For rapid Bootstrap v2 iteration on the physical machine:
+
+```sh
+sudo nixos-rebuild build --flake /etc/nixos#bootstrap
+sudo nixos-rebuild test --flake /etc/nixos#bootstrap
+# After successful runtime checks:
+sudo nixos-rebuild switch --flake /etc/nixos#bootstrap
+```
+
+If a switched revision introduces a regression, restore the previous generation with:
+
+```sh
+sudo nixos-rebuild switch --rollback
+```
+
+Use the same sequence with `#workstation` only when testing the separate Workstation profile:
 
 ```sh
 sudo nixos-rebuild build --flake /etc/nixos#workstation
@@ -77,7 +91,7 @@ sudo nixos-rebuild test --flake /etc/nixos#workstation
 sudo nixos-rebuild switch --flake /etc/nixos#workstation
 ```
 
-The evaluation-only root outputs are not activation targets.
+The evaluation-only root outputs are not activation targets. The machine-local `#bootstrap` output is the fast iteration and recovery target while Bootstrap remains installed.
 
 ## Boundaries
 
