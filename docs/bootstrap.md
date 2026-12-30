@@ -18,7 +18,7 @@ Target: NixOS 26.11, x86-64, UEFI, hostname `nixos`, user `ilumjin`, Sway and Ly
 - Noto Sans and Noto Color Emoji.
 - The `ilumjin` account. Its password is set locally during installation and is never stored in Git.
 
-Bootstrap reuses `modules/system.nix`, `modules/networking.nix`, `modules/services.nix` and `modules/desktop-wayland.nix`. It does not import `modules/development.nix`, so Docker and the full development profile are not enabled.
+Bootstrap reuses `modules/base/default.nix` and `modules/desktop/wayland.nix`. The machine-local Flake separately composes `modules/host.nix`, the physical `modules/boot.nix` policy and the installer-generated hardware configuration. Bootstrap does not import `modules/development.nix`, so Docker and the full development profile are not enabled.
 
 ### Applications
 
