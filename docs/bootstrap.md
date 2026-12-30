@@ -78,9 +78,9 @@ All three partitions must be distinct and reside on the same physical GPT disk. 
 - `boot.loader.grub.timeoutStyle = "hidden"`
 - `boot.loader.timeout = 3`
 
-NixOS 26.11's GRUB module adds `savedefault` to NixOS entries when `default = "saved"` and asks OS Prober to do the same for detected systems. The post-install hook seeds the initial saved entry from the detected Windows EFI entry only when no saved entry exists; later selections are therefore retained rather than reset by system rebuilds. Installation stops if OS Prober did not produce a Windows EFI entry.
+NixOS 26.11's GRUB module adds `savedefault` to NixOS entries when `default = "saved"`. The configuration provides an explicit Windows EFI menu entry that searches the verified Windows ESP UUID `BDF5-6166`; OS Prober is disabled. The post-install hook seeds the initial saved entry as `windows` only when no saved entry exists; later selections are therefore retained rather than reset by system rebuilds.
 
-During ordinary startup, GRUB stays hidden and boots the saved operating system. Press Esc or hold Shift during the three-second window to display the graphical GRUB menu. After selecting an entry, GRUB stores it as the next default. The initial saved entry is Windows 11; after the first selection, the most recently selected system becomes the default.
+During ordinary startup, GRUB stays hidden and boots the saved operating system. Press Esc or hold Shift during the three-second window to display the graphical GRUB menu. After selecting an entry, GRUB stores it as the next default. The initial saved entry is Windows 11; after the first selection, the most recently selected system becomes the default. The Windows EFI UUID was checked against the mounted `/efi` partition on the target PC.
 
 **Encryption:** the NixOS root partition is a LUKS2 container. The ext4 filesystem lives inside the unlocked mapper device `/dev/mapper/cryptroot`; the initrd prompts for its passphrase at every NixOS boot. The separate NixOS ESP at `/boot` remains unencrypted so UEFI/GRUB can read it. Do not enable discard/TRIM passthrough by default. The existing Windows volumes keep their independent BitLocker protection.
 

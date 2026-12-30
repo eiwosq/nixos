@@ -34,6 +34,15 @@ class XcursorRecolorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             recolor.recolor_xcursor(b"not an Xcursor")
 
+    def test_transparent_cursor_file_is_valid_and_unchanged(self):
+        toc = struct.pack("<3I", recolor.IMAGE_TYPE, 24, 28)
+        image = struct.pack("<9I", 36, recolor.IMAGE_TYPE, 24, 1, 1, 1, 0, 0, 0)
+        image += struct.pack("<I", 0)
+        source = struct.pack("<4I", recolor.MAGIC, 16, 1, 1) + toc + image
+        converted, count = recolor.recolor_xcursor(source)
+        self.assertEqual(converted, source)
+        self.assertEqual(count, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

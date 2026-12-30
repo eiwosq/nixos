@@ -19,7 +19,7 @@
     extraEntries = ''
       menuentry "Windows 11" --class windows --id windows {
         savedefault
-        search --no-floppy --fs-uuid --set=root BDF5-6165
+        search --no-floppy --fs-uuid --set=root BDF5-6166
         chainloader /EFI/Microsoft/Boot/bootmgfw.efi
       }
     '';

@@ -86,8 +86,6 @@ def recolor_xcursor(data: bytes) -> tuple[bytes, int]:
                 struct.pack_into("<I", output, offset, replacement)
                 changed += 1
 
-    if changed == 0:
-        raise ValueError("No recolorable Xcursor image pixels were found")
     return bytes(output), changed
 
 
