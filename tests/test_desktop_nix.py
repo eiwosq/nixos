@@ -31,8 +31,10 @@ class ThemeFrameworkRemovalTests(unittest.TestCase):
 
     def test_system_theme_resources_remain_available_without_stylix(self):
         theme = (ROOT / "modules" / "theme.nix").read_text(encoding="utf-8")
+        desktop = (ROOT / "modules" / "desktop" / "wayland.nix").read_text(encoding="utf-8")
         self.assertIn("nerd-fonts.fira-code", theme)
-        self.assertIn("noto-fonts-color-emoji", theme)
+        self.assertIn("noto-fonts-color-emoji", desktop)
+        self.assertIn("noto-fonts", desktop)
         self.assertIn('environment.etc."workstation/theme".text', theme)
 
     def test_sway_and_dunst_keep_their_local_configuration(self):
