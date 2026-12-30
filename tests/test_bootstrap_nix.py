@@ -258,6 +258,8 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertIn('"battery"', waybar)
         self.assertIn('"sway/language"', waybar)
         self.assertIn('"clock"', waybar)
+        self.assertIn("bootstrap-waybar", waybar)
+        self.assertIn("WORKSTATION_WAYBAR_SKIP_TRAY_STATE=1", waybar)
         self.assertNotIn("popup_manager", waybar.lower())
         self.assertNotIn("workstation-popup", waybar)
 
@@ -394,6 +396,8 @@ class BootstrapNixTests(unittest.TestCase):
 
         self.assertIn("nm-applet --indicator", sway)
         self.assertIn("pkgs.networkmanagerapplet", waybar)
+        self.assertIn("WORKSTATION_WAYBAR_SKIP_TRAY_STATE=1", waybar)
+        self.assertIn("runner.py", waybar)
         self.assertIn('"tray"', waybar)
         self.assertNotIn('"network" = {', waybar)
 
