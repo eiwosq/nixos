@@ -501,6 +501,7 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertIn('"Mod1+F4" = "kill";', sway)
         self.assertIn('"Mod4+space" = "exec vicinae toggle";', sway)
         self.assertIn('"Mod4+z" = "exec workstation-scroll start super-z";', sway)
+        self.assertIn("runtimeInputs = [ pkgs.python3 pkgs.sudo ];", self.read("home/sway.nix"))
         self.assertIn('"XF86MonBrightnessUp"', sway)
         self.assertIn('"XF86MonBrightnessDown"', sway)
         self.assertIn('"XF86AudioRaiseVolume"', sway)
