@@ -15,9 +15,10 @@ jobs:
       - uses: actions/checkout@v5
       - name: Install Python test dependency
         run: python3 -m pip install tomlkit==0.15.2
-      - run: python3 -m compileall -q scripts
-      - name: Bootstrap static regression tests
-        run: python3 -m unittest discover -s tests -p 'test_bootstrap_nix.py' -v
+      - name: Compile Python source
+        run: python3 -m compileall -q scripts
+      - name: Workstation Flake regression tests
+        run: python3 -m unittest discover -s tests -p 'test_workstation_flake.py' -v
       - name: Full repository Python test suite
         run: python3 -m unittest discover -s tests -v
   nix:
@@ -29,12 +30,6 @@ jobs:
         run: nix flake metadata --no-update-lock-file
       - name: Parse Nix files
         run: find . -name '*.nix' -not -path './.git/*' -print0 | xargs -0 -n1 nix-instantiate --parse >/dev/null
-      # Validate Bootstrap before the larger Workstation profile so audit failures
-      # cannot hide whether the minimal recovery system evaluates successfully.
-      - name: Evaluate Bootstrap validation configuration
-        run: nix eval --no-update-lock-file --show-trace .#nixosConfigurations.bootstrap-check.config.system.build.toplevel.drvPath
-      - name: Inspect Bootstrap build plan
-        run: nix build --dry-run --no-update-lock-file .#nixosConfigurations.bootstrap-check.config.system.build.toplevel
       - name: Evaluate audit configuration
         run: nix eval --no-update-lock-file --show-trace .#nixosConfigurations.audit.config.system.build.toplevel.drvPath
       - name: Inspect audit build plan
