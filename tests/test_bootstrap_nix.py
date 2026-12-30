@@ -78,6 +78,25 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertNotIn('fileSystems."/"', source)
         self.assertNotIn("system.stateVersion", source)
 
+    def test_profiles_compose_shared_layers_independently(self):
+        bootstrap = self.read("modules/bootstrap.nix")
+        workstation = self.read("modules/workstation.nix")
+        wrapper = self.read("hosts/bootstrap/flake.nix")
+
+        for module in ("./boot.nix", "./base/default.nix", "./desktop/wayland.nix"):
+            with self.subTest(module=module):
+                self.assertIn(module, bootstrap)
+                self.assertIn(module, workstation)
+
+        self.assertNotIn("./bootstrap.nix", workstation)
+        self.assertNotIn("./development.nix", bootstrap)
+        self.assertIn("./development.nix", workstation)
+
+        workstation_target = wrapper.split("nixosConfigurations.workstation =", 1)[1]
+        self.assertIn("workstation.nixosModules.host", workstation_target)
+        self.assertIn("workstation.nixosModules.workstation", workstation_target)
+        self.assertNotIn("workstation.nixosModules.bootstrap", workstation_target)
+
     def test_bootstrap_home_profile_contains_only_the_required_gui_apps(self):
         source = self.read("home/bootstrap.nix")
 
