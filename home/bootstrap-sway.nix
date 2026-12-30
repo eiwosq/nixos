@@ -25,6 +25,41 @@ let
     runtimeInputs = [ pkgs.python3 ];
     text = "exec python3 ${../scripts/sway/scroll_action.py} \"$@\"";
   };
+
+  # Home Manager contributes the standard i3-compatible Mod4 bindings as
+  # mkOptionDefault values. Disable unrequested defaults explicitly so the
+  # recovery session has exactly four workspaces and no hidden exit/resize/
+  # scratchpad or alternate window-management shortcuts.
+  disabledDefaultBindings = {
+    "Mod4+Return" = null;
+    "Mod4+Shift+q" = null;
+    "Mod4+d" = null;
+    "Mod4+j" = null;
+    "Mod4+k" = null;
+    "Mod4+l" = null;
+    "Mod4+Shift+h" = null;
+    "Mod4+Shift+j" = null;
+    "Mod4+Shift+k" = null;
+    "Mod4+Shift+l" = null;
+    "Mod4+s" = null;
+    "Mod4+Shift+space" = null;
+    "Mod4+Shift+e" = null;
+    "Mod4+r" = null;
+    "Mod4+5" = null;
+    "Mod4+6" = null;
+    "Mod4+7" = null;
+    "Mod4+8" = null;
+    "Mod4+9" = null;
+    "Mod4+0" = null;
+    "Mod4+Shift+5" = null;
+    "Mod4+Shift+6" = null;
+    "Mod4+Shift+7" = null;
+    "Mod4+Shift+8" = null;
+    "Mod4+Shift+9" = null;
+    "Mod4+Shift+0" = null;
+    "Mod4+minus" = null;
+    "Mod4+Shift+minus" = null;
+  };
 in
 {
   home.packages = [
@@ -155,7 +190,7 @@ in
         "Mod4+49" = "fullscreen toggle";
       };
 
-      keybindings = {
+      keybindings = disabledDefaultBindings // {
         # Exactly four neutral workspaces. Applications are never routed by
         # app_id/class rules and remain on the workspace from which they launch.
         "Mod4+1" = ''workspace "1"'';
