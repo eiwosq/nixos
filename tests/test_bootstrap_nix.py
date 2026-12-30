@@ -238,7 +238,7 @@ class BootstrapNixTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertIn(command, source)
 
-        self.assertIn('"position" = "top";', waybar)
+        self.assertIn('position = "top";', waybar)
         self.assertIn('"persistent-workspaces"', waybar)
         self.assertIn('"tray"', waybar)
         self.assertIn('"pulseaudio"', waybar)
@@ -270,7 +270,7 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertIn('nixos-rebuild test --flake "${flake}#bootstrap"', helper)
         self.assertIn('nixos-rebuild switch --flake "${flake}#bootstrap"', helper)
         self.assertIn("nixos-rebuild switch --rollback", helper)
-        self.assertIn("bootstrap-apply", home)
+        self.assertIn("bootstrapApply", home)
         self.assertIn("bootstrap-apply test", docs)
         self.assertIn("bootstrap-apply rollback", docs)
 
