@@ -1,4 +1,4 @@
-"""Unit tests for the read-only Bootstrap preflight checks."""
+"""Unit tests for the read-only Workstation preflight checks."""
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ import subprocess
 import tempfile
 import unittest
 
-from scripts.bootstrap.preflight import (
-    BootstrapPreflight,
+from scripts.workstation.preflight import (
+    WorkstationPreflight,
     DeviceInfo,
     MountInfo,
     PreflightError,
@@ -217,11 +217,11 @@ class CliTests(unittest.TestCase):
             return subprocess.CompletedProcess(
                 args,
                 0,
-                "/nix/store/example-bootstrap.drv\n",
+                "/nix/store/example-workstation.drv\n",
                 "",
             )
 
-        preflight = BootstrapPreflight(
+        preflight = WorkstationPreflight(
             Path("/mnt"),
             Path("/mnt/etc/nixos"),
             Path("/mnt/etc/nixos/workstation"),
@@ -242,7 +242,7 @@ class CliTests(unittest.TestCase):
             commands.append(args)
             return subprocess.CompletedProcess(args, 0, "No build required.\n", "")
 
-        preflight = BootstrapPreflight(
+        preflight = WorkstationPreflight(
             Path("/mnt"),
             Path("/mnt/etc/nixos"),
             Path("/mnt/etc/nixos/workstation"),
@@ -260,8 +260,8 @@ class CliTests(unittest.TestCase):
         self.assertIsNone(args.repo)
 
     def test_preflight_constructor_has_read_only_command_scope(self):
-        self.assertTrue(callable(BootstrapPreflight))
-        source = Path(__file__).resolve().parents[1] / "scripts/bootstrap/preflight.py"
+        self.assertTrue(callable(WorkstationPreflight))
+        source = Path(__file__).resolve().parents[1] / "scripts/workstation/preflight.py"
         content = source.read_text(encoding="utf-8")
         for forbidden in ("mkfs.", "parted", "sgdisk", "fdisk", "nixos-install", "umount"):
             self.assertNotIn(forbidden, content)
