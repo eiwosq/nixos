@@ -14,7 +14,18 @@ import subprocess
 import sys
 import time
 
-ACTIONS = ("super-a", "super-z", "xbutton2", "xbutton1", "speed-toggle")
+ACTIONS = (
+    "super-a",
+    "super-z",
+    "xbutton2",
+    "xbutton1",
+    "speed-toggle",
+    "right-alt-control",
+    "menu-nav",
+    "help-nav",
+)
+KEYD_ACTIONS = ("right-alt-control", "menu-nav", "help-nav")
+KEYD_CONTROL = "/run/current-system/sw/bin/workstation-keyd-control"
 DIRECTIONS = {"super-a": "up", "super-z": "down", "xbutton2": "up", "xbutton1": "down"}
 DEFAULT_STATE = {"version": 1, "enabled": {name: True for name in ACTIONS}}
 _STOP = False
@@ -64,12 +75,37 @@ def enabled(name: str) -> bool:
         return read_state()["enabled"].get(name, True)
 
 
+def apply_keyd_action(name: str, value: bool) -> None:
+    if name not in KEYD_ACTIONS:
+        raise ValueError("unknown keyd input action")
+    result = subprocess.run(
+        [
+            "sudo",
+            "-n",
+            KEYD_CONTROL,
+            name,
+            "enable" if value else "disable",
+        ],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        detail = result.stderr.strip() or result.stdout.strip()
+        raise RuntimeError(detail or f"failed to apply keyd action: {name}")
+
+
 def set_enabled(name: str, value: bool) -> None:
     if name not in ACTIONS:
         raise ValueError("unknown input action")
     with (state_dir() / "input-actions.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         data = read_state()
+        if name in KEYD_ACTIONS:
+            # Apply first so the persisted state never claims a change that
+            # the system key remapper rejected.
+            apply_keyd_action(name, value)
         data["enabled"][name] = value
         write_state(data)
     if not value and name in DIRECTIONS:
@@ -264,6 +300,9 @@ def main() -> int:
                 parser.error("worker requires one of the four scroll directions")
             return worker(args.action, DIRECTIONS[args.action])
         if args.command == "session-start":
+            state = read_state()["enabled"]
+            for name in KEYD_ACTIONS:
+                apply_keyd_action(name, state[name])
             speed_path().write_text("slow\n", encoding="ascii")
             return 0
         if args.command == "speed":
