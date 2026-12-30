@@ -273,6 +273,7 @@ class BootstrapNixTests(unittest.TestCase):
         self.assertIn('"clock"', waybar)
         self.assertIn("bootstrap-waybar", waybar)
         self.assertIn("WORKSTATION_WAYBAR_SKIP_TRAY_STATE=1", waybar)
+        self.assertIn("WORKSTATION_WAYBAR_PREFER_INTERNAL=1", waybar)
         self.assertNotIn("popup_manager", waybar.lower())
         self.assertNotIn("workstation-popup", waybar)
 
