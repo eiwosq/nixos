@@ -10,6 +10,7 @@ The repository defines reusable system and Home Manager modules. The machine-loc
 - `modules/desktop/`: system-level desktop integration (currently Wayland/Sway).
 - `modules/host.nix`: machine identity and `system.stateVersion`.
 - `modules/boot.nix`: this machine's GRUB/UEFI policy, exported separately as `nixosModules.boot`.
+- `modules/browsers.nix`: common managed Google Chrome policy (Atom One Dark frame, session restore, download prompt and disabled Chrome password saving).
 
 The host identity and boot policy are composed by the machine-local Flake alongside the generated hardware configuration. **Neither reusable profile imports `boot.nix`.** This keeps the GRUB device/EFI assumptions out of generic profile modules and makes the physical-host boundary explicit.
 
@@ -22,7 +23,8 @@ The repository-root evaluation targets deliberately do not import the physical b
 `modules/bootstrap.nix` composes only:
 
 - Base;
-- minimal Wayland Desktop.
+- minimal Wayland Desktop;
+- shared Chrome policy.
 
 Its Home Manager profile is `home/bootstrap.nix`. The current package and session contents are a baseline that will be replaced by the planned Bootstrap v2; the physical bootloader remains owned by the machine wrapper.
 
@@ -34,7 +36,7 @@ Its Home Manager profile is `home/bootstrap.nix`. The current package and sessio
 - Wayland Desktop;
 - configuration management;
 - theme resources;
-- managed browser policy;
+- common Chrome policy;
 - development system services.
 
 Its Home Manager profile is `home/workstation.nix`, which imports the full user application and desktop configuration.
