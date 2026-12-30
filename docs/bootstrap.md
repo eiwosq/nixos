@@ -355,7 +355,7 @@ The current Bootstrap installation design uses LUKS2 for the Linux root partitio
 
 ## 12. Update and recover Bootstrap
 
-The `bootstrap-apply` command is installed in the Bootstrap user profile and targets only the machine-local `/etc/nixos#bootstrap` output. After updating the source checkout under `/etc/nixos/workstation`, use:
+Bootstrap v2 adds the `bootstrap-apply` command to its user profile. Once the v2 profile has been built and activated, it targets only the machine-local `/etc/nixos#bootstrap` output. After updating the source checkout under `/etc/nixos/workstation`, use:
 
 ```bash
 # Build without activating the new generation
@@ -371,4 +371,4 @@ bootstrap-apply switch
 bootstrap-apply rollback
 ```
 
-Running `bootstrap-apply` without an argument is equivalent to `test`. The helper does not fetch Git changes, edit the machine-local Flake lock or activate Workstation. Keep the previous generation until the updated Bootstrap has been tested. Use `switch` only after a successful build and runtime check.
+Running `bootstrap-apply` without an argument is equivalent to `test`. The helper does not fetch Git changes, edit the machine-local Flake lock or activate Workstation. Keep the previous generation until the updated Bootstrap has been tested. Use `switch` only after a successful build and runtime check. This helper is present in the Bootstrap v2 source; it is not available in an already-installed older Bootstrap generation until that v2 generation is activated.
