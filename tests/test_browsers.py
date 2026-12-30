@@ -20,12 +20,13 @@ UI_STATE = json.loads(
 
 
 class BrowserConfigurationTests(unittest.TestCase):
-    def test_browser_modules_are_workstation_only(self):
+    def test_firefox_home_profile_is_workstation_only_while_chrome_policy_is_shared(self):
         self.assertIn("./browsers.nix", HOME_WORKSTATION)
         self.assertIn("./browsers.nix", SYSTEM_WORKSTATION)
         self.assertNotIn("browsers.nix", HOME_BOOTSTRAP)
-        self.assertNotIn("browsers.nix", SYSTEM_BOOTSTRAP)
+        self.assertIn("./browsers.nix", SYSTEM_BOOTSTRAP)
         self.assertIn("google-chrome", HOME_BOOTSTRAP)
+        self.assertNotIn("programs.firefox", HOME_BOOTSTRAP)
 
     def test_chrome_is_installed_once_and_remains_default(self):
         self.assertIn("pkgs.google-chrome", HOME_BROWSERS)
