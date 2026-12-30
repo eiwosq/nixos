@@ -1,4 +1,4 @@
-# Waybar finalization audit — 2026-12-28
+# Waybar finalization audit — 2026-12-30
 
 ## Implemented in active source
 
@@ -16,7 +16,7 @@ tests/test_waybar_nix.py also asserts that the workspace module remains a single
 
 ## Validation state
 
-- The source and active Home Manager module were reviewed and updated.
-- Automated tests have been added but have NOT been executed in this work session.
-- Nix parsing/evaluation/build and rendered Waybar behavior have NOT been verified.
+- The active Home Manager module and all four pinned Waybar patches were built locally as part of the machine-specific Workstation closure. Waybar 0.16.0 compiled successfully, and its three Meson test targets passed.
+- The complete repository Python suite ran 399 tests and failed with 23 failures and 2 errors. The suite is not green.
+- The build used a dirty local checkout and is not a CI result. Current HEAD has no inspected workflow run.
 - Runtime checks remain necessary for actual CPU/GPU/memory sampling, network interface changes, Nerd Font glyphs, panel fit and visual color states on the target Wayland session.
