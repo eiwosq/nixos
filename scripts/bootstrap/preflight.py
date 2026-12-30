@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only installation checks for the machine-local NixOS Bootstrap."""
+"""Read-only installation checks for the machine-local NixOS Workstation."""
 
 from __future__ import annotations
 
@@ -508,8 +508,8 @@ class BootstrapPreflight:
         source = flake.read_text(encoding="utf-8")
         if not re.search(r'workstation\.url\s*=\s*"path:\./workstation"\s*;', source):
             raise PreflightError("Machine-local Flake must use workstation.url = \"path:./workstation\".")
-        if "nixosConfigurations.bootstrap" not in source:
-            raise PreflightError("Machine-local Flake does not export nixosConfigurations.bootstrap.")
+        if "nixosConfigurations.workstation" not in source:
+            raise PreflightError("Machine-local Flake does not export nixosConfigurations.workstation.")
 
         try:
             lock_data = json.loads(lock.read_text(encoding="utf-8"))
@@ -521,7 +521,7 @@ class BootstrapPreflight:
         return "Machine-local wrapper and lock file are present and reference the local checkout."
 
     def _check_nix_evaluation(self) -> str:
-        target = f"{self.host_flake}#nixosConfigurations.bootstrap.config.system.build.toplevel.drvPath"
+        target = f"{self.host_flake}#nixosConfigurations.workstation.config.system.build.toplevel.drvPath"
         result = self._command(
             ["nix", "--extra-experimental-features", "nix-command flakes", "eval", "--no-write-lock-file", "--raw", "--show-trace", target],
             timeout=self.timeout,
@@ -529,10 +529,10 @@ class BootstrapPreflight:
         drv_path = result.stdout.strip()
         if not drv_path.startswith("/nix/store/") or not drv_path.endswith(".drv"):
             raise PreflightError(f"Nix returned an unexpected derivation path: {drv_path!r}")
-        return f"Machine-local Bootstrap evaluates to {drv_path}."
+        return f"Machine-local Workstation evaluates to {drv_path}."
 
     def _check_nix_build_plan(self) -> str:
-        target = f"{self.host_flake}#nixosConfigurations.bootstrap.config.system.build.toplevel"
+        target = f"{self.host_flake}#nixosConfigurations.workstation.config.system.build.toplevel"
         result = self._command(
             ["nix", "--extra-experimental-features", "nix-command flakes", "build", "--dry-run", "--no-write-lock-file", target],
             timeout=self.timeout,
@@ -599,8 +599,8 @@ class BootstrapPreflight:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="bootstrap-preflight",
-        description="Read-only checks before installing the machine-local NixOS Bootstrap.",
+        prog="workstation-preflight",
+        description="Read-only checks before installing the machine-local NixOS Workstation.",
     )
     parser.add_argument("--root", type=Path, default=Path("/mnt"), help="Mounted target root (default: /mnt).")
     parser.add_argument(
@@ -621,7 +621,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.timeout <= 0:
-        print("bootstrap-preflight: --timeout must be positive.", file=sys.stderr)
+        print("workstation-preflight: --timeout must be positive.", file=sys.stderr)
         return 2
 
     root = args.root.resolve()
@@ -640,7 +640,7 @@ def main(argv: list[str] | None = None) -> int:
             "checks": [asdict(result) for result in results],
         }, indent=2))
     else:
-        print("Bootstrap Preflight — read-only installation checks")
+        print("Workstation Preflight — read-only installation checks")
         print(f"Target root: {root}")
         print(f"Machine Flake: {host_flake}")
         print(f"Git checkout: {repo}")
