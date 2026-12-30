@@ -1,4 +1,46 @@
 { pkgs, ... }:
+let
+  # Expose only three fixed keyd operations to the desktop user. The helper
+  # validates every action/state pair before invoking keyd's privileged IPC.
+  keydControl = pkgs.writeShellApplication {
+    name = "workstation-keyd-control";
+    runtimeInputs = [ pkgs.keyd ];
+    text = ''
+      if [ "$#" -ne 2 ]; then
+        echo "Usage: workstation-keyd-control ACTION enable|disable" >&2
+        exit 2
+      fi
+
+      action="$1"
+      state="$2"
+
+      case "$action:$state" in
+        right-alt-control:enable)
+          exec keyd bind "main.rightalt = leftcontrol"
+          ;;
+        right-alt-control:disable)
+          exec keyd bind "main.rightalt = layer(altgr)"
+          ;;
+        menu-nav:enable)
+          exec keyd bind "main.menu = layer(nav)"
+          ;;
+        menu-nav:disable)
+          exec keyd bind "main.menu = menu"
+          ;;
+        help-nav:enable)
+          exec keyd bind "main.help = layer(nav)"
+          ;;
+        help-nav:disable)
+          exec keyd bind "main.help = help"
+          ;;
+        *)
+          echo "Unsupported keyd action/state: $action/$state" >&2
+          exit 2
+          ;;
+      esac
+    '';
+  };
+in
 {
   hardware.graphics.enable = true;
   security.polkit.enable = true;
@@ -15,13 +57,13 @@
     ];
   };
 
-  # The NixOS Sway module includes the shared Wayland session module, which
-  # configures Polkit, swaylock PAM, XWayland and GTK/WLR portal integration.
   # The held-scroll backend creates a narrowly scoped virtual wheel with uinput.
   hardware.uinput.enable = true;
 
-  # Hardware-agnostic keyboard remapping. Device IDs remain wildcard until
-  # the actual keyboard inventory is available; no physical identifiers guessed.
+  # keyd drops its IPC socket into the dedicated group. Do not add the desktop
+  # user to this group: socket access can alter arbitrary system key mappings.
+  users.groups.keyd = { };
+
   services.keyd = {
     enable = true;
     keyboards.default = {
@@ -42,6 +84,22 @@
       };
     };
   };
+
+  # Only the validated keyd toggle helper is passwordless. The UI/backend
+  # cannot run arbitrary keyd commands through sudo.
+  environment.systemPackages = [ keydControl ];
+  security.sudo.extraRules = [
+    {
+      users = [ "ilumjin" ];
+      runAs = "root";
+      commands = [
+        {
+          command = "/run/current-system/sw/bin/workstation-keyd-control";
+          options = [ "NOPASSWD" ];
+        }
+      ];
+    }
+  ];
 
   services.displayManager = {
     defaultSession = "sway";
