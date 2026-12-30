@@ -22,41 +22,52 @@ Bootstrap reuses `modules/base/default.nix` and `modules/desktop/wayland.nix`. T
 
 ### Applications
 
-- Google Chrome — the only browser.
-- Kitty — terminal.
-- Yazi — file manager.
-- Fuzzel — application launcher.
+- Google Chrome — the only browser; launched automatically on workspace 1.
+- Kitty — terminal, using the final Workstation Kitty configuration.
+- Thunar — lightweight graphical file manager for Bootstrap only. Workstation continues to use Yazi.
+- Vicinae — application launcher and clipboard history.
+- Waybar — lightweight top panel; it does not use the Workstation Popup Manager.
+- NetworkManager applet — standard tray menu for nearby Wi-Fi networks, signal strength, password entry and connection.
 - Dunst — notifications.
 - LXQt PolicyKit agent.
-- Git and OpenSSH client.
-- Python, nixfmt, jq, ripgrep, curl, wget, rsync and Vim.
+- Git, OpenSSH client and the final Zsh/Oh My Posh configuration.
+- Python, nixfmt, jq, ripgrep, curl, wget, rsync and the FiraCode Nerd Font.
 
-Firefox, Waybar, Vicinae, Popup Manager, Telegram, VS Code, Docker, GitHub CLI and the full Workstation application profile are excluded from Bootstrap.
+Firefox, Yazi, Fuzzel, Vim, GCC, Docker, VS Code, Telegram, Popup Manager and the full Workstation application profile are excluded from Bootstrap. The Thunar exception is scoped to Bootstrap; it does not change Workstation's Yazi-only file-manager design.
 
 ## 2. Bootstrap workspaces
 
-At login, Bootstrap starts Chrome, Kitty and Kitty running Yazi. The Swaybar shows workspace buttons only; it has no tray, application buttons, window titles or status modules.
+Bootstrap provides four neutral workspaces named exactly `1`, `2`, `3` and `4`. Waybar displays all four. There are no application-to-workspace rules: an application opened by the user appears on the currently active workspace. Chrome is launched automatically at login on the initial workspace 1.
 
-| Workspace | Contents | Shortcut |
-|---|---|---|
-| `1: CHATGPT` | Chrome | Super+1 |
-| `2: TERMINAL` | Kitty | Super+2 |
-| `3: FILES` | Kitty running Yazi | Super+3 |
-| `4: EXPERIMENT` | Reserved for the future nested Sway session | Super+4 |
+| Workspace | Shortcut |
+|---|---|
+| `1` | Super+1 |
+| `2` | Super+2 |
+| `3` | Super+3 |
+| `4` | Super+4 |
 
 Additional shortcuts:
 
-- `Ctrl+Alt+T` — open Kitty on the terminal workspace.
-- `Super+B` — open Chrome on the ChatGPT workspace.
-- `Super+E` — open Yazi in Kitty on the files workspace.
-- `Super+Space` — open Fuzzel; search for Amnezia VPN to launch it.
-- `Super+Shift+Q` — close the focused window.
+- `Ctrl+Alt+T` — open Kitty in the current workspace.
+- `Super+B` — open Chrome in the current workspace.
+- `Super+E` — open Thunar in the current workspace.
+- `Super+Space` — open Vicinae.
+- `Super+V` — open Vicinae clipboard history.
+- `Alt+F4` — close the focused window.
 - `Super+Shift+C` — reload the Bootstrap Sway configuration.
-- `Super+arrows` — move focus.
-- `Super+Shift+arrows` — move the focused window.
-- The physical grave key (XKB keycode 49) switches between US and RU layouts.
+- `Super+arrows` — move focus; `Super+Shift+arrows` moves the focused window.
+- `Super+T` — toggle floating; `Super+H/V` — split horizontally/vertically; `Super+W` — tabbed layout; `Super+Shift+W` — toggle split direction.
+- `Super+U/P` — shrink/grow the focused window width.
+- `Super+L` — lock the session.
+- `Ctrl+Alt+M` — toggle mute on the current default microphone.
+- Hardware audio and brightness keys control volume, mute and screen brightness.
+- `Super+A` and `Super+Z` — hold to scroll up/down; `Super+Alt+A` toggles scroll speed. Mouse XButton2/XButton1 provide the corresponding held-scroll directions.
+- `Ctrl+Esc` types a literal backtick; `Ctrl+Alt+Shift+T` types a tilde.
+- The unmodified physical grave key (XKB keycode 49) switches between US and RU layouts; `Super+grave` toggles fullscreen.
 
-There is intentionally no application taskbar and no Alt+Tab implementation. Workspace 4 is reserved and does not start the experimental session yet.
+### Top panel and Wi-Fi
+
+The small Waybar panel sits at the top. It displays the active workspace, NetworkManager tray icon, volume, battery, keyboard layout and date/time. Volume and battery are informational. Click the NetworkManager tray icon to open its standard menu, choose a Wi-Fi network and enter its password. No custom GTK4 Popup Manager is loaded in Bootstrap.
 
 ## 3. Windows 11 dual-boot disk layout
 
@@ -340,3 +351,24 @@ The repository exposes `nixosConfigurations.bootstrap-check` only for automated 
 The separate Bootstrap CI workflow parses Nix files, runs 31 focused tests (12 Bootstrap configuration tests and 19 preflight unit tests), evaluates the synthetic target, inspects its build plan, then creates a machine-local installation fixture with an actual Git clone at `/etc/nixos/workstation`, the same relative symlink used for `~/Data/Projects/nixos`, and a generated-style `hardware-configuration.nix`. It locks, evaluates, dry-runs and builds the complete machine-local Bootstrap closure. The previous systemd-boot baseline passed in [run 52556824137](https://github.com/eiwosq/nixos/actions/runs/52556824137). The GRUB replacement passed every step in [run 52560792728](https://github.com/eiwosq/nixos/actions/runs/52560792728) on merge commit `455823e`, including all 31 tests and the complete machine-local closure build. These repository checks do not verify the physical SSD layout, actual UEFI firmware installation, Windows OS Prober detection, saved-entry persistence, Wi-Fi, VPN login or GUI runtime. Those must be checked on the laptop.
 
 The current Bootstrap installation design uses LUKS2 for the Linux root partition, with ext4 inside `/dev/mapper/cryptroot`. The LUKS passphrase is entered during every NixOS boot. The dedicated NixOS EFI partition stays unencrypted. The LUKS2-specific guide and preflight changes were added after the original GRUB validation run; they have not yet been run through the dedicated CI workflow or tested on the physical laptop. Do not proceed to formatting until the LUKS layout and current repository revision have been reviewed.
+
+
+## 12. Update and recover Bootstrap
+
+The `bootstrap-apply` command is installed in the Bootstrap user profile and targets only the machine-local `/etc/nixos#bootstrap` output. After updating the source checkout under `/etc/nixos/workstation`, use:
+
+```bash
+# Build without activating the new generation
+bootstrap-apply build
+
+# Temporarily activate for this boot/session; this is the recommended default
+bootstrap-apply test
+
+# Make the tested configuration the default after accepting the runtime behavior
+bootstrap-apply switch
+
+# Return to the previous NixOS generation if the new one regresses
+bootstrap-apply rollback
+```
+
+Running `bootstrap-apply` without an argument is equivalent to `test`. The helper does not fetch Git changes, edit the machine-local Flake lock or activate Workstation. Keep the previous generation until the updated Bootstrap has been tested. Use `switch` only after a successful build and runtime check.
