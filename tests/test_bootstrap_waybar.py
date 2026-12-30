@@ -38,7 +38,7 @@ class WaybarOutputSelectionTests(unittest.TestCase):
             {"name": "eDP-1", "active": True},
         ]
 
-        self.assertEqual(runner.choose_output(outputs), "eDP-1")
+        self.assertEqual(runner.choose_output(outputs, prefer_internal=True), "eDP-1")
 
     def test_uses_external_output_when_only_external_is_active(self):
         outputs = [{"name": "HDMI-A-1", "active": True}]
